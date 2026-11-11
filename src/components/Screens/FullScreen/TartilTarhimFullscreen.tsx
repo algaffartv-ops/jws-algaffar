@@ -1,0 +1,268 @@
+/**
+ * TartilTarhimFullscreen - Shared fullscreen layout for Tartil & Tarhim states
+ * 
+ * Layout:
+ * - Brand logo: top-left
+ * - Big Clock (ArtisticClock): center
+ * - NextPrayer info: top-right (compact, replaces Tanggal)
+ * - Title + AudioVisualizer: above prayer carousel
+ * - Prayer Times Carousel: bottom (same as horizontal layout)
+ * - Background: Full image with Ken Burns, particles, vignette (from existing components)
+ */
+
+import { useState, useEffect, useMemo, memo } from 'react';
+import { motion } from 'framer-motion';
+import { useRuntimeState, useSettings } from '../../../contexts/AppStateContext';
+import { usePrayerTimeData, usePrayerTimeTicker } from '../../../contexts/PrayerTimeContext';
+import { getPrayerAssetPath } from '../../../utils/assetManager';
+import { getPrayerLabelWithFriday } from '../../../constants';
+import { ArtisticClock, ClockStyle } from '../../Utils/ArtisticClocks';
+import AudioVisualizer from '../Main/Slide/AudioVisualizer';
+import PrayerTimesList from '../PrayerTimes/PrayerTimesList';
+
+const PRAYER_LABELS: Record<string, string> = {
+    fajr: 'Subuh',
+    dhuhr: 'Dzuhur',
+    asr: 'Ashar',
+    maghrib: 'Maghrib',
+    isha: 'Isya',
+};
+
+// ─── Floating Particles ───────────────────────────
+const FloatingParticles = memo(({ color = 'var(--color-accent)' }: { color?: string }) => {
+    const particles = useMemo(() => Array.from({ length: 8 }, (_, i) => ({
+        id: i,
+        left: `${Math.random() * 100}%`,
+        duration: 6 + Math.random() * 8,
+        delay: Math.random() * 5,
+        size: 1.5 + Math.random() * 4,
+    })), []);
+
+    return (
+        <div className="absolute inset-0 overflow-hidden pointer-events-none z-10">
+            {particles.map((p) => (
+                <div
+                    key={p.id}
+                    className="absolute rounded-full animate-particle"
+                    style={{
+                        left: p.left,
+                        bottom: 0,
+                        width: p.size,
+                        height: p.size,
+                        backgroundColor: color,
+                        '--particle-duration': `${p.duration}s`,
+                        '--particle-delay': `${p.delay}s`,
+                        opacity: 0.6,
+                    } as React.CSSProperties}
+                />
+            ))}
+        </div>
+    );
+});
+
+// ─── Glowing Orb (Tarhim only) ───────────────────
+const GlowingOrb = memo(() => (
+    <div className="absolute inset-0 overflow-hidden pointer-events-none z-5">
+        <div
+            className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[60%] h-[40%] rounded-full opacity-60"
+            style={{
+                background: 'radial-gradient(ellipse at center, rgba(251, 191, 36, 0.15) 0%, transparent 70%)',
+            }}
+        />
+    </div>
+));
+
+// ─── Isolated Clock Wrapper (1s ticker isolated here) ───
+const TartilClock = ({ style }: { style: ClockStyle }) => {
+    const { now } = usePrayerTimeTicker();
+    return (
+        <ArtisticClock
+            now={now}
+            style={style}
+            variant="header"
+        />
+    );
+};
+
+// ─── Compact Next Prayer (top-right) ─────────────
+const CompactNextPrayer = () => {
+    const { settings } = useSettings();
+    const { nextPrayer } = usePrayerTimeData();
+    const { countdown, now } = usePrayerTimeTicker();
+    const isJumatEnabled = settings.jumat?.enabled ?? true;
+
+    if (!nextPrayer) return null;
+
+    const prayerLabel = getPrayerLabelWithFriday(nextPrayer.name, now, isJumatEnabled);
+
+    return (
+        <div className="flex flex-col items-end">
+            <div className="flex items-baseline gap-6">
+                <p className="text-fluid-xl font-bold uppercase tracking-[0.3em] text-white/50 leading-none">
+                    Menuju
+                </p>
+                <span className="text-fluid-3xl font-black text-[var(--color-accent)] uppercase tracking-wider drop-shadow-lg leading-none">
+                    {prayerLabel}
+                </span>
+            </div>
+            <div
+                className="text-9xl font-black tabular-nums text-white tracking-tighter drop-shadow-2xl leading-none mt-2"
+                style={{ fontSize: 'calc(var(--fs-5xl) * 1.5)' }}
+            >
+                {countdown || '--:--:--'}
+            </div>
+        </div>
+    );
+};
+
+// ─── Main Component ──────────────────────────────
+interface TartilTarhimFullscreenProps {
+    variant: 'tartil' | 'tarhim';
+}
+
+const TartilTarhimFullscreen = ({ variant }: TartilTarhimFullscreenProps) => {
+    const { currentPrayer } = useRuntimeState();
+    const { settings } = useSettings();
+    const { prayerItems, nextPrayer, dateString } = usePrayerTimeData();
+    const [imageUrl, setImageUrl] = useState<string | null>(null);
+
+    const isTartil = variant === 'tartil';
+    const uploadedImage = isTartil ? settings.media?.tartilImage : settings.media?.tarhimImage;
+
+    // Load background image
+    useEffect(() => {
+        if (uploadedImage) {
+            setImageUrl(uploadedImage);
+            return;
+        }
+        if (!currentPrayer) return;
+
+        const loadImage = async () => {
+            try {
+                const path = await getPrayerAssetPath('image', variant, currentPrayer);
+                if (path) setImageUrl(`file://${path}`);
+            } catch (error) {
+                console.error(`Error loading ${variant} image:`, error);
+            }
+        };
+        loadImage();
+    }, [currentPrayer, uploadedImage, variant]);
+
+    const title = isTartil ? "Tartilul Qur'an" : 'Tarhim';
+    const isFriday = useMemo(() => new Date().getDay() === 5, [dateString]);
+    const prayerLabel = currentPrayer
+        ? ((isFriday && currentPrayer === 'dhuhr' && settings.jumat?.enabled !== false)
+            ? "Jum'at"
+            : (PRAYER_LABELS[currentPrayer] || currentPrayer))
+        : 'Waktu Sholat';
+
+    return (
+        <div className="w-full h-full relative overflow-hidden">
+            {/* ─── Background Image with Ken Burns ─── */}
+            {imageUrl ? (
+                <div className="absolute inset-0 overflow-hidden">
+                    <img
+                        src={imageUrl}
+                        alt={variant}
+                        className="absolute inset-0 w-full h-full animate-ken-burns"
+                        style={{
+                            objectFit: (settings.scaleMode === 'stretch' ? 'fill' : settings.scaleMode || 'fill') as any,
+                        }}
+                    />
+                </div>
+            ) : (
+                <div className="absolute inset-0 bg-gradient-to-br from-black via-gray-900 to-black" />
+            )}
+
+            {/* ─── Visual Effects (preserved from original) ─── */}
+            <FloatingParticles color={isTartil ? 'var(--color-accent)' : 'rgb(251, 191, 36)'} />
+            {!isTartil && <GlowingOrb />}
+            <div className="absolute inset-0 animate-vignette-pulse pointer-events-none" />
+            <div className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/90 via-black/50 to-transparent pointer-events-none" />
+            <div className="absolute inset-x-0 top-0 h-1/3 bg-gradient-to-b from-black/50 to-transparent pointer-events-none" />
+
+            {/* ─── Content Overlay ─── */}
+            <div className="absolute inset-0 z-20 flex flex-col px-6 py-4">
+                {/* Top Row: Brand (left) — Clock (center-top) — NextPrayer (right) */}
+                <div className="relative flex items-start justify-between flex-shrink-0 min-h-[200px]">
+                    {/* Left: Reserved space for Brand (rendered by FullScreen parent) */}
+                    <div className="w-[30%] h-full pointer-events-none" />
+
+                    {/* Center: Big Clock (Absolutely centered to avoid layout shifts) */}
+                    <div className="absolute inset-x-0 top-0 flex justify-center pointer-events-none z-10">
+                        <div className="pointer-events-auto">
+                            <motion.div
+                                initial={{ opacity: 0, y: -20 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                transition={{ delay: 0.3, duration: 0.8 }}
+                            >
+                                <TartilClock style={settings.clockStyle || 'classic'} />
+                            </motion.div>
+                        </div>
+                    </div>
+
+                    {/* Right: Next Prayer (Top Right position) */}
+                    <div className="w-[30%] flex justify-end z-20">
+                        <motion.div
+                            initial={{ opacity: 0, x: 20 }}
+                            animate={{ opacity: 1, x: 0 }}
+                            transition={{ delay: 0.5, duration: 0.6 }}
+                        >
+                            <CompactNextPrayer />
+                        </motion.div>
+                    </div>
+                </div>
+
+                {/* Spacer to push bottom content down */}
+                <div className="flex-1" />
+
+                {/* Row above carousel: Title+Visualizer and QR Code */}
+                <div className={`flex items-end justify-between mb-3 w-full ${isTartil ? 'flex-row' : 'flex-row-reverse'}`}>
+                    {/* Title + AudioVisualizer */}
+                    <motion.div
+                        initial={{ opacity: 0, x: isTartil ? -20 : 20 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ delay: 0.6, duration: 0.6 }}
+                    >
+                        <div className={`
+                            inline-flex items-center gap-8 
+                            bg-black/60 backdrop-blur-md border 
+                            ${isTartil ? 'border-white/10' : 'border-amber-500/20'}
+                            px-8 py-4 rounded-2xl shadow-2xl
+                            animate-border-shimmer
+                        `} style={!isTartil ? { '--glow-color': '251, 191, 36' } as React.CSSProperties : undefined}>
+                            <AudioVisualizer />
+                            <div>
+                                <p className="text-white font-black text-4xl tracking-wide font-poppins drop-shadow-lg">
+                                    {title}
+                                </p>
+                                <p className={`text-lg font-bold uppercase tracking-widest mt-0.5 ${isTartil ? 'text-white/70' : 'text-amber-200/70'}`}>
+                                    Menuju {prayerLabel}
+                                </p>
+                            </div>
+                        </div>
+                    </motion.div>
+
+
+                </div>
+
+                {/* Prayer Times Carousel (bottom, same as horizontal layout) */}
+                <motion.div
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.7, duration: 0.5 }}
+                    className="flex-shrink-0"
+                    style={{ height: '18%' }}
+                >
+                    <PrayerTimesList
+                        items={prayerItems}
+                        nextPrayer={nextPrayer}
+                        layout="horizontal"
+                    />
+                </motion.div>
+            </div>
+        </div>
+    );
+};
+
+export default TartilTarhimFullscreen;

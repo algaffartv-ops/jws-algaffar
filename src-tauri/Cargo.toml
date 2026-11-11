@@ -1,0 +1,47 @@
+[package]
+name = "jws-react-tv"
+version = "0.1.0"
+description = "A Tauri App"
+authors = ["you"]
+edition = "2021"
+
+[lib]
+name = "jws_react_tv_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.5", features = [] }
+
+[dependencies]
+tauri = { version = "2.9", features = ["protocol-asset"] }
+tauri-plugin-opener = "2.5"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+base64 = "0.22"
+tauri-plugin-store = "2.4"
+tauri-plugin-fs = "2.4"
+local-ip-address = "0.6"
+tiny_http = "0.12"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+tauri-plugin-localhost = "2"
+
+# Security dependencies
+rand = "0.8"
+hex = "0.4"
+chrono = "0.4"
+log = "0.4"
+env_logger = "0.11"
+dotenvy = "0.15.7"
+zip = "8.2.0"
+walkdir = "2.5.0"
+tauri-plugin-dialog = "2.6.0"
+tokio-stream = "0.1.18"
+futures-util = "0.3.32"
+tokio = { version = "1.50.0", features = ["time", "sync", "rt", "macros"] }
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
+
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+tauri-plugin-global-shortcut = "2.3"
+serialport = "4.6"
+rodio = "0.19.0"

@@ -1,0 +1,450 @@
+﻿use std::thread;
+use tauri::{AppHandle, Emitter};
+use tiny_http::{Header, Response, Server, StatusCode};
+
+// Simple authentication token (in production, load from config or generate)
+// For now, using a default token. In production, this should be configurable.
+const DEFAULT_AUTH_TOKEN: &str = "jws-remote-2024-secure-token";
+const MAX_CONTENT_LENGTH: usize = 10000; // Max 10KB for request body
+const MAX_TEXT_LENGTH: usize = 1000; // Max 1000 chars for text fields
+
+struct ServerConfig {
+    auth_token: String,
+}
+
+impl ServerConfig {
+    fn new() -> Self {
+        // In production, load from config file or environment variable
+        let token =
+            std::env::var("JWS_REMOTE_TOKEN").unwrap_or_else(|_| DEFAULT_AUTH_TOKEN.to_string());
+        Self { auth_token: token }
+    }
+}
+
+fn validate_auth(request: &tiny_http::Request, config: &ServerConfig) -> bool {
+    // Check for Authorization header
+    for header in request.headers() {
+        if header
+            .field
+            .as_str()
+            .to_string()
+            .eq_ignore_ascii_case("Authorization")
+        {
+            let value = header.value.as_str();
+            if value.starts_with("Bearer ") {
+                let token = &value[7..];
+                return token == config.auth_token;
+            }
+        }
+    }
+    false
+}
+
+fn validate_content_length(content: &str) -> bool {
+    content.len() <= MAX_CONTENT_LENGTH
+}
+
+fn sanitize_string(input: &str, max_len: usize) -> String {
+    input
+        .chars()
+        .take(max_len)
+        .filter(|c| {
+            c.is_alphanumeric()
+                || c.is_whitespace()
+                || matches!(
+                    c,
+                    '-' | '_'
+                        | '.'
+                        | ','
+                        | ':'
+                        | ';'
+                        | '?'
+                        | '!'
+                        | '('
+                        | ')'
+                        | '['
+                        | ']'
+                        | '{'
+                        | '}'
+                )
+        })
+        .collect()
+}
+
+const REMOTE_HTML: &str = r#"
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>JWS Remote</title>
+    <style>
+        :root { --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --accent: #3b82f6; }
+        body { background: var(--bg); color: var(--text); font-family: -apple-system, sans-serif; margin: 0; padding: 20px; -webkit-tap-highlight-color: transparent; }
+        .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
+        .title { font-size: 20px; font-weight: 800; letter-spacing: -0.5px; margin: 0; }
+        .status { font-size: 12px; color: #10b981; display: flex; align-items: center; gap: 4px; }
+        .card { background: var(--card); border-radius: 20px; padding: 20px; margin-bottom: 20px; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1); border: 1px solid rgba(255,255,255,0.05); }
+        .label { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #94a3b8; font-weight: 700; margin-bottom: 12px; display: block; }
+        .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        button { background: #334155; border: none; padding: 16px; border-radius: 16px; color: white; font-weight: 600; font-size: 14px; cursor: pointer; transition: all 0.2s; -webkit-touch-callout: none; user-select: none; }
+        button:active { transform: scale(0.96); background: #475569; }
+        button.primary { background: var(--accent); }
+        button.primary:active { background: #2563eb; }
+        input { width: 100%; background: #0f172a; border: 1px solid #334155; padding: 14px; border-radius: 12px; color: white; margin-bottom: 12px; box-sizing: border-box; font-size: 14px; }
+        input:focus { border-color: var(--accent); outline: none; }
+        .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #10b981; color: white; padding: 8px 16px; border-radius: 20px; font-size: 12px; font-weight: 600; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+        .toast.show { opacity: 1; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div>
+            <h1 class="title">Smart JWS</h1>
+            <div class="status">â— Terhubung ke TV</div>
+        </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="card">
+        <span class="label">Aksi Cepat</span>
+        <div class="btn-grid">
+            <button onclick="sendCommand('test_adzan')">ðŸ”” Tes Adzan</button>
+            <button onclick="sendCommand('screensaver')">ðŸŒ™ Screensaver</button>
+            <button onclick="sendCommand('refresh')">ðŸ”„ Reload TV</button>
+            <button onclick="sendCommand('stop')">â¹ Stop Audio</button>
+        </div>
+    </div>
+
+    <!-- Identity -->
+    <div class="card">
+        <span class="label">Identitas Masjid</span>
+        <input type="text" id="mosqueName" placeholder="Nama Masjid" onchange="updateIdentity()">
+        <input type="text" id="mosqueAddress" placeholder="Alamat" onchange="updateIdentity()">
+        <button class="primary" style="width:100%" onclick="updateIdentity()">Simpan Perubahan</button>
+    </div>
+
+    <!-- Info Card Section -->
+    <div class="card">
+        <span class="label">Info Pengumuman (Card)</span>
+        <input type="text" id="infoTitle" placeholder="Judul (Contoh: INFO KAJIAN)">
+        <input type="text" id="infoContent" placeholder="Isi (Contoh: Memahami Makna Sholat)">
+        <input type="text" id="infoSubtitle" placeholder="Sub-judul (Contoh: Bakda Maghrib)">
+        <div class="btn-grid">
+            <button class="primary" onclick="addInfo()">+ Tambah Info</button>
+            <button style="background:#ef4444" onclick="clearInfo()">Hapus Semua</button>
+        </div>
+    </div>
+
+
+    <!-- Running Text -->
+    <div class="card">
+        <span class="label">Running Text (Pesan Berjalan)</span>
+        <textarea id="runningText" rows="3" style="width:100%; background:#0f172a; border:1px solid #334155; padding:14px; border-radius:12px; color:white; margin-bottom:12px; box-sizing:border-box; font-size:14px; font-family:inherit;" placeholder="Tulis pesan berjalan baru..."></textarea>
+        
+        <div style="margin-bottom:16px;">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+                <span style="font-size:12px; color:#94a3b8">Kecepatan:</span>
+                <span id="speedVal" style="font-size:12px; color:var(--accent); font-weight:bold">5</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px;">
+                <span style="font-size:10px; color:#64748b">Lambat</span>
+                <input type="range" id="runningSpeed" min="1" max="10" value="5" style="margin:0; flex:1;" oninput="updateSpeed(this.value)">
+                <span style="font-size:10px; color:#64748b">Cepat</span>
+            </div>
+        </div>
+
+        <div class="btn-grid">
+            <button class="primary" onclick="addRunningText()">+ Tambah Pesan</button>
+            <button style="background:#ef4444" onclick="clearRunningText()">Hapus Semua</button>
+        </div>
+    </div>
+
+    <!-- Theme & Layout -->
+    <div class="card">
+        <span class="label">Tampilan</span>
+        <div class="btn-grid">
+            <button onclick="sendCommand('next_theme')">ðŸŽ¨ Ganti Tema</button>
+            <button onclick="sendCommand('next_layout')">ðŸ“ Ganti Layout</button>
+        </div>
+    </div>
+
+    <div id="toast" class="toast">Perintah Terkirim!</div>
+
+    <script>
+        const API = '/api/command';
+        // Simple auth token (should match server config)
+        const AUTH_TOKEN = localStorage.getItem('jws_auth_token') || prompt('Masukkan token akses:') || '';
+        if (AUTH_TOKEN) {
+            localStorage.setItem('jws_auth_token', AUTH_TOKEN);
+        }
+        
+        async function sendCommand(action, payload = {}) {
+            showToast();
+            try {
+                const response = await fetch(API, {
+                    method: 'POST',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${AUTH_TOKEN}`
+                    },
+                    body: JSON.stringify({ action, ...payload })
+                });
+                
+                if (response.status === 401) {
+                    localStorage.removeItem('jws_auth_token');
+                    alert('Token tidak valid. Silakan refresh halaman dan masukkan token yang benar.');
+                } else if (!response.ok) {
+                    console.error('Command failed:', response.status);
+                }
+            } catch (e) {
+                console.error('Network error:', e);
+            }
+        }
+
+        function updateIdentity() {
+            const name = document.getElementById('mosqueName').value;
+            const address = document.getElementById('mosqueAddress').value;
+            if(name || address) {
+                sendCommand('update_identity', { name, address });
+            }
+        }
+
+        function addInfo() {
+            const title = document.getElementById('infoTitle').value;
+            const content = document.getElementById('infoContent').value;
+            const subtitle = document.getElementById('infoSubtitle').value;
+            if(content) {
+                sendCommand('add_info', { title, content, subtitle });
+                document.getElementById('infoTitle').value = '';
+                document.getElementById('infoContent').value = '';
+                document.getElementById('infoSubtitle').value = '';
+            }
+        }
+
+        function clearInfo() {
+             if(confirm('Hapus semua info card?')) {
+                 sendCommand('clear_info');
+             }
+        }
+
+
+        function addRunningText() {
+            const text = document.getElementById('runningText').value;
+            if(text) {
+                sendCommand('add_running_text', { text });
+                document.getElementById('runningText').value = '';
+            }
+        }
+
+        function clearRunningText() {
+             if(confirm('Hapus semua running text?')) {
+                 sendCommand('clear_running_text');
+             }
+        }
+
+        function updateSpeed(val) {
+            document.getElementById('speedVal').innerText = val;
+            sendCommand('update_running_speed', { speed: parseInt(val) });
+        }
+
+        function showToast() {
+            const t = document.getElementById('toast');
+            t.classList.add('show');
+            setTimeout(() => t.classList.remove('show'), 2000);
+        }
+    </script>
+</body>
+</html>
+"#;
+
+pub fn start(app_handle: AppHandle) {
+    thread::spawn(move || {
+        let server = match Server::http("0.0.0.0:1421") {
+            Ok(s) => s,
+            Err(e) => {
+                eprintln!("Failed to start server on port 1421: {}", e);
+                return;
+            }
+        };
+        println!("Remote Server listening on http://0.0.0.0:1421");
+        let config = ServerConfig::new();
+
+        for mut request in server.incoming_requests() {
+            let url = request.url().to_string();
+
+            // CORS Headers - more restrictive
+            let cors_header =
+                match Header::from_bytes(&b"Access-Control-Allow-Origin"[..], &b"*"[..]) {
+                    Ok(h) => h,
+                    Err(e) => {
+                        eprintln!("Failed to create CORS header: {:?}", e);
+                        let _ = request.respond(Response::empty(500));
+                        continue;
+                    }
+                };
+
+            if url == "/" {
+                let content_type_header = match tiny_http::Header::from_bytes(
+                    &b"Content-Type"[..],
+                    &b"text/html; charset=UTF-8"[..],
+                ) {
+                    Ok(h) => h,
+                    Err(e) => {
+                        eprintln!("Failed to create content-type header: {:?}", e);
+                        let _ = request.respond(Response::empty(500));
+                        continue;
+                    }
+                };
+                let response = Response::from_string(REMOTE_HTML).with_header(content_type_header);
+                if let Err(e) = request.respond(response) {
+                    eprintln!("Failed to respond to request: {}", e);
+                }
+            } else if url == "/api/command" && request.method() == &tiny_http::Method::Post {
+                // Validate authentication
+                if !validate_auth(&request, &config) {
+                    let response = Response::from_string("{\"error\":\"Unauthorized\"}")
+                        .with_status_code(StatusCode(401))
+                        .with_header(
+                            tiny_http::Header::from_bytes(
+                                &b"Content-Type"[..],
+                                &b"application/json"[..],
+                            )
+                            .unwrap_or_else(|_| {
+                                tiny_http::Header::from_bytes(
+                                    &b"Content-Type"[..],
+                                    &b"text/plain"[..],
+                                )
+                                .unwrap()
+                            }),
+                        )
+                        .with_header(cors_header);
+                    let _ = request.respond(response);
+                    continue;
+                }
+
+                // Read request body with size limit
+                let mut content = String::new();
+                match request.as_reader().read_to_string(&mut content) {
+                    Ok(_) => {
+                        if !validate_content_length(&content) {
+                            let response =
+                                Response::from_string("{\"error\":\"Request too large\"}")
+                                    .with_status_code(StatusCode(413))
+                                    .with_header(
+                                        tiny_http::Header::from_bytes(
+                                            &b"Content-Type"[..],
+                                            &b"application/json"[..],
+                                        )
+                                        .unwrap_or_else(
+                                            |_| {
+                                                tiny_http::Header::from_bytes(
+                                                    &b"Content-Type"[..],
+                                                    &b"text/plain"[..],
+                                                )
+                                                .unwrap()
+                                            },
+                                        ),
+                                    )
+                                    .with_header(cors_header);
+                            let _ = request.respond(response);
+                            continue;
+                        }
+                    }
+                    Err(e) => {
+                        eprintln!("Failed to read request body: {}", e);
+                        let response = Response::from_string("{\"error\":\"Invalid request\"}")
+                            .with_status_code(StatusCode(400))
+                            .with_header(
+                                tiny_http::Header::from_bytes(
+                                    &b"Content-Type"[..],
+                                    &b"application/json"[..],
+                                )
+                                .unwrap_or_else(|_| {
+                                    tiny_http::Header::from_bytes(
+                                        &b"Content-Type"[..],
+                                        &b"text/plain"[..],
+                                    )
+                                    .unwrap()
+                                }),
+                            )
+                            .with_header(cors_header);
+                        let _ = request.respond(response);
+                        continue;
+                    }
+                }
+
+                // Parse and validate JSON command
+                match serde_json::from_str::<serde_json::Value>(&content) {
+                    Ok(mut json) => {
+                        // Sanitize string fields
+                        if let Some(obj) = json.as_object_mut() {
+                            for (key, value) in obj.iter_mut() {
+                                if let Some(str_val) = value.as_str() {
+                                    let max_len = if key == "text" || key == "content" {
+                                        MAX_TEXT_LENGTH
+                                    } else {
+                                        200
+                                    };
+                                    *value = serde_json::Value::String(sanitize_string(
+                                        str_val, max_len,
+                                    ));
+                                }
+                            }
+                        }
+
+                        // Emit event to frontend
+                        if let Err(e) = app_handle.emit("remote-command", &json) {
+                            eprintln!("Failed to emit remote-command event: {}", e);
+                        }
+                    }
+                    Err(e) => {
+                        eprintln!("Failed to parse JSON: {}", e);
+                        let response = Response::from_string("{\"error\":\"Invalid JSON\"}")
+                            .with_status_code(StatusCode(400))
+                            .with_header(
+                                tiny_http::Header::from_bytes(
+                                    &b"Content-Type"[..],
+                                    &b"application/json"[..],
+                                )
+                                .unwrap_or_else(|_| {
+                                    tiny_http::Header::from_bytes(
+                                        &b"Content-Type"[..],
+                                        &b"text/plain"[..],
+                                    )
+                                    .unwrap()
+                                }),
+                            )
+                            .with_header(cors_header);
+                        let _ = request.respond(response);
+                        continue;
+                    }
+                }
+
+                let content_type_header = match tiny_http::Header::from_bytes(
+                    &b"Content-Type"[..],
+                    &b"application/json"[..],
+                ) {
+                    Ok(h) => h,
+                    Err(e) => {
+                        eprintln!("Failed to create content-type header: {:?}", e);
+                        let _ = request.respond(Response::empty(500));
+                        continue;
+                    }
+                };
+
+                let response = Response::from_string("{\"status\":\"ok\"}")
+                    .with_header(content_type_header)
+                    .with_header(cors_header);
+                if let Err(e) = request.respond(response) {
+                    eprintln!("Failed to respond to request: {}", e);
+                }
+            } else {
+                let response = Response::from_string("Not Found").with_status_code(StatusCode(404));
+                if let Err(e) = request.respond(response) {
+                    eprintln!("Failed to respond to request: {}", e);
+                }
+            }
+        }
+    });
+}

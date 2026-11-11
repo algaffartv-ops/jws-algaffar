@@ -1,0 +1,3060 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>JWS Smart Remote Al-Gaffar</title>
+    <!-- PWA Support -->
+    <link rel="manifest" href="/manifest.json">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#090a0f">
+    <link rel="apple-touch-icon" href="/alGaffar.png">
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg-base: #08090d;
+            --bg-surface: #12131a;
+            --bg-surface-elevated: #181a24;
+            --bg-card: rgba(22, 24, 34, 0.75);
+            --border-subtle: rgba(255, 255, 255, 0.08);
+            --border-glow: rgba(251, 191, 36, 0.3);
+            
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+            
+            --gold: #fbbf24;
+            --gold-glow: rgba(251, 191, 36, 0.35);
+            --emerald: #10b981;
+            --emerald-glow: rgba(16, 185, 129, 0.35);
+            --accent: #3b82f6;
+            --accent-glow: rgba(59, 130, 246, 0.35);
+            --danger: #ef4444;
+            --danger-glow: rgba(239, 68, 68, 0.35);
+
+            --radius-sm: 10px;
+            --radius-md: 16px;
+            --radius-lg: 22px;
+            --radius-xl: 28px;
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-base);
+            color: var(--text-primary);
+            font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+            min-height: 100vh;
+            padding-bottom: calc(90px + env(safe-area-inset-bottom));
+            padding-left: env(safe-area-inset-left);
+            padding-right: env(safe-area-inset-right);
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+            background-image: 
+                radial-gradient(circle at 10% 20%, rgba(16, 185, 129, 0.06) 0%, transparent 40%),
+                radial-gradient(circle at 90% 80%, rgba(251, 191, 36, 0.05) 0%, transparent 40%);
+            background-attachment: fixed;
+        }
+
+        /* Glassmorphism Header */
+        header {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            background: rgba(8, 9, 13, 0.85);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            padding: calc(14px + env(safe-area-inset-top)) 16px 14px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--border-subtle);
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo-wrap {
+            width: 42px;
+            height: 42px;
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            border-radius: var(--radius-md);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 16px var(--emerald-glow);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+        }
+
+        .logo-icon {
+            width: 22px;
+            height: 22px;
+            fill: white;
+        }
+
+        .brand-text h1 {
+            font-size: 15px;
+            margin: 0;
+            font-weight: 800;
+            letter-spacing: -0.3px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .brand-text .mosque-sub {
+            font-size: 11px;
+            color: var(--text-secondary);
+            font-weight: 500;
+            max-width: 170px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .header-status-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .status-badge {
+            font-size: 10px;
+            font-weight: 700;
+            padding: 5px 9px;
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+        }
+
+        .status-badge.online {
+            background: rgba(16, 185, 129, 0.12);
+            color: var(--emerald);
+            border: 1px solid rgba(16, 185, 129, 0.3);
+        }
+
+        .status-badge.offline {
+            background: rgba(239, 68, 68, 0.12);
+            color: var(--danger);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+        }
+
+        .status-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: currentColor;
+            animation: pulse-dot 2s infinite ease-in-out;
+        }
+
+        @keyframes pulse-dot {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.4; transform: scale(0.8); }
+        }
+
+        .live-mode-badge {
+            font-size: 10px;
+            font-weight: 700;
+            padding: 5px 9px;
+            border-radius: 20px;
+            background: rgba(251, 191, 36, 0.12);
+            color: var(--gold);
+            border: 1px solid rgba(251, 191, 36, 0.3);
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+
+        /* Container & Cards */
+        .container {
+            padding: 16px;
+            max-width: 540px;
+            margin: 0 auto;
+        }
+
+        .tab-content {
+            display: none;
+            flex-direction: column;
+            gap: 16px;
+            animation: fadeIn 0.25s ease-out;
+        }
+
+        .tab-content.active {
+            display: flex;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .card {
+            background: var(--bg-card);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+            padding: 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.1), transparent);
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .card-title {
+            font-size: 12px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .card-title svg {
+            width: 16px;
+            height: 16px;
+            color: var(--gold);
+        }
+
+        /* Grid utilities */
+        .grid-2 {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+
+        .grid-3 {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+
+        .grid-4 {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+        }
+
+        /* D-Pad Controller */
+        .d-pad-section {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 16px;
+            padding: 10px 0;
+        }
+
+        .d-pad-wrap {
+            position: relative;
+            width: 220px;
+            height: 220px;
+            background: var(--bg-surface);
+            border-radius: 50%;
+            border: 2px solid var(--border-subtle);
+            box-shadow: 
+                0 12px 36px rgba(0, 0, 0, 0.6),
+                inset 0 2px 6px rgba(255, 255, 255, 0.05);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .d-pad-btn {
+            position: absolute;
+            background: transparent;
+            border: none;
+            color: var(--text-primary);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.15s ease;
+            z-index: 2;
+        }
+
+        .d-pad-btn:active {
+            transform: scale(0.9);
+            color: var(--gold);
+        }
+
+        .d-pad-btn.up {
+            top: 8px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 70px;
+            height: 54px;
+        }
+
+        .d-pad-btn.down {
+            bottom: 8px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 70px;
+            height: 54px;
+        }
+
+        .d-pad-btn.left {
+            left: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 54px;
+            height: 70px;
+        }
+
+        .d-pad-btn.right {
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 54px;
+            height: 70px;
+        }
+
+        .d-pad-btn svg {
+            width: 28px;
+            height: 28px;
+            filter: drop-shadow(0 2px 4px rgba(0,0,0,0.4));
+        }
+
+        .d-pad-center-ok {
+            width: 76px;
+            height: 76px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            font-size: 15px;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 18px var(--emerald-glow);
+            cursor: pointer;
+            z-index: 3;
+            transition: all 0.15s ease;
+        }
+
+        .d-pad-center-ok:active {
+            transform: scale(0.92);
+            box-shadow: 0 2px 8px var(--emerald-glow);
+        }
+
+        .remote-extra-actions {
+            display: flex;
+            gap: 12px;
+            width: 100%;
+        }
+
+        .remote-btn-pill {
+            flex: 1;
+            padding: 13px 16px;
+            border-radius: var(--radius-md);
+            font-size: 13px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            border: 1px solid var(--border-subtle);
+        }
+
+        .remote-btn-pill.back {
+            background: rgba(239, 68, 68, 0.12);
+            color: #fca5a5;
+            border-color: rgba(239, 68, 68, 0.25);
+        }
+
+        .remote-btn-pill.back:active {
+            background: var(--danger);
+            color: white;
+            transform: scale(0.97);
+        }
+
+        .remote-btn-pill.menu {
+            background: rgba(59, 130, 246, 0.12);
+            color: #93c5fd;
+            border-color: rgba(59, 130, 246, 0.25);
+        }
+
+        .remote-btn-pill.menu:active {
+            background: var(--accent);
+            color: white;
+            transform: scale(0.97);
+        }
+
+        .remote-btn-pill svg {
+            width: 18px;
+            height: 18px;
+        }
+
+        /* Action Buttons */
+        .action-btn {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-primary);
+            padding: 12px 14px;
+            border-radius: var(--radius-md);
+            font-size: 12px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            text-align: center;
+            position: relative;
+        }
+
+        .action-btn:active {
+            transform: scale(0.97);
+        }
+
+        .action-btn.on, .action-btn.active {
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.25) 0%, rgba(5, 150, 105, 0.3) 100%);
+            border-color: var(--emerald);
+            color: #6ee7b7;
+            box-shadow: 0 0 16px var(--emerald-glow);
+        }
+
+        .action-btn.gold.on, .action-btn.gold.active {
+            background: linear-gradient(135deg, rgba(251, 191, 36, 0.25) 0%, rgba(217, 119, 6, 0.3) 100%);
+            border-color: var(--gold);
+            color: #fde68a;
+            box-shadow: 0 0 16px var(--gold-glow);
+        }
+
+        .action-btn.danger {
+            background: rgba(239, 68, 68, 0.12);
+            color: #fca5a5;
+            border-color: rgba(239, 68, 68, 0.25);
+        }
+
+        .action-btn.danger:active {
+            background: var(--danger);
+            color: white;
+        }
+
+        /* Form Inputs */
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .form-label {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-secondary);
+        }
+
+        input[type="text"],
+        input[type="number"],
+        textarea,
+        select {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-primary);
+            padding: 12px 14px;
+            border-radius: var(--radius-md);
+            font-family: inherit;
+            font-size: 14px;
+            outline: none;
+            transition: all 0.2s ease;
+            width: 100%;
+        }
+
+        input:focus,
+        textarea:focus,
+        select:focus {
+            border-color: var(--gold);
+            box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.15);
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 80px;
+        }
+
+        /* Stepper & Slider */
+        .stepper-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .stepper-btn {
+            width: 42px;
+            height: 42px;
+            border-radius: var(--radius-md);
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-primary);
+            font-size: 18px;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            flex-shrink: 0;
+        }
+
+        .stepper-btn:active {
+            transform: scale(0.92);
+            background: var(--gold);
+            color: black;
+        }
+
+        .slider-wrap {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .slider-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .slider-val {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 16px;
+            font-weight: 700;
+            color: var(--gold);
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 8px;
+            border-radius: 4px;
+            background: var(--bg-surface);
+            outline: none;
+            border: 1px solid var(--border-subtle);
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: var(--gold);
+            cursor: pointer;
+            box-shadow: 0 0 10px var(--gold-glow);
+            border: 2px solid white;
+        }
+
+        /* Primary Submit Button */
+        .submit-btn {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            border: none;
+            color: white;
+            font-weight: 800;
+            font-size: 13px;
+            padding: 13px 18px;
+            border-radius: var(--radius-md);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            box-shadow: 0 4px 14px var(--emerald-glow);
+            transition: all 0.15s ease;
+            letter-spacing: 0.3px;
+        }
+
+        .submit-btn:active {
+            transform: scale(0.98);
+        }
+
+        /* System Monitor Meters */
+        .monitor-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .monitor-item {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 14px;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border-subtle);
+        }
+
+        .monitor-label {
+            font-size: 10px;
+            font-weight: 700;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .monitor-bar-bg {
+            height: 6px;
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .monitor-bar-fill {
+            height: 100%;
+            background: var(--accent);
+            width: 0%;
+            transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1), background 0.3s;
+        }
+
+        .uptime-pill {
+            text-align: center;
+            font-size: 11px;
+            color: var(--text-secondary);
+            padding: 6px 12px;
+            background: rgba(0, 0, 0, 0.25);
+            border-radius: 20px;
+            border: 1px solid var(--border-subtle);
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Bottom Navigation Bar */
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            z-index: 100;
+            background: rgba(10, 11, 16, 0.95);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-top: 1px solid var(--border-subtle);
+            padding: 6px 4px calc(6px + env(safe-area-inset-bottom)) 4px;
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 2px;
+        }
+
+        .nav-item {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+            padding: 4px 2px;
+            border-radius: var(--radius-md);
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .nav-item svg {
+            width: 20px;
+            height: 20px;
+            transition: transform 0.2s ease;
+        }
+
+        .nav-item span {
+            font-size: 9px;
+            font-weight: 700;
+            letter-spacing: -0.2px;
+            white-space: nowrap;
+        }
+
+        .nav-item.active {
+            color: var(--gold);
+        }
+
+        .nav-item.active svg {
+            transform: scale(1.1);
+            filter: drop-shadow(0 0 8px var(--gold-glow));
+        }
+
+        /* Toast Notifications */
+        .toast {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-100px);
+            background: rgba(18, 19, 26, 0.95);
+            border: 1px solid var(--emerald);
+            color: white;
+            padding: 12px 24px;
+            border-radius: 30px;
+            font-size: 13px;
+            font-weight: 700;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(10px);
+            z-index: 1000;
+            transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            pointer-events: none;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .toast.show {
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .toast.error {
+            border-color: var(--danger);
+            color: #fca5a5;
+        }
+
+        /* Auth Modal */
+        .auth-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(4, 5, 8, 0.85);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            z-index: 2000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .auth-overlay.active {
+            display: flex;
+        }
+
+        .auth-modal {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-glow);
+            border-radius: var(--radius-xl);
+            padding: 28px 24px;
+            width: 100%;
+            max-width: 380px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8);
+            text-align: center;
+        }
+
+        .auth-icon-wrap {
+            width: 58px;
+            height: 58px;
+            background: rgba(251, 191, 36, 0.12);
+            border: 1px solid var(--border-glow);
+            border-radius: 50%;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--gold);
+        }
+
+        .auth-modal h2 {
+            font-size: 18px;
+            font-weight: 800;
+            color: var(--text-primary);
+        }
+
+        .auth-modal p {
+            font-size: 12px;
+            color: var(--text-secondary);
+            line-height: 1.5;
+        }
+    </style>
+</head>
+
+<body>
+    <!-- Top Header -->
+    <header>
+        <div class="brand">
+            <div class="logo-wrap">
+                <svg class="logo-icon" viewBox="0 0 24 24">
+                    <path d="M12 2L4.5 20.29l.71.71L12 18l6.79 3 .71-.71z" />
+                </svg>
+            </div>
+            <div class="brand-text">
+                <h1>JWS AL-GAFFAR</h1>
+                <div id="header-mosque-name" class="mosque-sub">Smart Masjid Display</div>
+            </div>
+        </div>
+
+        <div class="header-status-group">
+            <div id="live-state-badge" class="live-mode-badge">STANDBY</div>
+            <div id="sync-status" class="status-badge online">
+                <span class="status-dot"></span>
+                <span>ONLINE</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <div class="container">
+
+        <!-- ============================================================ -->
+        <!-- TAB 1: BERANDA (D-PAD & AKSI CEPAT) -->
+        <!-- ============================================================ -->
+        <div id="tab-home" class="tab-content active">
+            <!-- D-Pad Remote Controller -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="2" y="7" width="20" height="15" rx="2" ry="2"></rect>
+                            <polyline points="17 2 12 7 7 2"></polyline>
+                        </svg>
+                        Navigasi TV
+                    </span>
+                </div>
+
+                <!-- D-PAD VIEW -->
+                <div id="dpad-section" class="d-pad-section">
+                    <div class="d-pad-wrap">
+                        <button class="d-pad-btn up" onclick="sendCommand('nav_up')" aria-label="Atas">
+                            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 4l-8 8h16z"/></svg>
+                        </button>
+                        <button class="d-pad-btn left" onclick="sendCommand('nav_left')" aria-label="Kiri">
+                            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 12l8-8v16z"/></svg>
+                        </button>
+                        <button class="d-pad-center-ok" onclick="sendCommand('nav_enter')" aria-label="OK">
+                            OK
+                        </button>
+                        <button class="d-pad-btn right" onclick="sendCommand('nav_right')" aria-label="Kanan">
+                            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 12l-8-8v16z"/></svg>
+                        </button>
+                        <button class="d-pad-btn down" onclick="sendCommand('nav_down')" aria-label="Bawah">
+                            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 20l-8-8h16z"/></svg>
+                        </button>
+                    </div>
+
+                    <div class="remote-extra-actions">
+                        <button class="remote-btn-pill back" onclick="sendCommand('nav_back')">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                                <path d="M19 12H5M12 19l-7-7 7-7" />
+                            </svg>
+                            KEMBALI
+                        </button>
+                        <button class="remote-btn-pill menu" onclick="sendCommand('open_settings')">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                                <circle cx="12" cy="12" r="3"></circle>
+                                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                            </svg>
+                            PENGATURAN
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Quick Action Grid -->
+            <div class="card">
+                <span class="card-title">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                    </svg>
+                    Aksi Cepat & Live Streaming
+                </span>
+                <div class="grid-2">
+                    <button id="live-quick-makkah" class="action-btn gold" onclick="playMakkahLive()">
+                        🕋 MAKKAH LIVE
+                    </button>
+                    <button id="live-quick-madinah" class="action-btn gold" onclick="playMadinahLive()">
+                        🕌 MADINAH LIVE
+                    </button>
+                    <button class="action-btn" onclick="sendCommand('play_infaq')">🪙 QR INFAQ</button>
+                    <button class="action-btn" style="border-color: rgba(16, 185, 129, 0.4); color: #6ee7b7;" onclick="sendCommand('play_finance_qr')">📱 QR KEUANGAN</button>
+                    <button class="action-btn" style="border-color: rgba(20, 184, 166, 0.4); color: #5eead4;" onclick="sendCommand('play_jumat_qr')">🕌 QR JUM'AT</button>
+                    <button class="action-btn" onclick="sendCommand('play_online_finance')">📊 LAPORAN KAS</button>
+                    <button class="action-btn" onclick="sendCommand('next_theme')">🎨 GANTI TEMA</button>
+                    <button class="action-btn" onclick="sendCommand('next_layout')">📐 GANTI LAYOUT</button>
+                    <button class="action-btn" onclick="sendCommand('next_clock_style')">🕐 GAYA JAM</button>
+                    <button class="action-btn" onclick="sendCommand('screensaver')">🌙 LAYAR MATI</button>
+                    <button class="action-btn danger" onclick="sendCommand('stop')">⏹ STANDBY / STOP</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ============================================================ -->
+        <!-- TAB 2: MASJID (Identitas, QR Infaq Digital, Keuangan Online) -->
+        <!-- ============================================================ -->
+        <div id="tab-masjid" class="tab-content">
+            <!-- 1. Identitas Masjid -->
+            <div class="card">
+                <span class="card-title">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+                    </svg>
+                    Identitas Masjid
+                </span>
+                <div class="form-group">
+                    <label class="form-label">Nama Masjid</label>
+                    <input type="text" id="mosqueName" placeholder="Contoh: Masjid Al-Gaffar">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Alamat / Lokasi Masjid</label>
+                    <input type="text" id="mosqueAddress" placeholder="Contoh: Jl. Diponegoro No. 12">
+                </div>
+                <button class="submit-btn" onclick="updateIdentity()">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                        <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                        <polyline points="7 3 7 8 15 8"></polyline>
+                    </svg>
+                    SIMPAN IDENTITAS MASJID
+                </button>
+            </div>
+
+            <!-- 2. QR Infaq Digital -->
+            <div class="card">
+                <span class="card-title">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="3" y="3" width="7" height="7"></rect>
+                        <rect x="14" y="3" width="7" height="7"></rect>
+                        <rect x="14" y="14" width="7" height="7"></rect>
+                        <rect x="3" y="14" width="7" height="7"></rect>
+                    </svg>
+                    QR Infaq Digital
+                </span>
+                <div class="form-group">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <label class="form-label">Status QR Code Infaq</label>
+                        <button id="toggle-masjid-qr" class="action-btn" style="padding: 6px 14px; font-size: 11px;" onclick="toggleMasjidQr()">
+                            TAMPILKAN QR
+                        </button>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Tautan QR Link (Link Donasi / Pembayaran / Maps)</label>
+                    <textarea id="masjidQrLink" rows="3" placeholder="https://link-qris-atau-donasi-anda..."></textarea>
+                    <span style="font-size: 10px; color: var(--text-muted);">* Tempelkan (paste) tautan panjang QR infaq di sini. Teks panjang tidak akan terpotong.</span>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Label / Keterangan Bawah QR</label>
+                    <input type="text" id="masjidQrLabel" placeholder="Contoh: REKENING & QRIS INFAQ">
+                </div>
+                <div class="grid-2">
+                    <button class="submit-btn" onclick="saveMasjidQr()">💾 SIMPAN QR INFAQ</button>
+                    <button class="action-btn gold" onclick="sendCommand('play_infaq')">📺 TAMPILKAN DI TV</button>
+                </div>
+            </div>
+
+            <!-- 3. Keuangan Online (Google Sheets) -->
+            <div class="card">
+                <span class="card-title">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+                        <line x1="2" y1="10" x2="22" y2="10"></line>
+                    </svg>
+                    Keuangan Online (Google Sheets)
+                </span>
+                <div class="form-group">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <label class="form-label">Sinkronisasi Kas Online</label>
+                        <button id="toggle-online-finance" class="action-btn" style="padding: 6px 14px; font-size: 11px;" onclick="toggleOnlineFinance()">
+                            AKTIFKAN SINKRON
+                        </button>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">URL Data (Google Sheets CSV / JSON)</label>
+                    <textarea id="onlineFinanceUrl" rows="2" placeholder="https://docs.google.com/spreadsheets/...export?format=csv"></textarea>
+                </div>
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label class="form-label">Rekening Bank Masjid</label>
+                        <input type="text" id="onlineFinanceRekening" placeholder="Bank Muamalat 86776543">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Atas Nama Rekening (a.n.)</label>
+                        <input type="text" id="onlineFinanceAtasNama" placeholder="DKM Masjid Babul Gaffar">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">URL Laporan Detail (Tautan Web QR)</label>
+                    <input type="text" id="onlineFinanceReportUrl" placeholder="https://charming-lily-4e4270.netlify.app/...">
+                </div>
+                <div class="grid-2">
+                    <button class="submit-btn" onclick="saveOnlineFinance()">💾 SIMPAN KEUANGAN</button>
+                    <button class="action-btn gold" onclick="sendCommand('play_online_finance')">📊 TAMPILKAN DI TV</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ============================================================ -->
+        <!-- TAB 3: SHOLAT (Setting Waktu Sholat & State Machine)        -->
+        <!-- ============================================================ -->
+        <div id="tab-prayer" class="tab-content">
+            <!-- 1. Pengaturan Perhitungan Waktu Sholat -->
+            <div class="card">
+                <span class="card-title">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <polyline points="12 6 12 12 16 14"></polyline>
+                    </svg>
+                    Perhitungan Waktu Sholat
+                </span>
+                <div class="form-group">
+                    <label class="form-label">Metode Perhitungan</label>
+                    <select id="calcMethod">
+                        <option value="KEMENAG">Kemenag RI (Indonesia)</option>
+                        <option value="MuslimWorldLeague">Muslim World League (MWL)</option>
+                        <option value="Egyptian">Egyptian General Authority</option>
+                        <option value="Karachi">University of Islamic Sciences, Karachi</option>
+                        <option value="UmmAlQura">Umm al-Qura University, Makkah</option>
+                        <option value="Dubai">Dubai / UAE</option>
+                        <option value="MoonsightingCommittee">Moonsighting Committee</option>
+                        <option value="NorthAmerica">ISNA (North America)</option>
+                        <option value="Kuwait">Kuwait</option>
+                        <option value="Qatar">Qatar</option>
+                        <option value="Singapore">MUIS (Singapore)</option>
+                        <option value="Turkey">Diyanet (Turkey)</option>
+                        <option value="Tehran">Institute of Geophysics, Tehran</option>
+                    </select>
+                </div>
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label class="form-label">Madhab (Ashar)</label>
+                        <select id="calcMadhab">
+                            <option value="shafi">Syafi'i / Hambali / Maliki</option>
+                            <option value="hanafi">Hanafi</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Zona Waktu</label>
+                        <select id="calcTimezone">
+                            <option value="7">WIB (UTC+7)</option>
+                            <option value="8">WITA (UTC+8)</option>
+                            <option value="9">WIT (UTC+9)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label class="form-label">Lintang (Latitude)</label>
+                        <input type="text" id="calcLatitude" placeholder="-6.2088">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Bujur (Longitude)</label>
+                        <input type="text" id="calcLongitude" placeholder="106.8456">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Ihtiyat (Pengaman Menit)</label>
+                    <input type="number" id="calcIhtiyat" min="0" max="10" value="2">
+                </div>
+
+                <div class="form-group" style="margin-top: 6px;">
+                    <label class="form-label">Koreksi Waktu Sholat (Menit)</label>
+                    <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; text-align: center;">
+                        <div>
+                            <span style="font-size: 10px; color: var(--text-muted);">Subuh</span>
+                            <input type="number" id="corr-fajr" value="0" style="text-align: center; padding: 6px 2px;">
+                        </div>
+                        <div>
+                            <span style="font-size: 10px; color: var(--text-muted);">Dzuhur</span>
+                            <input type="number" id="corr-dhuhr" value="0" style="text-align: center; padding: 6px 2px;">
+                        </div>
+                        <div>
+                            <span style="font-size: 10px; color: var(--text-muted);">Ashar</span>
+                            <input type="number" id="corr-asr" value="0" style="text-align: center; padding: 6px 2px;">
+                        </div>
+                        <div>
+                            <span style="font-size: 10px; color: var(--text-muted);">Maghrib</span>
+                            <input type="number" id="corr-maghrib" value="0" style="text-align: center; padding: 6px 2px;">
+                        </div>
+                    </div>
+                    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; text-align: center; margin-top: 6px;">
+                        <div>
+                            <span style="font-size: 10px; color: var(--text-muted);">Isya</span>
+                            <input type="number" id="corr-isha" value="0" style="text-align: center; padding: 6px 2px;">
+                        </div>
+                        <div>
+                            <span style="font-size: 10px; color: var(--text-muted);">Terbit</span>
+                            <input type="number" id="corr-sunrise" value="0" style="text-align: center; padding: 6px 2px;">
+                        </div>
+                        <div>
+                            <span style="font-size: 10px; color: var(--text-muted);">Dhuha</span>
+                            <input type="number" id="corr-dhuha" value="0" style="text-align: center; padding: 6px 2px;">
+                        </div>
+                    </div>
+                </div>
+
+                <button class="submit-btn" style="margin-top: 10px;" onclick="savePrayerCalculation()">
+                    💾 SIMPAN PERHITUNGAN SHOLAT
+                </button>
+            </div>
+
+            <!-- 2. Durasi Iqomah -->
+            <div class="card">
+                <span class="card-title">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <polyline points="12 6 12 12 16 14"></polyline>
+                    </svg>
+                    Durasi Iqomah (Menit)
+                </span>
+                <div style="display: flex; flex-direction: column; gap: 8px;">
+                    <div class="stepper-row">
+                        <span class="form-label" style="flex: 1;">Subuh:</span>
+                        <button class="stepper-btn" onclick="stepIqomah('fajr', -1)">-</button>
+                        <input type="number" id="iqomah-fajr" style="width: 70px; text-align: center; font-weight: bold;" value="10" readonly>
+                        <button class="stepper-btn" onclick="stepIqomah('fajr', 1)">+</button>
+                    </div>
+                    <div class="stepper-row">
+                        <span class="form-label" style="flex: 1;">Dzuhur:</span>
+                        <button class="stepper-btn" onclick="stepIqomah('dhuhr', -1)">-</button>
+                        <input type="number" id="iqomah-dhuhr" style="width: 70px; text-align: center; font-weight: bold;" value="10" readonly>
+                        <button class="stepper-btn" onclick="stepIqomah('dhuhr', 1)">+</button>
+                    </div>
+                    <div class="stepper-row">
+                        <span class="form-label" style="flex: 1;">Ashar:</span>
+                        <button class="stepper-btn" onclick="stepIqomah('asr', -1)">-</button>
+                        <input type="number" id="iqomah-asr" style="width: 70px; text-align: center; font-weight: bold;" value="10" readonly>
+                        <button class="stepper-btn" onclick="stepIqomah('asr', 1)">+</button>
+                    </div>
+                    <div class="stepper-row">
+                        <span class="form-label" style="flex: 1;">Maghrib:</span>
+                        <button class="stepper-btn" onclick="stepIqomah('maghrib', -1)">-</button>
+                        <input type="number" id="iqomah-maghrib" style="width: 70px; text-align: center; font-weight: bold;" value="5" readonly>
+                        <button class="stepper-btn" onclick="stepIqomah('maghrib', 1)">+</button>
+                    </div>
+                    <div class="stepper-row">
+                        <span class="form-label" style="flex: 1;">Isya:</span>
+                        <button class="stepper-btn" onclick="stepIqomah('isha', -1)">-</button>
+                        <input type="number" id="iqomah-isha" style="width: 70px; text-align: center; font-weight: bold;" value="10" readonly>
+                        <button class="stepper-btn" onclick="stepIqomah('isha', 1)">+</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. State Machine (Screensaver & Layar Gelap) -->
+            <div class="card">
+                <span class="card-title">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                    </svg>
+                    State Machine (Screensaver)
+                </span>
+                <div class="form-group">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <label class="form-label">Aktifkan Screensaver Malam</label>
+                        <button id="toggle-screensaver-active" class="action-btn" style="padding: 6px 14px; font-size: 11px;" onclick="toggleScreensaverEnabled()">
+                            SCREENSAVER AKTIF
+                        </button>
+                    </div>
+                </div>
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label class="form-label">Jam Mulai (Malam)</label>
+                        <input type="time" id="scStart" value="22:00">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Jam Selesai (Pagi)</label>
+                        <input type="time" id="scEnd" value="03:30">
+                    </div>
+                </div>
+                <div class="grid-2">
+                    <button class="submit-btn" onclick="saveScreensaver()">💾 SIMPAN STATE MACHINE</button>
+                    <button class="action-btn" onclick="sendCommand('screensaver')">🌙 UJI SCREENSAVER</button>
+                </div>
+            </div>
+
+            <!-- 4. Audio Sholat (Tartil, Tarhim, Adzan & Engine) -->
+            <div class="card">
+                <span class="card-title">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                        <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                    </svg>
+                    Audio Sholat (Tartil, Tarhim & Adzan)
+                </span>
+                
+                <div class="form-group">
+                    <label class="form-label">Audio Engine</label>
+                    <div class="grid-2">
+                        <button id="engine-backend" class="action-btn" onclick="sendCommand('set_audio_engine', { engine: 'backend' })">
+                            Backend (Native)
+                        </button>
+                        <button id="engine-browser" class="action-btn" onclick="sendCommand('set_audio_engine', { engine: 'browser' })">
+                            Browser (HTML5)
+                        </button>
+                    </div>
+                </div>
+
+                <div class="form-group" style="margin-top: 10px;">
+                    <label class="form-label">Toggle Audio Per Waktu Sholat</label>
+                    <div style="display: flex; flex-direction: column; gap: 8px;">
+                        <!-- Subuh -->
+                        <div style="background: rgba(255,255,255,0.03); padding: 8px 10px; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);">
+                            <span style="font-size: 12px; font-weight: 700; color: var(--accent);">Subuh:</span>
+                            <div class="grid-3" style="margin-top: 6px;">
+                                <button id="fajr-isTartil" class="action-btn" style="font-size: 11px; padding: 6px 2px;" onclick="sendCommand('toggle_prayer_setting', { prayer: 'fajr', setting: 'isTartil' })">Tartil</button>
+                                <button id="fajr-isTarhim" class="action-btn" style="font-size: 11px; padding: 6px 2px;" onclick="sendCommand('toggle_prayer_setting', { prayer: 'fajr', setting: 'isTarhim' })">Tarhim</button>
+                                <button id="fajr-isAdzan" class="action-btn" style="font-size: 11px; padding: 6px 2px;" onclick="sendCommand('toggle_prayer_setting', { prayer: 'fajr', setting: 'isAdzan' })">Adzan</button>
+                            </div>
+                        </div>
+                        <!-- Dzuhur -->
+                        <div style="background: rgba(255,255,255,0.03); padding: 8px 10px; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);">
+                            <span style="font-size: 12px; font-weight: 700; color: var(--accent);">Dzuhur:</span>
+                            <div class="grid-3" style="margin-top: 6px;">
+                                <button id="dhuhr-isTartil" class="action-btn" style="font-size: 11px; padding: 6px 2px;" onclick="sendCommand('toggle_prayer_setting', { prayer: 'dhuhr', setting: 'isTartil' })">Tartil</button>
+                                <button id="dhuhr-isTarhim" class="action-btn" style="font-size: 11px; padding: 6px 2px;" onclick="sendCommand('toggle_prayer_setting', { prayer: 'dhuhr', setting: 'isTarhim' })">Tarhim</button>
+                                <button id="dhuhr-isAdzan" class="action-btn" style="font-size: 11px; padding: 6px 2px;" onclick="sendCommand('toggle_prayer_setting', { prayer: 'dhuhr', setting: 'isAdzan' })">Adzan</button>
+                            </div>
+                        </div>
+                        <!-- Ashar -->
+                        <div style="background: rgba(255,255,255,0.03); padding: 8px 10px; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);">
+                            <span style="font-size: 12px; font-weight: 700; color: var(--accent);">Ashar:</span>
+                            <div class="grid-3" style="margin-top: 6px;">
+                                <button id="asr-isTartil" class="action-btn" style="font-size: 11px; padding: 6px 2px;" onclick="sendCommand('toggle_prayer_setting', { prayer: 'asr', setting: 'isTartil' })">Tartil</button>
+                                <button id="asr-isTarhim" class="action-btn" style="font-size: 11px; padding: 6px 2px;" onclick="sendCommand('toggle_prayer_setting', { prayer: 'asr', setting: 'isTarhim' })">Tarhim</button>
+                                <button id="asr-isAdzan" class="action-btn" style="font-size: 11px; padding: 6px 2px;" onclick="sendCommand('toggle_prayer_setting', { prayer: 'asr', setting: 'isAdzan' })">Adzan</button>
+                            </div>
+                        </div>
+                        <!-- Maghrib -->
+                        <div style="background: rgba(255,255,255,0.03); padding: 8px 10px; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);">
+                            <span style="font-size: 12px; font-weight: 700; color: var(--accent);">Maghrib:</span>
+                            <div class="grid-3" style="margin-top: 6px;">
+                                <button id="maghrib-isTartil" class="action-btn" style="font-size: 11px; padding: 6px 2px;" onclick="sendCommand('toggle_prayer_setting', { prayer: 'maghrib', setting: 'isTartil' })">Tartil</button>
+                                <button id="maghrib-isTarhim" class="action-btn" style="font-size: 11px; padding: 6px 2px;" onclick="sendCommand('toggle_prayer_setting', { prayer: 'maghrib', setting: 'isTarhim' })">Tarhim</button>
+                                <button id="maghrib-isAdzan" class="action-btn" style="font-size: 11px; padding: 6px 2px;" onclick="sendCommand('toggle_prayer_setting', { prayer: 'maghrib', setting: 'isAdzan' })">Adzan</button>
+                            </div>
+                        </div>
+                        <!-- Isya -->
+                        <div style="background: rgba(255,255,255,0.03); padding: 8px 10px; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);">
+                            <span style="font-size: 12px; font-weight: 700; color: var(--accent);">Isya:</span>
+                            <div class="grid-3" style="margin-top: 6px;">
+                                <button id="isha-isTartil" class="action-btn" style="font-size: 11px; padding: 6px 2px;" onclick="sendCommand('toggle_prayer_setting', { prayer: 'isha', setting: 'isTartil' })">Tartil</button>
+                                <button id="isha-isTarhim" class="action-btn" style="font-size: 11px; padding: 6px 2px;" onclick="sendCommand('toggle_prayer_setting', { prayer: 'isha', setting: 'isTarhim' })">Tarhim</button>
+                                <button id="isha-isAdzan" class="action-btn" style="font-size: 11px; padding: 6px 2px;" onclick="sendCommand('toggle_prayer_setting', { prayer: 'isha', setting: 'isAdzan' })">Adzan</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid-2" style="margin-top: 10px;">
+                    <button class="action-btn gold" onclick="sendCommand('test_adzan', { prayer: 'dhuhr' })">🔔 UJI ADZAN</button>
+                    <button class="action-btn" onclick="sendCommand('stop')">⏹ HENTIKAN SUARA</button>
+                </div>
+            </div>
+
+            <!-- 5. Audio Kustom (Custom Audio) -->
+            <div class="card">
+                <span class="card-title">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="2"></circle>
+                        <path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"></path>
+                    </svg>
+                    Audio Kustom
+                </span>
+                <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 8px;">Kontrol pemutaran audio kustom (pengajian, murottal, atau kajian audio).</p>
+                <div class="grid-2">
+                    <button class="action-btn gold" onclick="sendCommand('play_custom_audio')">
+                        ▶ PUTAR AUDIO KUSTOM
+                    </button>
+                    <button class="action-btn danger" onclick="sendCommand('stop')">
+                        ⏹ STOP AUDIO
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ============================================================ -->
+        <!-- TAB 4: TAMPILAN                                              -->
+        <!-- ============================================================ -->
+        <div id="tab-display" class="tab-content">
+            <!-- 1. Mode Hemat Daya & Tema -->
+            <div class="card">
+                <span class="card-title">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"></path>
+                    </svg>
+                    Tema & Efisiensi Daya
+                </span>
+                <div class="grid-2">
+                    <button id="toggle-low-power" class="action-btn" onclick="toggleLowPower()">
+                        ⚡ MODE HEMAT DAYA
+                    </button>
+                    <button id="toggle-auto-theme" class="action-btn" onclick="toggleAutoTheme()">
+                        🔄 THEMA OTOMATIS
+                    </button>
+                </div>
+                <div class="form-group" style="margin-top: 10px;">
+                    <label class="form-label">Pilih Tema Visual (Theme)</label>
+                    <select id="selectTheme" onchange="changeTheme(this.value)">
+                        <option value="default">Default Hijau Zamrud</option>
+                        <option value="ocean">Biru Samudera</option>
+                        <option value="gold">Emas Madinah</option>
+                        <option value="maroon">Marun Senja</option>
+                        <option value="dark">Hitam Elegan</option>
+                        <option value="purple">Ungu Mistis</option>
+                        <option value="teal">Teal Islami</option>
+                        <option value="wood">Coklat Kayu Alami</option>
+                        <option value="modern-gray">Abu Modern</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- 2. Tata Letak & Skala Layar -->
+            <div class="card">
+                <span class="card-title">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                        <line x1="3" y1="9" x2="21" y2="9"></line>
+                        <line x1="9" y1="21" x2="9" y2="9"></line>
+                    </svg>
+                    Tata Letak & Skala Layar
+                </span>
+                <div class="form-group">
+                    <button id="toggle-auto-layout" class="action-btn" style="width: 100%;" onclick="toggleAutoLayout()">
+                        🔄 TOGGLE LAYOUT OTOMATIS
+                    </button>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Pilihan Layout Manual</label>
+                    <div class="grid-3">
+                        <button id="layout-horizontal" class="action-btn" onclick="changeLayout('horizontal')">Horizontal</button>
+                        <button id="layout-vertical-left" class="action-btn" onclick="changeLayout('vertical-left')">Vert. Kiri</button>
+                        <button id="layout-vertical-right" class="action-btn" onclick="changeLayout('vertical-right')">Vert. Kanan</button>
+                    </div>
+                </div>
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label class="form-label">Mode Skala Layar</label>
+                        <select id="selectScaleMode" onchange="changeScaleMode(this.value)">
+                            <option value="auto">Auto (Smart TV)</option>
+                            <option value="cover">Cover (Penuh Layar)</option>
+                            <option value="contain">Contain (Rasio Pas)</option>
+                            <option value="fill">Fill (Regang Layar)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Carousel Jadwal (Detik)</label>
+                        <input type="number" id="carouselInterval" min="3" max="60" value="10" onchange="changeCarouselInterval(this.value)">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. Gaya Jam, Siklus Global & Standby -->
+            <div class="card">
+                <span class="card-title">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <polyline points="12 6 12 12 16 14"></polyline>
+                    </svg>
+                    Gaya Jam & Siklus Layar
+                </span>
+                <div class="form-group">
+                    <label class="form-label">Pilihan Gaya Jam</label>
+                    <div class="grid-3">
+                        <button id="clock-classic" class="action-btn" onclick="changeClockStyle('classic')">Classic</button>
+                        <button id="clock-golden" class="action-btn" onclick="changeClockStyle('golden')">Golden</button>
+                        <button id="clock-glass" class="action-btn" onclick="changeClockStyle('glass')">Glass</button>
+                    </div>
+                    <div class="grid-2" style="margin-top: 4px;">
+                        <button id="clock-wood" class="action-btn" onclick="changeClockStyle('wood')">Wood</button>
+                        <button id="clock-neon" class="action-btn" onclick="changeClockStyle('neon')">Neon</button>
+                    </div>
+                </div>
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label class="form-label">Siklus Tampilan Global (Detik)</label>
+                        <input type="number" id="globalCycleDuration" min="5" max="120" value="15" onchange="changeGlobalCycle(this.value)">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Durasi Layar Utama (Detik)</label>
+                        <input type="number" id="mainScreenDuration" min="10" max="600" value="30" onchange="saveFullscreenStandby()">
+                    </div>
+                </div>
+                <div class="form-group" style="margin-top: 6px;">
+                    <button id="toggle-fullscreen-standby" class="action-btn" style="width: 100%;" onclick="toggleFullscreenStandby()">
+                        📺 TOGGLE FULLSCREEN STANDBY
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ============================================================ -->
+        <!-- TAB 5: ACARA & LAYANAN KHUSUS                               -->
+        <!-- ============================================================ -->
+        <div id="tab-media" class="tab-content">
+            <!-- 1. Sholat Jum'at -->
+            <div class="card">
+                <span class="card-title">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+                        <line x1="16" y1="2" x2="16" y2="6"></line>
+                        <line x1="8" y1="2" x2="8" y2="6"></line>
+                        <line x1="3" y1="10" x2="21" y2="10"></line>
+                    </svg>
+                    Sholat Jum'at
+                </span>
+                <div class="form-group">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <label class="form-label">Mode Khusus Jum'at</label>
+                        <button id="toggle-jumat" class="action-btn" style="padding: 6px 14px; font-size: 11px;" onclick="toggleJumatMode()">
+                            AKTIFKAN JUM'AT
+                        </button>
+                    </div>
+                </div>
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label class="form-label">Nama Khotib</label>
+                        <input type="text" id="jumatKhotib" placeholder="Nama Khotib...">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Nama Imam</label>
+                        <input type="text" id="jumatImam" placeholder="Nama Imam...">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Durasi Khutbah (Menit)</label>
+                    <input type="number" id="jumatDuration" min="5" max="60" value="20">
+                </div>
+                <div class="grid-2">
+                    <button class="submit-btn" onclick="saveJumatSettings()">💾 SIMPAN JUM'AT</button>
+                    <button class="action-btn gold" onclick="sendCommand('play_jumat')">📺 TAMPILKAN DI TV</button>
+                </div>
+            </div>
+
+            <!-- 2. Bulan Ramadhan -->
+            <div class="card">
+                <span class="card-title">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                    </svg>
+                    Bulan Ramadhan
+                </span>
+                <div class="form-group">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <label class="form-label">Mode Bulan Ramadhan</label>
+                        <button id="toggle-ramadhan" class="action-btn" style="padding: 6px 14px; font-size: 11px;" onclick="toggleRamadhanMode()">
+                            AKTIFKAN RAMADHAN
+                        </button>
+                    </div>
+                </div>
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label class="form-label">Rakaat Tarawih</label>
+                        <input type="number" id="ramadhanTarawih" value="8">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Rakaat Witir</label>
+                        <input type="number" id="ramadhanWitir" value="3">
+                    </div>
+                </div>
+                <div class="grid-2">
+                    <button class="submit-btn" onclick="saveRamadhanSettings()">💾 SIMPAN RAMADHAN</button>
+                    <button class="action-btn gold" onclick="sendCommand('play_ramadhan')">📺 TAMPILKAN DI TV</button>
+                </div>
+            </div>
+
+            <!-- 3. Hari Raya Idul Fitri -->
+            <div class="card">
+                <span class="card-title">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                    </svg>
+                    Hari Raya Idul Fitri
+                </span>
+                <div class="form-group">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <label class="form-label">Mode Hari Raya Idul Fitri</label>
+                        <button id="toggle-idul_fitri" class="action-btn" style="padding: 6px 14px; font-size: 11px;" onclick="toggleIdulFitriMode()">
+                            AKTIFKAN IDUL FITRI
+                        </button>
+                    </div>
+                </div>
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label class="form-label">Nama Khotib</label>
+                        <input type="text" id="idulFitriKhotib" placeholder="Khotib Idul Fitri...">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Nama Imam</label>
+                        <input type="text" id="idulFitriImam" placeholder="Imam Idul Fitri...">
+                    </div>
+                </div>
+                <div class="grid-2">
+                    <button class="submit-btn" onclick="saveIdulFitriSettings()">💾 SIMPAN IDUL FITRI</button>
+                    <button class="action-btn gold" onclick="sendCommand('play_idul_fitri')">📺 TAMPILKAN DI TV</button>
+                </div>
+            </div>
+
+            <!-- 4. Hari Raya Idul Adha -->
+            <div class="card">
+                <span class="card-title">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                    </svg>
+                    Hari Raya Idul Adha
+                </span>
+                <div class="form-group">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <label class="form-label">Mode Hari Raya Idul Adha</label>
+                        <button id="toggle-idul_adha" class="action-btn" style="padding: 6px 14px; font-size: 11px;" onclick="toggleIdulAdhaMode()">
+                            AKTIFKAN IDUL ADHA
+                        </button>
+                    </div>
+                </div>
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label class="form-label">Nama Khotib</label>
+                        <input type="text" id="idulAdhaKhotib" placeholder="Khotib Idul Adha...">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Nama Imam</label>
+                        <input type="text" id="idulAdhaImam" placeholder="Imam Idul Adha...">
+                    </div>
+                </div>
+                <div class="grid-2">
+                    <button class="submit-btn" onclick="saveIdulAdhaSettings()">💾 SIMPAN IDUL ADHA</button>
+                    <button class="action-btn gold" onclick="sendCommand('play_idul_adha')">📺 TAMPILKAN DI TV</button>
+                </div>
+            </div>
+
+            <!-- 5. Live Mode YouTube -->
+            <div class="card">
+                <span class="card-title">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polygon points="23 7 16 12 23 17 23 7"></polygon>
+                        <rect x="1" y="5" width="15" height="14" rx="2"></rect>
+                    </svg>
+                    Live Mode (YouTube Streaming)
+                </span>
+                <!-- Makkah Live Input & Action -->
+                <div class="form-group" style="background: rgba(245, 158, 11, 0.08); padding: 12px; border-radius: var(--radius-md); border: 1px solid rgba(245, 158, 11, 0.25);">
+                    <label class="form-label" style="color: var(--accent-gold); font-weight: 700; margin-bottom: 6px;">🕋 Makkah Live (ID / URL YouTube)</label>
+                    <input type="text" id="makkahLiveId" placeholder="Contoh: Cm1v4bteXbI atau https://youtube.com/live/...">
+                    <div class="grid-2" style="margin-top: 8px;">
+                        <button id="live-btn-makkah" class="action-btn gold" onclick="playMakkahLive()">
+                            ▶ PUTAR MAKKAH
+                        </button>
+                        <button class="submit-btn" style="padding: 10px 8px; font-size: 11px;" onclick="saveLivePreset('makkah')">
+                            💾 SIMPAN PRESET
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Madinah Live Input & Action -->
+                <div class="form-group" style="background: rgba(16, 185, 129, 0.08); padding: 12px; border-radius: var(--radius-md); border: 1px solid rgba(16, 185, 129, 0.25); margin-top: 10px;">
+                    <label class="form-label" style="color: var(--emerald); font-weight: 700; margin-bottom: 6px;">🕌 Madinah Live (ID / URL YouTube)</label>
+                    <input type="text" id="madinahLiveId" placeholder="Contoh: 9A1S0xAPVIs atau https://youtube.com/live/...">
+                    <div class="grid-2" style="margin-top: 8px;">
+                        <button id="live-btn-madinah" class="action-btn gold" onclick="playMadinahLive()">
+                            ▶ PUTAR MADINAH
+                        </button>
+                        <button class="submit-btn" style="padding: 10px 8px; font-size: 11px;" onclick="saveLivePreset('madinah')">
+                            💾 SIMPAN PRESET
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Custom Live Video -->
+                <div class="form-group" style="margin-top: 12px;">
+                    <label class="form-label">ID / URL Video YouTube Lainnya (Kustom)</label>
+                    <input type="text" id="customLiveId" placeholder="Contoh: URL streaming atau ID video...">
+                </div>
+                <div class="grid-2">
+                    <button class="submit-btn" onclick="playCustomLive()">▶ PUTAR DI TV</button>
+                    <button class="action-btn danger" onclick="sendCommand('stop_live')">⏹ STOP LIVE</button>
+                </div>
+            </div>
+
+            <!-- 6. Hardware Saklar -->
+            <div class="card">
+                <span class="card-title">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                    </svg>
+                    Hardware Saklar Relay (8 Saklar)
+                </span>
+                <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 8px;">
+                    Kontrol manual 8 saklar relay (Lampu, AC, Audio Luar/Dalam).
+                </p>
+                <div class="grid-2" id="switches-container">
+                    <button id="switch-0" class="action-btn" onclick="toggleSwitch(0)">
+                        💡 SAKLAR 1 (LAMPU DALAM)
+                    </button>
+                    <button id="switch-1" class="action-btn" onclick="toggleSwitch(1)">
+                        💡 SAKLAR 2 (LAMPU LUAR)
+                    </button>
+                    <button id="switch-2" class="action-btn" onclick="toggleSwitch(2)">
+                        ❄️ SAKLAR 3 (AC 1)
+                    </button>
+                    <button id="switch-3" class="action-btn" onclick="toggleSwitch(3)">
+                        ❄️ SAKLAR 4 (AC 2)
+                    </button>
+                    <button id="switch-4" class="action-btn" onclick="toggleSwitch(4)">
+                        ❄️ SAKLAR 5 (AC 3)
+                    </button>
+                    <button id="switch-5" class="action-btn" onclick="toggleSwitch(5)">
+                        📢 SAKLAR 6 (AUDIO LUAR)
+                    </button>
+                    <button id="switch-6" class="action-btn" onclick="toggleSwitch(6)">
+                        🔊 SAKLAR 7 (AUDIO DALAM)
+                    </button>
+                    <button id="switch-7" class="action-btn" onclick="toggleSwitch(7)">
+                        🔌 SAKLAR 8
+                    </button>
+                </div>
+            </div>
+
+            <!-- 7. Konfigurasi Jadwal & Trigger Saklar Lengkap -->
+            <div class="card" id="switch-config-card">
+                <span class="card-title">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="3"></circle>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                    </svg>
+                    Pengaturan Detail Saklar
+                </span>
+                <p style="font-size: 11px; color: var(--text-muted);">
+                    Atur kapan masing-masing saklar menyala dan padam otomatis (Waktu Sholat atau Status Aplikasi).
+                </p>
+
+                <!-- Selector Saklar 1 - 8 -->
+                <div style="display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; -webkit-overflow-scrolling: touch;" id="switch-tab-bar">
+                    <button type="button" class="speed-pill active" onclick="selectSwitchConfig(0)" id="sw-tab-0">1. LAMPU DALAM</button>
+                    <button type="button" class="speed-pill" onclick="selectSwitchConfig(1)" id="sw-tab-1">2. LAMPU LUAR</button>
+                    <button type="button" class="speed-pill" onclick="selectSwitchConfig(2)" id="sw-tab-2">3. AC 1</button>
+                    <button type="button" class="speed-pill" onclick="selectSwitchConfig(3)" id="sw-tab-3">4. AC 2</button>
+                    <button type="button" class="speed-pill" onclick="selectSwitchConfig(4)" id="sw-tab-4">5. AC 3</button>
+                    <button type="button" class="speed-pill" onclick="selectSwitchConfig(5)" id="sw-tab-5">6. AUDIO LUAR</button>
+                    <button type="button" class="speed-pill" onclick="selectSwitchConfig(6)" id="sw-tab-6">7. AUDIO DALAM</button>
+                    <button type="button" class="speed-pill" onclick="selectSwitchConfig(7)" id="sw-tab-7">8. SAKLAR 8</button>
+                </div>
+
+                <!-- Form Saklar Aktif -->
+                <div style="background: rgba(0, 0, 0, 0.25); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 14px; display: flex; flex-direction: column; gap: 12px;">
+                    <div class="grid-2">
+                        <div class="form-group">
+                            <label class="form-label">Nama Saklar</label>
+                            <input type="text" id="cfg-sw-label" placeholder="Contoh: LAMPU UTAMA" oninput="this.value = this.value.toUpperCase()">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Status Saklar</label>
+                            <button type="button" id="cfg-sw-enabled-btn" class="action-btn on" onclick="toggleSwitchConfigEnabled()" style="margin-top: 1px;">
+                                AKTIF (ON)
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Trigger Type Selector -->
+                    <div class="form-group">
+                        <label class="form-label">Metode Pemicu Saklar</label>
+                        <div class="grid-2">
+                            <button type="button" id="btn-trigger-prayer" class="action-btn active" onclick="setSwitchTriggerMode('prayer')">
+                                ⏰ Waktu Sholat
+                            </button>
+                            <button type="button" id="btn-trigger-state" class="action-btn" onclick="setSwitchTriggerMode('state')">
+                                ⚡ Status Aplikasi
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Panel Trigger Waktu Sholat -->
+                    <div id="panel-trigger-prayer" style="display: flex; flex-direction: column; gap: 10px;">
+                        <span style="font-size: 11px; font-weight: 700; color: var(--gold); text-transform: uppercase;">
+                            Jadwal Nyala & Padam Berdasarkan Waktu Sholat:
+                        </span>
+                        
+                        <div style="display: flex; flex-direction: column; gap: 8px;">
+                            <!-- Subuh -->
+                            <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 10px;">
+                                <div style="font-size: 12px; font-weight: 800; color: #93c5fd; margin-bottom: 6px;">🌅 Subuh</div>
+                                <div class="grid-2">
+                                    <div class="form-group">
+                                        <label class="form-label" style="font-size: 10px;">Nyala Sebelum (Mnt)</label>
+                                        <input type="number" id="cfg-fajr-on" placeholder="Mnt..." min="0">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" style="font-size: 10px;">Padam Sesudah (Mnt)</label>
+                                        <input type="number" id="cfg-fajr-off" placeholder="Mnt..." min="0">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Dzuhur -->
+                            <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 10px;">
+                                <div style="font-size: 12px; font-weight: 800; color: #fde68a; margin-bottom: 6px;">☀️ Dzuhur</div>
+                                <div class="grid-2">
+                                    <div class="form-group">
+                                        <label class="form-label" style="font-size: 10px;">Nyala Sebelum (Mnt)</label>
+                                        <input type="number" id="cfg-dhuhr-on" placeholder="Mnt..." min="0">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" style="font-size: 10px;">Padam Sesudah (Mnt)</label>
+                                        <input type="number" id="cfg-dhuhr-off" placeholder="Mnt..." min="0">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Ashar -->
+                            <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 10px;">
+                                <div style="font-size: 12px; font-weight: 800; color: #fed7aa; margin-bottom: 6px;">🌤️ Ashar</div>
+                                <div class="grid-2">
+                                    <div class="form-group">
+                                        <label class="form-label" style="font-size: 10px;">Nyala Sebelum (Mnt)</label>
+                                        <input type="number" id="cfg-asr-on" placeholder="Mnt..." min="0">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" style="font-size: 10px;">Padam Sesudah (Mnt)</label>
+                                        <input type="number" id="cfg-asr-off" placeholder="Mnt..." min="0">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Maghrib -->
+                            <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 10px;">
+                                <div style="font-size: 12px; font-weight: 800; color: #fca5a5; margin-bottom: 6px;">🌇 Maghrib</div>
+                                <div class="grid-2">
+                                    <div class="form-group">
+                                        <label class="form-label" style="font-size: 10px;">Nyala Sebelum (Mnt)</label>
+                                        <input type="number" id="cfg-maghrib-on" placeholder="Mnt..." min="0">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" style="font-size: 10px;">Padam Sesudah (Mnt)</label>
+                                        <input type="number" id="cfg-maghrib-off" placeholder="Mnt..." min="0">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Isya -->
+                            <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 10px;">
+                                <div style="font-size: 12px; font-weight: 800; color: #c4b5fd; margin-bottom: 6px;">🌙 Isya</div>
+                                <div class="grid-2">
+                                    <div class="form-group">
+                                        <label class="form-label" style="font-size: 10px;">Nyala Sebelum (Mnt)</label>
+                                        <input type="number" id="cfg-isha-on" placeholder="Mnt..." min="0">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" style="font-size: 10px;">Padam Sesudah (Mnt)</label>
+                                        <input type="number" id="cfg-isha-off" placeholder="Mnt..." min="0">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Panel Trigger Status Aplikasi -->
+                    <div id="panel-trigger-state" style="display: none; flex-direction: column; gap: 10px;">
+                        <span style="font-size: 11px; font-weight: 700; color: #60a5fa; text-transform: uppercase;">
+                            Kondisi Nyala & Padam Berdasarkan Status Aplikasi:
+                        </span>
+                        
+                        <!-- Kondisi ON -->
+                        <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 10px;">
+                            <div style="font-size: 11px; font-weight: 800; color: #34d399; margin-bottom: 6px;">⚡ Kondisi Menyala (ON)</div>
+                            <div class="grid-2">
+                                <div class="form-group">
+                                    <label class="form-label" style="font-size: 10px;">Saat Status</label>
+                                    <select id="cfg-on-state">
+                                        <option value="tartil">Saat Tartil</option>
+                                        <option value="adzan">Saat Adzan</option>
+                                        <option value="pelaksanaan_sholat">Saat Sholat</option>
+                                        <option value="waktu_jumat">Saat Jumat</option>
+                                        <option value="standby">Saat Standby</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" style="font-size: 10px;">Offset Menit (+ / -)</label>
+                                    <input type="number" id="cfg-on-offset" placeholder="Contoh: -1 atau 0">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Kondisi OFF -->
+                        <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 10px;">
+                            <div style="font-size: 11px; font-weight: 800; color: #f87171; margin-bottom: 6px;">🛑 Kondisi Padam (OFF)</div>
+                            <div class="grid-2">
+                                <div class="form-group">
+                                    <label class="form-label" style="font-size: 10px;">Saat Status</label>
+                                    <select id="cfg-off-state">
+                                        <option value="pelaksanaan_sholat">Saat Sholat</option>
+                                        <option value="tartil">Saat Tartil</option>
+                                        <option value="adzan">Saat Adzan</option>
+                                        <option value="standby">Saat Standby</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" style="font-size: 10px;">Offset Menit (+ / -)</label>
+                                    <input type="number" id="cfg-off-offset" placeholder="Contoh: 5 atau 0">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tombol Aksi Bawah -->
+                    <div class="grid-2" style="margin-top: 6px;">
+                        <button type="button" class="action-btn" onclick="testCurrentSwitch()" style="border-color: rgba(245, 158, 11, 0.4); color: #fde68a;">
+                            ⚡ TEST (2 DETIK)
+                        </button>
+                        <button type="button" class="submit-btn" onclick="saveCurrentSwitchConfig()">
+                            💾 SIMPAN SAKLAR
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ============================================================ -->
+        <!-- TAB 6: STATUS SISTEM & DAYA -->
+        <!-- ============================================================ -->
+        <div id="tab-system" class="tab-content">
+            <!-- Hardware Health Monitor -->
+            <div class="card">
+                <span class="card-title">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+                    </svg>
+                    Status Perangkat JWS
+                </span>
+                <div class="monitor-grid">
+                    <div class="monitor-item">
+                        <div class="monitor-label">
+                            <span>CPU LOAD</span>
+                            <span id="cpu-val" style="color: var(--text-primary); font-family: 'JetBrains Mono', monospace;">0%</span>
+                        </div>
+                        <div class="monitor-bar-bg">
+                            <div id="cpu-bar" class="monitor-bar-fill"></div>
+                        </div>
+                    </div>
+                    <div class="monitor-item">
+                        <div class="monitor-label">
+                            <span>RAM USAGE</span>
+                            <span id="ram-val" style="color: var(--text-primary); font-family: 'JetBrains Mono', monospace;">0%</span>
+                        </div>
+                        <div class="monitor-bar-bg">
+                            <div id="ram-bar" class="monitor-bar-fill"></div>
+                        </div>
+                    </div>
+                </div>
+                <div id="uptime-val" class="uptime-pill">Uptime: memuat...</div>
+            </div>
+
+            <!-- Master Volume -->
+            <div class="card">
+                <span class="card-title">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                        <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                    </svg>
+                    Volume Suara Global
+                </span>
+                <div class="slider-wrap">
+                    <div class="slider-header">
+                        <span class="form-label">Master Volume Player</span>
+                        <span id="volumeVal" class="slider-val">100%</span>
+                    </div>
+                    <input type="range" id="masterVolume" min="0" max="100" value="100" oninput="updateVolume(this.value)">
+                </div>
+            </div>
+
+            <!-- Audio Engine Selection -->
+            <div class="card">
+                <span class="card-title">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="3"></circle>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                    </svg>
+                    Engine Pemutar Audio
+                </span>
+                <div class="grid-2">
+                    <button id="engine-backend" class="action-btn" onclick="sendCommand('set_audio_engine', { engine: 'backend' })">
+                        🖥️ DESKTOP (RUST)
+                    </button>
+                    <button id="engine-browser" class="action-btn" onclick="sendCommand('set_audio_engine', { engine: 'browser' })">
+                        📱 ANDROID TV (WEB)
+                    </button>
+                </div>
+            </div>
+
+            <!-- Kontrol Daya & Pemeliharaan -->
+            <div class="card">
+                <span class="card-title">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path>
+                        <line x1="12" y1="2" x2="12" y2="12"></line>
+                    </svg>
+                    Kontrol Daya & Sistem
+                </span>
+                <div class="grid-2">
+                    <button class="action-btn" onclick="sendCommand('refresh')">
+                        🔄 RELOAD APLIKASI
+                    </button>
+                    <button class="action-btn" onclick="logoutToken()">
+                        🔐 GANTI PIN AKSES
+                    </button>
+                </div>
+                <div class="grid-2" style="margin-top: 4px;">
+                    <button class="action-btn danger" onclick="confirmReboot()">
+                        ⚡ REBOOT PERANGKAT
+                    </button>
+                    <button class="action-btn danger" onclick="confirmShutdown()">
+                        🛑 SHUTDOWN PERANGKAT
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Bottom Navigation Bar (6 Menu: Beranda, Masjid, Sholat, Tampilan, Acara, Sistem) -->
+    <nav class="bottom-nav">
+        <button id="nav-home" class="nav-item active" onclick="switchTab('home')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+            </svg>
+            <span>Beranda</span>
+        </button>
+        <button id="nav-masjid" class="nav-item" onclick="switchTab('masjid')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"></path>
+            </svg>
+            <span>Masjid</span>
+        </button>
+        <button id="nav-prayer" class="nav-item" onclick="switchTab('prayer')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"></circle>
+                <polyline points="12 6 12 12 16 14"></polyline>
+            </svg>
+            <span>Sholat</span>
+        </button>
+        <button id="nav-display" class="nav-item" onclick="switchTab('display')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="2" y="3" width="20" height="14" rx="2"></rect>
+                <line x1="8" y1="21" x2="16" y2="21"></line>
+                <line x1="12" y1="17" x2="12" y2="21"></line>
+            </svg>
+            <span>Tampilan</span>
+        </button>
+        <button id="nav-media" class="nav-item" onclick="switchTab('media')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+            </svg>
+            <span>Acara</span>
+        </button>
+        <button id="nav-system" class="nav-item" onclick="switchTab('system')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="3"></circle>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+            <span>Sistem</span>
+        </button>
+    </nav>
+
+    <!-- Floating Toast Notification -->
+    <div id="toast" class="toast">Perintah Terkirim!</div>
+
+    <!-- Auth PIN Modal Dialog -->
+    <div id="auth-modal-overlay" class="auth-overlay">
+        <div class="auth-modal">
+            <div class="auth-icon-wrap">
+                <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                </svg>
+            </div>
+            <div>
+                <h2>Akses Smart Remote JWS</h2>
+                <p style="margin-top: 6px;">Masukkan Token / PIN Akses yang tertera di menu <strong>Pengaturan > Remote & Jaringan</strong> pada layar TV.</p>
+            </div>
+            <div class="form-group">
+                <input type="text" id="token-input" placeholder="Masukkan Token Akses..." style="text-align: center; font-weight: bold; font-family: 'JetBrains Mono', monospace; font-size: 16px;">
+            </div>
+            <div style="display: flex; gap: 8px;">
+                <button class="action-btn" style="flex: 1;" onclick="pasteToken()">📋 TEMPEL</button>
+                <button class="submit-btn" style="flex: 2;" onclick="submitToken()">HUBUNGKAN</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Script Logic -->
+    <script>
+        const API = '/api/command';
+        let AUTH_TOKEN = localStorage.getItem('jws_auth_token') || sessionStorage.getItem('jws_auth_token') || '';
+        let pendingUpdates = {};
+        let lastStatus = null;
+
+        // Subtle Haptic feedback
+        function vibe() {
+            if ('vibrate' in navigator) navigator.vibrate(12);
+        }
+
+        // Check & Initialize Auth
+        function initAuth() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const urlToken = urlParams.get('token');
+            if (urlToken && urlToken.trim()) {
+                AUTH_TOKEN = urlToken.trim();
+                localStorage.setItem('jws_auth_token', AUTH_TOKEN);
+                sessionStorage.setItem('jws_auth_token', AUTH_TOKEN);
+                window.history.replaceState({}, document.title, window.location.pathname);
+            }
+
+            if (!AUTH_TOKEN) {
+                showAuthModal();
+            }
+        }
+
+        function showAuthModal() {
+            document.getElementById('auth-modal-overlay').classList.add('active');
+        }
+
+        function hideAuthModal() {
+            document.getElementById('auth-modal-overlay').classList.remove('active');
+        }
+
+        async function pasteToken() {
+            try {
+                if (navigator.clipboard && navigator.clipboard.readText) {
+                    const text = await navigator.clipboard.readText();
+                    if (text) document.getElementById('token-input').value = text.trim();
+                }
+            } catch (err) {
+                showToast('Gagal membaca clipboard', true);
+            }
+        }
+
+        function submitToken() {
+            const val = document.getElementById('token-input').value.trim();
+            if (val) {
+                AUTH_TOKEN = val;
+                localStorage.setItem('jws_auth_token', AUTH_TOKEN);
+                sessionStorage.setItem('jws_auth_token', AUTH_TOKEN);
+                hideAuthModal();
+                showToast('Token disimpan! Menyinkronkan...');
+                pollStatus();
+            } else {
+                showToast('Token tidak boleh kosong', true);
+            }
+        }
+
+        function logoutToken() {
+            if (confirm('Hapus token login dan keluar dari remote?')) {
+                localStorage.removeItem('jws_auth_token');
+                sessionStorage.removeItem('jws_auth_token');
+                AUTH_TOKEN = '';
+                showAuthModal();
+            }
+        }
+
+        // Send Command to Backend
+        async function sendCommand(action, payload = {}) {
+            vibe();
+            if (!AUTH_TOKEN) {
+                showAuthModal();
+                return;
+            }
+
+            // Optimistic UI updates
+            if (action === 'toggle_mode' && payload.mode) {
+                const id = `toggle-${payload.mode}`;
+                const btn = document.getElementById(id);
+                if (btn) {
+                    btn.classList.toggle('on');
+                    pendingUpdates[id] = Date.now();
+                }
+            } else if (action === 'toggle_prayer_setting' && payload.prayer && payload.setting) {
+                const id = `${payload.prayer}-${payload.setting}`;
+                const btn = document.getElementById(id);
+                if (btn) {
+                    btn.classList.toggle('on');
+                    pendingUpdates[id] = Date.now();
+                }
+            } else if (action === 'set_audio_engine' && payload.engine) {
+                const bId = 'engine-backend';
+                const brId = 'engine-browser';
+                document.getElementById(bId).classList.toggle('on', payload.engine === 'backend');
+                document.getElementById(brId).classList.toggle('on', payload.engine === 'browser');
+                pendingUpdates[bId] = Date.now();
+                pendingUpdates[brId] = Date.now();
+            }
+
+            try {
+                const response = await fetch(API, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${AUTH_TOKEN}`
+                    },
+                    body: JSON.stringify({ action, ...payload })
+                });
+
+                if (response.status === 401) {
+                    localStorage.removeItem('jws_auth_token');
+                    sessionStorage.removeItem('jws_auth_token');
+                    AUTH_TOKEN = '';
+                    showToast('❌ Token Tidak Valid!', true);
+                    showAuthModal();
+                } else if (!response.ok) {
+                    showToast('❌ Gagal Mengirim Perintah', true);
+                } else {
+                    showToast('✓ Berhasil Terkirim');
+                }
+            } catch (e) {
+                showToast('❌ Gangguan Koneksi WiFi', true);
+            }
+        }
+        // Navigation Tabs
+        function switchTab(tabId) {
+            vibe();
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+
+            const targetTab = document.getElementById('tab-' + tabId);
+            if (targetTab) targetTab.classList.add('active');
+
+            const navBtn = document.getElementById('nav-' + tabId);
+            if (navBtn) {
+                navBtn.classList.add('active');
+            } else if (typeof event !== 'undefined' && event && event.currentTarget) {
+                event.currentTarget.classList.add('active');
+            }
+        }
+
+        // Form handlers - Masjid
+        function updateIdentity() {
+            const name = document.getElementById('mosqueName').value.trim();
+            const address = document.getElementById('mosqueAddress').value.trim();
+            if (name || address) {
+                sendCommand('update_identity', { name, address });
+                showToast('Identitas masjid dikirim!');
+            } else {
+                showToast('Isi nama atau alamat masjid', true);
+            }
+        }
+
+        function toggleMasjidQr() {
+            const btn = document.getElementById('toggle-masjid-qr');
+            const newState = !btn.classList.contains('on');
+            btn.classList.toggle('on', newState);
+            const link = document.getElementById('masjidQrLink').value.trim();
+            const label = document.getElementById('masjidQrLabel').value.trim();
+            sendCommand('update_masjid_qr', { enabled: newState, link, label });
+        }
+
+        function saveMasjidQr() {
+            const btn = document.getElementById('toggle-masjid-qr');
+            const enabled = btn.classList.contains('on');
+            const link = document.getElementById('masjidQrLink').value.trim();
+            const label = document.getElementById('masjidQrLabel').value.trim();
+            sendCommand('update_masjid_qr', { enabled, link, label });
+            showToast('QR Infaq disimpan!');
+        }
+
+        function toggleOnlineFinance() {
+            const btn = document.getElementById('toggle-online-finance');
+            const newState = !btn.classList.contains('on');
+            btn.classList.toggle('on', newState);
+            const url = document.getElementById('onlineFinanceUrl').value.trim();
+            const reportUrl = document.getElementById('onlineFinanceReportUrl').value.trim();
+            const rekening = document.getElementById('onlineFinanceRekening').value.trim();
+            const atasNama = document.getElementById('onlineFinanceAtasNama').value.trim();
+            sendCommand('update_online_finance', { enabled: newState, url, reportUrl, rekening, atasNama });
+        }
+
+        function saveOnlineFinance() {
+            const btn = document.getElementById('toggle-online-finance');
+            const enabled = btn.classList.contains('on');
+            const url = document.getElementById('onlineFinanceUrl').value.trim();
+            const reportUrl = document.getElementById('onlineFinanceReportUrl').value.trim();
+            const rekening = document.getElementById('onlineFinanceRekening').value.trim();
+            const atasNama = document.getElementById('onlineFinanceAtasNama').value.trim();
+            sendCommand('update_online_finance', { enabled, url, reportUrl, rekening, atasNama });
+            showToast('Pengaturan keuangan online disimpan!');
+        }
+
+        // Form handlers - Sholat
+        function savePrayerCalculation() {
+            const method = document.getElementById('calcMethod').value;
+            const madhab = document.getElementById('calcMadhab').value;
+            const timezone = parseFloat(document.getElementById('calcTimezone').value) || 7;
+            const latitude = parseFloat(document.getElementById('calcLatitude').value) || -6.2088;
+            const longitude = parseFloat(document.getElementById('calcLongitude').value) || 106.8456;
+            const ihtiyat = parseInt(document.getElementById('calcIhtiyat').value) || 2;
+
+            sendCommand('update_prayer_calculation', {
+                method,
+                madhab,
+                timezone,
+                latitude,
+                longitude,
+                ihtiyat
+            });
+
+            const corrections = {
+                fajr: parseInt(document.getElementById('corr-fajr').value) || 0,
+                dhuhr: parseInt(document.getElementById('corr-dhuhr').value) || 0,
+                asr: parseInt(document.getElementById('corr-asr').value) || 0,
+                maghrib: parseInt(document.getElementById('corr-maghrib').value) || 0,
+                isha: parseInt(document.getElementById('corr-isha').value) || 0,
+                sunrise: parseInt(document.getElementById('corr-sunrise').value) || 0,
+                dhuha: parseInt(document.getElementById('corr-dhuha').value) || 0,
+            };
+
+            sendCommand('update_prayer_corrections', { corrections });
+            showToast('Pengaturan perhitungan sholat disimpan!');
+        }
+
+        function stepIqomah(prayer, delta) {
+            const el = document.getElementById(`iqomah-${prayer}`);
+            if (!el) return;
+            let current = parseInt(el.value) || 10;
+            current = Math.max(1, Math.min(60, current + delta));
+            el.value = current;
+            sendCommand('update_iqomah', { prayer, duration: current });
+        }
+
+        function toggleScreensaverEnabled() {
+            const btn = document.getElementById('toggle-screensaver-active');
+            const newState = !btn.classList.contains('on');
+            btn.classList.toggle('on', newState);
+            const startTime = document.getElementById('scStart').value || '22:00';
+            const endTime = document.getElementById('scEnd').value || '03:30';
+            sendCommand('update_screensaver', { enabled: newState, startTime, endTime });
+        }
+
+        function saveScreensaver() {
+            const btn = document.getElementById('toggle-screensaver-active');
+            const enabled = btn.classList.contains('on');
+            const startTime = document.getElementById('scStart').value || '22:00';
+            const endTime = document.getElementById('scEnd').value || '03:30';
+            sendCommand('update_screensaver', { enabled, startTime, endTime });
+            showToast('Jadwal screensaver malam disimpan!');
+        }
+
+        // Form handlers - Tampilan
+        function toggleLowPower() {
+            const btn = document.getElementById('toggle-low-power');
+            btn.classList.toggle('on');
+            sendCommand('toggle_low_power_mode');
+        }
+
+        function toggleAutoTheme() {
+            const btn = document.getElementById('toggle-auto-theme');
+            const newState = !btn.classList.contains('on');
+            btn.classList.toggle('on', newState);
+            sendCommand('set_auto_theme', { enabled: newState });
+        }
+
+        function changeTheme(theme) {
+            sendCommand('set_theme', { theme });
+        }
+
+        function toggleAutoLayout() {
+            const btn = document.getElementById('toggle-auto-layout');
+            const newState = !btn.classList.contains('on');
+            btn.classList.toggle('on', newState);
+            sendCommand('set_auto_layout', { enabled: newState });
+        }
+
+        function changeLayout(layout) {
+            document.querySelectorAll('[id^="layout-"]').forEach(b => b.classList.remove('active'));
+            document.getElementById('layout-' + layout)?.classList.add('active');
+            sendCommand('set_layout', { layout });
+        }
+
+        function changeScaleMode(mode) {
+            sendCommand('set_scale_mode', { mode });
+        }
+
+        function changeCarouselInterval(val) {
+            const interval = parseInt(val) || 10;
+            sendCommand('set_carousel_interval', { interval });
+        }
+
+        function changeClockStyle(style) {
+            document.querySelectorAll('[id^="clock-"]').forEach(b => b.classList.remove('active'));
+            document.getElementById('clock-' + style)?.classList.add('active');
+            sendCommand('set_clock_style', { style });
+        }
+
+        function changeGlobalCycle(val) {
+            const duration = parseInt(val) || 15;
+            sendCommand('set_global_cycle_duration', { duration });
+        }
+
+        function toggleFullscreenStandby() {
+            const btn = document.getElementById('toggle-fullscreen-standby');
+            const newState = !btn.classList.contains('on');
+            btn.classList.toggle('on', newState);
+            const duration = parseInt(document.getElementById('mainScreenDuration').value) || 30;
+            sendCommand('set_fullscreen_standby', { enabled: newState, duration });
+        }
+
+        function saveFullscreenStandby() {
+            const btn = document.getElementById('toggle-fullscreen-standby');
+            const enabled = btn.classList.contains('on');
+            const duration = parseInt(document.getElementById('mainScreenDuration').value) || 30;
+            sendCommand('set_fullscreen_standby', { enabled, duration });
+        }
+
+        // Form handlers - Acara
+        function toggleJumatMode() {
+            const btn = document.getElementById('toggle-jumat');
+            const newState = !btn.classList.contains('on');
+            btn.classList.toggle('on', newState);
+            saveJumatSettings();
+        }
+
+        function saveJumatSettings() {
+            const enabled = document.getElementById('toggle-jumat').classList.contains('on');
+            const khotib = document.getElementById('jumatKhotib').value.trim();
+            const imam = document.getElementById('jumatImam').value.trim();
+            const durationMinutes = parseInt(document.getElementById('jumatDuration').value) || 20;
+            sendCommand('update_jumat', { enabled, khotib, imam, durationMinutes });
+            showToast('Pengaturan Jum\'at disimpan!');
+        }
+
+        function toggleRamadhanMode() {
+            const btn = document.getElementById('toggle-ramadhan');
+            const newState = !btn.classList.contains('on');
+            btn.classList.toggle('on', newState);
+            saveRamadhanSettings();
+        }
+
+        function saveRamadhanSettings() {
+            const enabled = document.getElementById('toggle-ramadhan').classList.contains('on');
+            const tarawihRakaat = parseInt(document.getElementById('ramadhanTarawih').value) || 8;
+            const witirRakaat = parseInt(document.getElementById('ramadhanWitir').value) || 3;
+            sendCommand('update_ramadhan', { enabled, tarawihRakaat, witirRakaat });
+            showToast('Pengaturan Ramadhan disimpan!');
+        }
+
+        function toggleIdulFitriMode() {
+            const btn = document.getElementById('toggle-idul_fitri');
+            const newState = !btn.classList.contains('on');
+            btn.classList.toggle('on', newState);
+            saveIdulFitriSettings();
+        }
+
+        function saveIdulFitriSettings() {
+            const enabled = document.getElementById('toggle-idul_fitri').classList.contains('on');
+            const khotib = document.getElementById('idulFitriKhotib').value.trim();
+            const imam = document.getElementById('idulFitriImam').value.trim();
+            sendCommand('update_idul_fitri', { enabled, khotib, imam });
+            showToast('Pengaturan Idul Fitri disimpan!');
+        }
+
+        function toggleIdulAdhaMode() {
+            const btn = document.getElementById('toggle-idul_adha');
+            const newState = !btn.classList.contains('on');
+            btn.classList.toggle('on', newState);
+            saveIdulAdhaSettings();
+        }
+
+        function saveIdulAdhaSettings() {
+            const enabled = document.getElementById('toggle-idul_adha').classList.contains('on');
+            const khotib = document.getElementById('idulAdhaKhotib').value.trim();
+            const imam = document.getElementById('idulAdhaImam').value.trim();
+            sendCommand('update_idul_adha', { enabled, khotib, imam });
+            showToast('Pengaturan Idul Adha disimpan!');
+        }
+
+        function extractYtId(val) {
+            if (!val) return '';
+            val = val.trim();
+            if (val.includes('v=')) {
+                val = val.split('v=')[1].split('&')[0];
+            } else if (val.includes('youtu.be/')) {
+                val = val.split('youtu.be/')[1].split('?')[0];
+            } else if (val.includes('embed/')) {
+                val = val.split('embed/')[1].split('?')[0];
+            } else if (val.includes('live/')) {
+                val = val.split('live/')[1].split('?')[0];
+            }
+            return val;
+        }
+
+        function playMakkahLive() {
+            const inputVal = document.getElementById('makkahLiveId')?.value.trim() || 'Cm1v4bteXbI';
+            const vidId = extractYtId(inputVal) || 'Cm1v4bteXbI';
+            sendCommand('set_live_source', { videoId: vidId });
+            showToast('Memutar Makkah Live di TV...');
+        }
+
+        function playMadinahLive() {
+            const inputVal = document.getElementById('madinahLiveId')?.value.trim() || '9A1S0xAPVIs';
+            const vidId = extractYtId(inputVal) || '9A1S0xAPVIs';
+            sendCommand('set_live_source', { videoId: vidId });
+            showToast('Memutar Madinah Live di TV...');
+        }
+
+        function saveLivePreset(channel) {
+            if (channel === 'makkah') {
+                const val = document.getElementById('makkahLiveId')?.value.trim() || '';
+                const vidId = extractYtId(val) || 'Cm1v4bteXbI';
+                sendCommand('update_live_presets', { makkahId: vidId });
+                showToast('Preset Makkah Live disimpan!');
+            } else if (channel === 'madinah') {
+                const val = document.getElementById('madinahLiveId')?.value.trim() || '';
+                const vidId = extractYtId(val) || '9A1S0xAPVIs';
+                sendCommand('update_live_presets', { madinahId: vidId });
+                showToast('Preset Madinah Live disimpan!');
+            }
+        }
+
+        function playCustomLive() {
+            let val = document.getElementById('customLiveId').value.trim();
+            if (!val) {
+                showToast('Masukkan ID atau Link Video YouTube', true);
+                return;
+            }
+            const vidId = extractYtId(val);
+            if (!vidId) {
+                showToast('Format ID/URL YouTube tidak valid', true);
+                return;
+            }
+            sendCommand('set_live_source', { videoId: vidId });
+            showToast('Live video dikirim ke TV!');
+        }
+
+        // --- 8 SAKLAR HARDWARE & PENGATURAN DETAIL ---
+        let currentSwitchesData = [];
+        let activeSwitchIndex = 0;
+        let activeSwitchTriggerMode = 'prayer';
+        let isConfigFormInitialized = false;
+
+        const DEFAULT_SWITCH_PRESETS = [
+            { id: 'lampu_dalam', label: 'LAMPU DALAM', pin: 1, enabled: true, triggerType: 'prayer' },
+            { id: 'lampu_luar', label: 'LAMPU LUAR', pin: 2, enabled: true, triggerType: 'prayer' },
+            { id: 'ac_1', label: 'AC SATU', pin: 3, enabled: true, triggerType: 'prayer' },
+            { id: 'ac_2', label: 'AC DUA', pin: 4, enabled: true, triggerType: 'prayer' },
+            { id: 'ac_3', label: 'AC TIGA', pin: 5, enabled: true, triggerType: 'prayer' },
+            { id: 'audio_luar', label: 'AUDIO LUAR', pin: 6, enabled: true, triggerType: 'state' },
+            { id: 'audio_dalam', label: 'AUDIO DALAM', pin: 7, enabled: true, triggerType: 'state' },
+            { id: 'saklar_8', label: 'SAKLAR 8', pin: 8, enabled: false, triggerType: 'prayer' }
+        ];
+
+        function toggleSwitch(index) {
+            vibe();
+            const btn = document.getElementById('switch-' + index);
+            const newState = !btn.classList.contains('on');
+            btn.classList.toggle('on', newState);
+            sendCommand('toggle_switch', { index, enabled: newState });
+        }
+
+        function selectSwitchConfig(index) {
+            vibe();
+            activeSwitchIndex = index;
+            for (let i = 0; i < 8; i++) {
+                const tab = document.getElementById('sw-tab-' + i);
+                if (tab) tab.classList.toggle('active', i === index);
+            }
+            populateSwitchForm();
+        }
+
+        function setSwitchTriggerMode(mode) {
+            vibe();
+            activeSwitchTriggerMode = mode;
+            const btnPrayer = document.getElementById('btn-trigger-prayer');
+            const btnState = document.getElementById('btn-trigger-state');
+            const pnlPrayer = document.getElementById('panel-trigger-prayer');
+            const pnlState = document.getElementById('panel-trigger-state');
+
+            if (mode === 'prayer') {
+                btnPrayer?.classList.add('active');
+                btnState?.classList.remove('active');
+                if (pnlPrayer) pnlPrayer.style.display = 'flex';
+                if (pnlState) pnlState.style.display = 'none';
+            } else {
+                btnPrayer?.classList.remove('active');
+                btnState?.classList.add('active');
+                if (pnlPrayer) pnlPrayer.style.display = 'none';
+                if (pnlState) pnlState.style.display = 'flex';
+            }
+        }
+
+        function toggleSwitchConfigEnabled() {
+            vibe();
+            const btn = document.getElementById('cfg-sw-enabled-btn');
+            if (btn) {
+                const isCurrentlyOn = btn.classList.contains('on');
+                btn.classList.toggle('on', !isCurrentlyOn);
+                btn.textContent = !isCurrentlyOn ? 'AKTIF (ON)' : 'NONAKTIF (OFF)';
+            }
+        }
+
+        function populateSwitchForm() {
+            const sw = currentSwitchesData[activeSwitchIndex] || DEFAULT_SWITCH_PRESETS[activeSwitchIndex];
+            if (!sw) return;
+
+            // Label & Enable
+            const labelInput = document.getElementById('cfg-sw-label');
+            if (labelInput) labelInput.value = sw.label || `SAKLAR ${activeSwitchIndex + 1}`;
+
+            const enBtn = document.getElementById('cfg-sw-enabled-btn');
+            if (enBtn) {
+                const isEn = sw.enabled !== false;
+                enBtn.classList.toggle('on', isEn);
+                enBtn.textContent = isEn ? 'AKTIF (ON)' : 'NONAKTIF (OFF)';
+            }
+
+            // Trigger Type
+            const mode = sw.triggerType || 'prayer';
+            setSwitchTriggerMode(mode);
+
+            // Prayer Schedules
+            const prayers = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+            prayers.forEach(p => {
+                const sched = sw.schedules ? sw.schedules[p] : null;
+                const onInp = document.getElementById(`cfg-${p}-on`);
+                const offInp = document.getElementById(`cfg-${p}-off`);
+                if (onInp) onInp.value = sched && sched.onOffset !== null && sched.onOffset !== undefined ? sched.onOffset : '';
+                if (offInp) offInp.value = sched && sched.offOffset !== null && sched.offOffset !== undefined ? sched.offOffset : '';
+            });
+
+            // State Triggers
+            const onState = sw.onState || { state: 'tartil', offset: 0 };
+            const offState = sw.offState || { state: 'pelaksanaan_sholat', offset: 5 };
+
+            const onStateSel = document.getElementById('cfg-on-state');
+            const onOffsetInp = document.getElementById('cfg-on-offset');
+            const offStateSel = document.getElementById('cfg-off-state');
+            const offOffsetInp = document.getElementById('cfg-off-offset');
+
+            if (onStateSel) onStateSel.value = onState.state || 'tartil';
+            if (onOffsetInp) onOffsetInp.value = onState.offset !== undefined ? onState.offset : 0;
+            if (offStateSel) offStateSel.value = offState.state || 'pelaksanaan_sholat';
+            if (offOffsetInp) offOffsetInp.value = offState.offset !== undefined ? offState.offset : 5;
+        }
+
+        function testCurrentSwitch() {
+            vibe();
+            const pin = activeSwitchIndex + 1;
+            sendCommand('test_switch', { pin });
+            showToast(`⚡ Menguji Relay PIN ${pin} (ON selama 2 detik)...`);
+        }
+
+        function saveCurrentSwitchConfig() {
+            vibe();
+            const sw = currentSwitchesData[activeSwitchIndex] || DEFAULT_SWITCH_PRESETS[activeSwitchIndex];
+            const pin = activeSwitchIndex + 1;
+            const label = (document.getElementById('cfg-sw-label')?.value || sw.label || `SAKLAR ${pin}`).trim().toUpperCase();
+            const enabled = document.getElementById('cfg-sw-enabled-btn')?.classList.contains('on');
+
+            const prayers = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+            const schedules = {};
+            prayers.forEach(p => {
+                const onVal = document.getElementById(`cfg-${p}-on`)?.value;
+                const offVal = document.getElementById(`cfg-${p}-off`)?.value;
+                schedules[p] = {
+                    onOffset: onVal !== '' && !isNaN(parseInt(onVal)) ? parseInt(onVal) : null,
+                    offOffset: offVal !== '' && !isNaN(parseInt(offVal)) ? parseInt(offVal) : null
+                };
+            });
+
+            const onStateSel = document.getElementById('cfg-on-state');
+            const onOffsetInp = document.getElementById('cfg-on-offset');
+            const offStateSel = document.getElementById('cfg-off-state');
+            const offOffsetInp = document.getElementById('cfg-off-offset');
+
+            const onState = {
+                state: onStateSel?.value || 'tartil',
+                offset: parseInt(onOffsetInp?.value || '0')
+            };
+
+            const offState = {
+                state: offStateSel?.value || 'pelaksanaan_sholat',
+                offset: parseInt(offOffsetInp?.value || '5')
+            };
+
+            const updatedSwitch = {
+                id: sw.id || `switch_${pin}`,
+                pin: pin,
+                label: label,
+                enabled: Boolean(enabled),
+                triggerType: activeSwitchTriggerMode,
+                schedules: schedules,
+                onState: onState,
+                offState: offState
+            };
+
+            // Update local memory
+            currentSwitchesData[activeSwitchIndex] = updatedSwitch;
+
+            // Update UI tab pill & toggle button text
+            const tabBtn = document.getElementById('sw-tab-' + activeSwitchIndex);
+            if (tabBtn) tabBtn.textContent = `${pin}. ${label}`;
+            const quickBtn = document.getElementById('switch-' + activeSwitchIndex);
+            if (quickBtn) quickBtn.textContent = `⚡ SAKLAR ${pin} (${label})`;
+
+            sendCommand('update_switch_config', { switch: updatedSwitch });
+            showToast(`💾 Pengaturan Saklar ${pin} (${label}) Berhasil Disimpan!`);
+        }
+
+        // Form handlers - Beranda / Info
+        function addRunningText() {
+            const input = document.getElementById('runningText');
+            const text = input.value.trim();
+            if (text) {
+                sendCommand('add_overlay_text', { text });
+                input.value = '';
+                showToast('Pesan berjalan ditambahkan!');
+            } else {
+                showToast('Teks pesan wajib diisi', true);
+            }
+        }
+
+        function clearRunningText() {
+            if (confirm('Hapus semua pesan berjalan di layar TV?')) {
+                sendCommand('clear_overlay_text');
+                showToast('Pesan berjalan dikosongkan!');
+            }
+        }
+
+        function addInfoCard() {
+            const title = document.getElementById('infoTitle').value.trim();
+            const subtitle = document.getElementById('infoSubtitle').value.trim();
+            const content = document.getElementById('infoContent').value.trim();
+
+            if (content) {
+                sendCommand('add_info', { title: title || 'PENGUMUMAN', subtitle, content });
+                document.getElementById('infoTitle').value = '';
+                document.getElementById('infoSubtitle').value = '';
+                document.getElementById('infoContent').value = '';
+                showToast('Kartu pengumuman berhasil disimpan!');
+            } else {
+                showToast('Isi pesan pengumuman wajib diisi', true);
+            }
+        }
+
+        function clearInfoCard() {
+            if (confirm('Kosongkan semua kartu pengumuman (Info Card)?')) {
+                sendCommand('clear_info');
+                showToast('Kartu pengumuman dikosongkan!');
+            }
+        }
+
+        function updateVolume(val) {
+            document.getElementById('volumeVal').innerText = val + '%';
+            sendCommand('update_volume', { volume: parseInt(val) / 100 });
+        }
+
+        function confirmReboot() {
+            if (confirm('PERINGATAN: Apakah Anda yakin ingin me-restart perangkat JWS ini?')) {
+                sendCommand('reboot');
+            }
+        }
+
+        function confirmShutdown() {
+            if (confirm('PERINGATAN: Apakah Anda yakin ingin mematikan (Shutdown) perangkat JWS ini?')) {
+                sendCommand('shutdown');
+            }
+        }
+
+        // Live Status Polling
+        async function pollStatus() {
+            if (!AUTH_TOKEN) return;
+            try {
+                const response = await fetch('/api/status', {
+                    headers: { 'Authorization': `Bearer ${AUTH_TOKEN}` }
+                });
+                
+                const syncBadge = document.getElementById('sync-status');
+
+                if (response.ok) {
+                    syncBadge.className = 'status-badge online';
+                    syncBadge.innerHTML = '<span class="status-dot"></span><span>ONLINE</span>';
+                    
+                    const status = await response.json();
+                    lastStatus = status;
+
+                    // Update Mosque Name in Header & Inputs if not editing
+                    if (status.brand && status.brand.name) {
+                        document.getElementById('header-mosque-name').textContent = status.brand.name;
+                        const mosqueNameInput = document.getElementById('mosqueName');
+                        if (mosqueNameInput && document.activeElement !== mosqueNameInput && !mosqueNameInput.value) {
+                            mosqueNameInput.value = status.brand.name;
+                        }
+                    }
+                    if (status.brand && status.brand.address) {
+                        const mosqueAddrInput = document.getElementById('mosqueAddress');
+                        if (mosqueAddrInput && document.activeElement !== mosqueAddrInput && !mosqueAddrInput.value) {
+                            mosqueAddrInput.value = status.brand.address;
+                        }
+                    }
+
+                    // Update Live State Pill
+                    if (status.state) {
+                        const stateBadge = document.getElementById('live-state-badge');
+                        if (stateBadge) stateBadge.textContent = status.state.replace(/_/g, ' ').toUpperCase();
+                    }
+
+                    // 1. Tab Masjid Sync
+                    if (status.masjidQr) {
+                        const qrBtn = document.getElementById('toggle-masjid-qr');
+                        if (qrBtn) qrBtn.classList.toggle('on', !!status.masjidQr.enabled);
+                        const qrLinkInput = document.getElementById('masjidQrLink');
+                        if (qrLinkInput && document.activeElement !== qrLinkInput && !qrLinkInput.value) {
+                            qrLinkInput.value = status.masjidQr.link || '';
+                        }
+                        const qrLabelInput = document.getElementById('masjidQrLabel');
+                        if (qrLabelInput && document.activeElement !== qrLabelInput && !qrLabelInput.value) {
+                            qrLabelInput.value = status.masjidQr.label || '';
+                        }
+                    }
+
+                    if (status.onlineFinance) {
+                        const finBtn = document.getElementById('toggle-online-finance');
+                        if (finBtn) finBtn.classList.toggle('on', !!status.onlineFinance.enabled);
+                        const finUrlInput = document.getElementById('onlineFinanceUrl');
+                        if (finUrlInput && document.activeElement !== finUrlInput && !finUrlInput.value) {
+                            finUrlInput.value = status.onlineFinance.url || '';
+                        }
+                        const finReportInput = document.getElementById('onlineFinanceReportUrl');
+                        if (finReportInput && document.activeElement !== finReportInput && !finReportInput.value) {
+                            finReportInput.value = status.onlineFinance.reportUrl || '';
+                        }
+                        const finRekInput = document.getElementById('onlineFinanceRekening');
+                        if (finRekInput && document.activeElement !== finRekInput && !finRekInput.value) {
+                            finRekInput.value = status.onlineFinance.rekening || '';
+                        }
+                        const finAnInput = document.getElementById('onlineFinanceAtasNama');
+                        if (finAnInput && document.activeElement !== finAnInput && !finAnInput.value) {
+                            finAnInput.value = status.onlineFinance.atasNama || '';
+                        }
+                    }
+
+                    // 2. Tab Sholat Sync
+                    if (status.prayerCalculation) {
+                        const calc = status.prayerCalculation;
+                        const mSelect = document.getElementById('calcMethod');
+                        if (mSelect && document.activeElement !== mSelect && calc.method) mSelect.value = calc.method;
+                        const madhabSelect = document.getElementById('calcMadhab');
+                        if (madhabSelect && document.activeElement !== madhabSelect && calc.madhab) madhabSelect.value = calc.madhab;
+                        const tzSelect = document.getElementById('calcTimezone');
+                        if (tzSelect && document.activeElement !== tzSelect && calc.timezone !== undefined) tzSelect.value = String(calc.timezone);
+                        const latInput = document.getElementById('calcLatitude');
+                        if (latInput && document.activeElement !== latInput && calc.latitude !== undefined && !latInput.value) latInput.value = calc.latitude;
+                        const lngInput = document.getElementById('calcLongitude');
+                        if (lngInput && document.activeElement !== lngInput && calc.longitude !== undefined && !lngInput.value) lngInput.value = calc.longitude;
+                        const ihtiyatInput = document.getElementById('calcIhtiyat');
+                        if (ihtiyatInput && document.activeElement !== ihtiyatInput && calc.ihtiyat !== undefined) ihtiyatInput.value = calc.ihtiyat;
+                    }
+
+                    if (status.prayerCorrections) {
+                        const corr = status.prayerCorrections;
+                        ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha', 'sunrise', 'dhuha'].forEach(key => {
+                            const inp = document.getElementById('corr-' + key);
+                            if (inp && document.activeElement !== inp && corr[key] !== undefined) {
+                                inp.value = corr[key];
+                            }
+                        });
+                    }
+
+                    if (status.screensaver) {
+                        const scBtn = document.getElementById('toggle-screensaver-active');
+                        if (scBtn) scBtn.classList.toggle('on', !!status.screensaver.enabled);
+                        const scStart = document.getElementById('scStart');
+                        if (scStart && document.activeElement !== scStart && status.screensaver.startTime) {
+                            scStart.value = status.screensaver.startTime;
+                        }
+                        const scEnd = document.getElementById('scEnd');
+                        if (scEnd && document.activeElement !== scEnd && status.screensaver.endTime) {
+                            scEnd.value = status.screensaver.endTime;
+                        }
+                    }
+
+                    // 3. Tab Tampilan Sync
+                    if (status.lowPowerMode !== undefined) {
+                        const lpBtn = document.getElementById('toggle-low-power');
+                        if (lpBtn) lpBtn.classList.toggle('on', !!status.lowPowerMode);
+                    }
+
+                    if (status.isAutoTheme !== undefined) {
+                        const atBtn = document.getElementById('toggle-auto-theme');
+                        if (atBtn) atBtn.classList.toggle('on', !!status.isAutoTheme);
+                    }
+
+                    if (status.theme) {
+                        const thmSelect = document.getElementById('selectTheme');
+                        if (thmSelect && document.activeElement !== thmSelect) thmSelect.value = status.theme;
+                    }
+
+                    if (status.isAutoLayout !== undefined) {
+                        const alBtn = document.getElementById('toggle-auto-layout');
+                        if (alBtn) alBtn.classList.toggle('on', !!status.isAutoLayout);
+                    }
+
+                    if (status.layout) {
+                        document.querySelectorAll('[id^="layout-"]').forEach(b => b.classList.remove('active'));
+                        document.getElementById('layout-' + status.layout)?.classList.add('active');
+                    }
+
+                    if (status.scaleMode) {
+                        const smSelect = document.getElementById('selectScaleMode');
+                        if (smSelect && document.activeElement !== smSelect) smSelect.value = status.scaleMode;
+                    }
+
+                    if (status.carouselInterval !== undefined) {
+                        const ciInput = document.getElementById('carouselInterval');
+                        if (ciInput && document.activeElement !== ciInput) ciInput.value = status.carouselInterval;
+                    }
+
+                    if (status.clockStyle) {
+                        document.querySelectorAll('[id^="clock-"]').forEach(b => b.classList.remove('active'));
+                        document.getElementById('clock-' + status.clockStyle)?.classList.add('active');
+                    }
+
+                    if (status.globalCycleDuration !== undefined) {
+                        const gcdInput = document.getElementById('globalCycleDuration');
+                        if (gcdInput && document.activeElement !== gcdInput) gcdInput.value = status.globalCycleDuration;
+                    }
+
+                    if (status.standbySlideshow) {
+                        const fsBtn = document.getElementById('toggle-fullscreen-standby');
+                        if (fsBtn) fsBtn.classList.toggle('on', !!status.standbySlideshow.enabled);
+                        const msInput = document.getElementById('mainScreenDuration');
+                        if (msInput && document.activeElement !== msInput && status.standbySlideshow.duration) {
+                            msInput.value = status.standbySlideshow.duration;
+                        }
+                    }
+
+                    // 4. Tab Acara Sync
+                    if (status.jumat) {
+                        const jBtn = document.getElementById('toggle-jumat');
+                        if (jBtn) jBtn.classList.toggle('on', !!status.jumat.enabled);
+                        const jKh = document.getElementById('jumatKhotib');
+                        if (jKh && document.activeElement !== jKh && !jKh.value && status.jumat.khotib) jKh.value = status.jumat.khotib;
+                        const jIm = document.getElementById('jumatImam');
+                        if (jIm && document.activeElement !== jIm && !jIm.value && status.jumat.imam) jIm.value = status.jumat.imam;
+                        const jDur = document.getElementById('jumatDuration');
+                        if (jDur && document.activeElement !== jDur && status.jumat.durationMinutes) jDur.value = status.jumat.durationMinutes;
+                    }
+
+                    if (status.ramadhan) {
+                        const rBtn = document.getElementById('toggle-ramadhan');
+                        if (rBtn) rBtn.classList.toggle('on', !!status.ramadhan.enabled);
+                        const rTar = document.getElementById('ramadhanTarawih');
+                        if (rTar && document.activeElement !== rTar && status.ramadhan.tarawihRakaat) rTar.value = status.ramadhan.tarawihRakaat;
+                        const rWit = document.getElementById('ramadhanWitir');
+                        if (rWit && document.activeElement !== rWit && status.ramadhan.witirRakaat) rWit.value = status.ramadhan.witirRakaat;
+                    }
+
+                    if (status.idulFitri) {
+                        const ifBtn = document.getElementById('toggle-idul_fitri');
+                        if (ifBtn) ifBtn.classList.toggle('on', !!status.idulFitri.enabled);
+                        const ifKh = document.getElementById('idulFitriKhotib');
+                        if (ifKh && document.activeElement !== ifKh && !ifKh.value && status.idulFitri.khotib) ifKh.value = status.idulFitri.khotib;
+                        const ifIm = document.getElementById('idulFitriImam');
+                        if (ifIm && document.activeElement !== ifIm && !ifIm.value && status.idulFitri.imam) ifIm.value = status.idulFitri.imam;
+                    }
+
+                    if (status.idulAdha) {
+                        const iaBtn = document.getElementById('toggle-idul_adha');
+                        if (iaBtn) iaBtn.classList.toggle('on', !!status.idulAdha.enabled);
+                        const iaKh = document.getElementById('idulAdhaKhotib');
+                        if (iaKh && document.activeElement !== iaKh && !iaKh.value && status.idulAdha.khotib) iaKh.value = status.idulAdha.khotib;
+                        const iaIm = document.getElementById('idulAdhaImam');
+                        if (iaIm && document.activeElement !== iaIm && !iaIm.value && status.idulAdha.imam) iaIm.value = status.idulAdha.imam;
+                    }
+
+                    if (status.switches && Array.isArray(status.switches)) {
+                        currentSwitchesData = status.switches;
+                        status.switches.forEach((sw, idx) => {
+                            const btn = document.getElementById('switch-' + idx);
+                            const isEn = !!(typeof sw === 'object' ? sw.enabled : sw);
+                            if (btn) {
+                                btn.classList.toggle('on', isEn);
+                                if (typeof sw === 'object' && sw.label) {
+                                    const icon = idx === 0 || idx === 1 ? '💡' : (idx >= 2 && idx <= 4 ? '❄️' : (idx === 5 ? '📢' : (idx === 6 ? '🔊' : '🔌')));
+                                    btn.textContent = `${icon} SAKLAR ${idx + 1} (${sw.label})`;
+                                }
+                            }
+                            const tab = document.getElementById('sw-tab-' + idx);
+                            if (tab && typeof sw === 'object' && sw.label) {
+                                tab.textContent = `${idx + 1}. ${sw.label}`;
+                            }
+                        });
+
+                        if (!isConfigFormInitialized) {
+                            populateSwitchForm();
+                            isConfigFormInitialized = true;
+                        }
+                    }
+
+                    // Audio Engine
+                    const engineIds = ['engine-backend', 'engine-browser'];
+                    engineIds.forEach(id => {
+                        if (pendingUpdates[id] && (Date.now() - pendingUpdates[id] < 3000)) return;
+                        const btn = document.getElementById(id);
+                        if (btn) {
+                            const isBackend = id === 'engine-backend';
+                            if ((isBackend && status.audioEngine === 'backend') || (!isBackend && status.audioEngine === 'browser')) {
+                                btn.classList.add('on');
+                            } else {
+                                btn.classList.remove('on');
+                            }
+                        }
+                    });
+
+                    // Volume slider sync
+                    if (status.globalVolume !== undefined && document.activeElement !== document.getElementById('masterVolume')) {
+                        const volPct = Math.round(status.globalVolume * 100);
+                        const slider = document.getElementById('masterVolume');
+                        if (slider) slider.value = volPct;
+                        const valDisplay = document.getElementById('volumeVal');
+                        if (valDisplay) valDisplay.innerText = volPct + '%';
+                    }
+
+                    // Live Presets Sync
+                    if (status.live && status.live.presets) {
+                        const makkahInput = document.getElementById('makkahLiveId');
+                        if (makkahInput && document.activeElement !== makkahInput && !makkahInput.value) {
+                            makkahInput.value = status.live.presets.makkahId || 'Cm1v4bteXbI';
+                        }
+                        const madinahInput = document.getElementById('madinahLiveId');
+                        if (madinahInput && document.activeElement !== madinahInput && !madinahInput.value) {
+                            madinahInput.value = status.live.presets.madinahId || '9A1S0xAPVIs';
+                        }
+                    }
+
+                    // Live Source Highlights
+                    const activeVid = status.activeLiveVideoId;
+                    const makkahPreset = status.live?.presets?.makkahId || 'Cm1v4bteXbI';
+                    const madinahPreset = status.live?.presets?.madinahId || '9A1S0xAPVIs';
+
+                    const isMakkahActive = activeVid && activeVid === makkahPreset;
+                    const isMadinahActive = activeVid && activeVid === madinahPreset;
+
+                    document.getElementById('live-btn-makkah')?.classList.toggle('active', !!isMakkahActive);
+                    document.getElementById('live-quick-makkah')?.classList.toggle('active', !!isMakkahActive);
+                    document.getElementById('live-btn-madinah')?.classList.toggle('active', !!isMadinahActive);
+                    document.getElementById('live-quick-madinah')?.classList.toggle('active', !!isMadinahActive);
+
+                    // Prayer Settings (Tartil, Tarhim, Adzan & Iqomah)
+                    if (status.prayerSettings) {
+                        const prayers = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+                        const settings = ['isTartil', 'isTarhim', 'isAdzan'];
+
+                        prayers.forEach(p => {
+                            const pConf = status.prayerSettings[p];
+                            if (!pConf) return;
+
+                            settings.forEach(s => {
+                                const id = `${p}-${s}`;
+                                if (pendingUpdates[id] && (Date.now() - pendingUpdates[id] < 3000)) return;
+                                const btn = document.getElementById(id);
+                                if (btn) {
+                                    if (pConf[s]) btn.classList.add('on');
+                                    else btn.classList.remove('on');
+                                }
+                            });
+
+                            // Update Iqomah duration input
+                            const iqomahInput = document.getElementById(`iqomah-${p}`);
+                            if (iqomahInput && pConf.iqomahDuration !== undefined) {
+                                iqomahInput.value = pConf.iqomahDuration;
+                            }
+                        });
+                    }
+
+                    // System Monitoring UI
+                    if (status.system) {
+                        updateSystemUI(status.system);
+                    }
+                } else {
+                    syncBadge.className = 'status-badge offline';
+                    syncBadge.innerHTML = '<span class="status-dot"></span><span>TERPUTUS</span>';
+                }
+            } catch (e) {
+                const syncBadge = document.getElementById('sync-status');
+                if (syncBadge) {
+                    syncBadge.className = 'status-badge offline';
+                    syncBadge.innerHTML = '<span class="status-dot"></span><span>TERPUTUS</span>';
+                }
+            }
+        }
+
+        function updateSystemUI(sys) {
+            const cpuBar = document.getElementById('cpu-bar');
+            const ramBar = document.getElementById('ram-bar');
+            const cpuVal = document.getElementById('cpu-val');
+            const ramVal = document.getElementById('ram-val');
+            const uptimeVal = document.getElementById('uptime-val');
+
+            if (cpuBar) {
+                cpuBar.style.width = sys.cpu + '%';
+                cpuBar.style.background = sys.cpu > 80 ? 'var(--danger)' : (sys.cpu > 50 ? 'var(--gold)' : 'var(--emerald)');
+                cpuVal.innerText = sys.cpu + '%';
+            }
+
+            if (ramBar) {
+                ramBar.style.width = sys.ram + '%';
+                ramBar.style.background = sys.ram > 85 ? 'var(--danger)' : (sys.ram > 70 ? 'var(--gold)' : 'var(--emerald)');
+                ramVal.innerText = sys.ram + '%';
+            }
+
+            if (uptimeVal) {
+                uptimeVal.innerText = 'Waktu Aktif Sistem: ' + (sys.uptime || 'Unknown');
+            }
+        }
+
+        function showToast(message = 'Perintah Terkirim!', isError = false) {
+            const t = document.getElementById('toast');
+            t.textContent = message;
+            if (isError) t.classList.add('error'); else t.classList.remove('error');
+            t.classList.add('show');
+            setTimeout(() => t.classList.remove('show'), 2200);
+        }
+
+        // PWA support
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js').catch(() => {});
+            });
+        }
+
+        // Initialize
+        initAuth();
+        setInterval(pollStatus, 1500);
+        pollStatus();
+    </script>
+</body>
+
+</html>

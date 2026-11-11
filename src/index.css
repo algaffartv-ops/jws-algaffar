@@ -1,0 +1,686 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Poppins:wght@400;600;700&family=Noto+Naskh+Arabic:wght@400;700&display=swap');
+
+@import "tailwindcss";
+
+@keyframes marquee {
+    0% {
+        transform: translateX(0);
+    }
+
+    100% {
+        transform: translateX(-50%);
+    }
+}
+
+.animate-marquee {
+    display: flex !important;
+    animation: marquee 30s linear infinite;
+    animation-delay: -1s;
+    /* Force immediate start "in progress" feel */
+    width: max-content;
+    will-change: transform;
+    transform: translateZ(0);
+    /* Force GPU acceleration */
+}
+
+@keyframes marquee-vertical {
+    0% {
+        transform: translateY(0);
+    }
+
+    100% {
+        transform: translateY(-50%);
+    }
+}
+
+.animate-marquee-vertical {
+    display: flex !important;
+    flex-direction: column;
+    animation: marquee-vertical 30s linear infinite;
+    animation-delay: -1s;
+    /* Force immediate start */
+    height: max-content;
+    will-change: transform;
+    transform: translateZ(0);
+    /* Force GPU acceleration */
+}
+
+:root {
+    font-family: 'Inter', system-ui, Avenir, Helvetica, Arial, sans-serif;
+    line-height: 1.5;
+    font-weight: 600; /* Set default weight to Semi-bold for better clarity on TV */
+
+    /* Default Theme (matches existing dark mode) */
+    --color-bg-primary: #0f0f0f;
+    --color-bg-secondary: #1a1a1a;
+    --color-text-primary: rgba(255, 255, 255, 0.87);
+    --color-text-secondary: #9ca3af;
+    --color-accent: #3b82f6;
+    --color-accent-hover: #2563eb;
+    --color-border: rgba(255, 255, 255, 0.1);
+    --color-panel-bg: rgba(15, 23, 42, 0.6);
+    --color-accent-content: #ffffff;
+    --color-accent-shadow: rgba(59, 130, 246, 0.4);
+    
+    /* Fluid Typography - Scales between 1080p (1920) and 4K (3840) */
+    --fs-xs: clamp(0.75rem, 0.5rem + 0.2vw, 1.25rem);
+    --fs-sm: clamp(0.875rem, 0.6rem + 0.3vw, 1.5rem);
+    --fs-base: clamp(1rem, 0.75rem + 0.4vw, 1.75rem);
+    --fs-lg: clamp(1.125rem, 0.85rem + 0.5vw, 2rem);
+    --fs-xl: clamp(1.25rem, 1rem + 0.6vw, 2.5rem);
+    --fs-2xl: clamp(1.5rem, 1.25rem + 0.8vw, 3.5rem);
+    --fs-3xl: clamp(1.875rem, 1.5rem + 1vw, 5rem);
+    --fs-4xl: clamp(2.25rem, 2rem + 1.5vw, 7rem);
+    --fs-5xl: clamp(3rem, 2.5rem + 2vw, 10rem);
+    --fs-huge: clamp(4rem, 3.5rem + 4vw, 15rem);
+
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+/* =========================================================================
+   ANDROID TV D-PAD FOCUS HIGHLIGHT SYSTEM
+   Golden Amber high-contrast indicator for TV remote navigation
+   ========================================================================= */
+
+/* All focusable interactive elements when focused (via D-pad, keyboard, or script) */
+button:focus,
+button:focus-visible,
+[role="button"]:focus,
+[role="button"]:focus-visible,
+a:focus,
+a:focus-visible,
+[tabindex]:not([tabindex="-1"]):focus,
+[tabindex]:not([tabindex="-1"]):focus-visible {
+    outline: 3.5px solid #fbbf24 !important; /* Radiant Islamic Gold / Amber */
+    outline-offset: 2.5px !important;
+    box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.95),
+                0 0 25px rgba(251, 191, 36, 0.9),
+                inset 0 0 10px rgba(251, 191, 36, 0.3) !important;
+    z-index: 40 !important;
+    position: relative;
+    transition: box-shadow 0.15s ease-out, 
+                outline 0.15s ease-out !important;
+}
+
+/* Form inputs and select controls when focused */
+input:focus,
+input:focus-visible,
+select:focus,
+select:focus-visible,
+textarea:focus,
+textarea:focus-visible {
+    outline: 3.5px solid #fbbf24 !important;
+    outline-offset: 2px !important;
+    box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.95),
+                0 0 22px rgba(251, 191, 36, 0.85) !important;
+    border-color: #fbbf24 !important;
+    transition: box-shadow 0.15s ease-out, outline 0.15s ease-out, border-color 0.15s ease-out !important;
+}
+
+/* Themes are now dynamically injected via ThemeContext */
+
+body {
+    margin: 0;
+    display: flex;
+    min-width: 320px;
+    min-height: 100vh;
+    overflow: hidden;
+}
+
+#root {
+    width: 100%;
+}
+
+/* Premium Font Families for Slideshow */
+.font-inter {
+    font-family: 'Inter', system-ui, sans-serif;
+}
+
+.font-poppins {
+    font-family: 'Poppins', sans-serif;
+}
+
+.font-playfair {
+    font-family: 'Playfair Display', serif;
+}
+
+.font-montserrat {
+    font-family: 'Montserrat', sans-serif;
+}
+
+.font-roboto {
+    font-family: 'Roboto', sans-serif;
+}
+
+.font-lora {
+    font-family: 'Lora', serif;
+}
+
+.font-arabic {
+    font-family: 'Noto Naskh Arabic', serif;
+}
+
+/* Fluid Text Utility Classes */
+.text-fluid-xs { font-size: var(--fs-xs); }
+.text-fluid-sm { font-size: var(--fs-sm); }
+.text-fluid-base { font-size: var(--fs-base); }
+.text-fluid-lg { font-size: var(--fs-lg); }
+.text-fluid-xl { font-size: var(--fs-xl); }
+.text-fluid-2xl { font-size: var(--fs-2xl); }
+.text-fluid-3xl { font-size: var(--fs-3xl); }
+.text-fluid-4xl { font-size: var(--fs-4xl); }
+.text-fluid-5xl { font-size: var(--fs-5xl); }
+.text-fluid-huge { font-size: var(--fs-huge); }
+
+/* Premium Glassmorphism */
+.glass-panel {
+    background: rgba(255, 255, 255, 0.03);
+    backdrop-filter: blur(16px) saturate(180%);
+    -webkit-backdrop-filter: blur(16px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+}
+
+.glass-panel-accent {
+    background: rgba(var(--color-accent-rgb, 59, 130, 246), 0.1);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* Background Animations */
+@keyframes background-pan {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+}
+
+.animate-bg-pan {
+    background-size: 200% 200%;
+    animation: background-pan 12s ease infinite;
+}
+
+/* Premium Glassmorphism */
+.glass-vibrant {
+    background: rgba(255, 255, 255, 0.03);
+    backdrop-filter: blur(24px) saturate(160%);
+    -webkit-backdrop-filter: blur(24px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 
+        0 8px 32px 0 rgba(0, 0, 0, 0.37),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+}
+
+/* Typography Refinement for TV */
+.tracking-tv {
+    letter-spacing: 0.05em;
+}
+
+.text-shadow-premium {
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+}
+
+/* Aurora Animations */
+@keyframes aurora-panning {
+    0% { transform: translate(-10%, -10%) rotate(0deg) scale(1); }
+    33% { transform: translate(10%, 5%) rotate(5deg) scale(1.1); }
+    66% { transform: translate(-5%, 15%) rotate(-5deg) scale(0.9); }
+    100% { transform: translate(-10%, -10%) rotate(0deg) scale(1); }
+}
+
+@keyframes aurora-pulse {
+    0%, 100% { opacity: 0.4; }
+    50% { opacity: 0.7; }
+}
+
+@keyframes heartbeat-glow {
+    0%, 100% { opacity: 0.85; }
+    50% { opacity: 1; }
+}
+
+.animate-aurora {
+    animation: aurora-panning 30s ease-in-out infinite, aurora-pulse 10s ease-in-out infinite;
+    will-change: transform, opacity;
+}
+
+.animate-pulse-glow {
+    animation: heartbeat-glow 3s ease-in-out infinite;
+}
+
+/* Ken Burns Effect (Slow Zoom) */
+@keyframes ken-burns {
+    0% { transform: scale(1); }
+    100% { transform: scale(1.1); }
+}
+
+.animate-ken-burns {
+    animation: ken-burns 15s ease-in-out infinite alternate;
+}
+
+/* Slide transition animations */
+@keyframes slideIn {
+    from {
+        opacity: 0;
+        transform: translateX(20px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes rollIn {
+    0% {
+        opacity: 0;
+        transform: translateY(20px) scale(0.95);
+    }
+
+    100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.animate-roll-in {
+    animation: rollIn 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-slide-in {
+    animation: slideIn 0.5s ease-out forwards;
+}
+
+.animate-fade-in {
+    animation: fadeIn 0.5s ease-out forwards;
+}
+
+/* ==================== JUMAT PREMIUM ANIMATIONS ==================== */
+
+@keyframes shimmer {
+    0% {
+        background-position: -200% center;
+    }
+
+    100% {
+        background-position: 200% center;
+    }
+}
+
+@keyframes float {
+
+    0%,
+    100% {
+        transform: translateY(0);
+    }
+
+    50% {
+        transform: translateY(-10px);
+    }
+}
+
+@keyframes glow-pulse {
+
+    0%,
+    100% {
+        box-shadow: 0 0 20px rgba(234, 179, 8, 0.5);
+    }
+
+    50% {
+        box-shadow: 0 0 40px rgba(234, 179, 8, 0.8);
+    }
+}
+
+@keyframes rotate-slow {
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes breathe {
+
+    0%,
+    100% {
+        opacity: 0.6;
+        transform: scale(1);
+    }
+
+    50% {
+        opacity: 1;
+        transform: scale(1.02);
+    }
+}
+
+.animate-shimmer {
+    animation: shimmer 3s linear infinite;
+}
+
+.animate-float {
+    animation: float 4s ease-in-out infinite;
+}
+
+.animate-glow-pulse {
+    animation: glow-pulse 2s ease-in-out infinite;
+}
+
+.animate-rotate-slow {
+    animation: rotate-slow 20s linear infinite;
+}
+
+.animate-breathe {
+    animation: breathe 4s ease-in-out infinite;
+}
+
+/* Audio Visualizer Animation */
+@keyframes music-bar-bounce {
+
+    0%,
+    100% {
+        transform: scaleY(0.6);
+    }
+
+    50% {
+        transform: scaleY(1.4);
+    }
+}
+
+.animate-music-bar {
+    animation: music-bar-bounce 1s ease-in-out infinite;
+    transform-origin: center;
+    will-change: transform;
+    display: inline-block;
+    /* Ensure transform works */
+}
+
+@keyframes slideUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.animate-slide-up {
+    animation: slideUp 0.6s ease-out forwards;
+}
+
+/* ==================== TARTIL & TARHIM PREMIUM ANIMATIONS ==================== */
+
+/* Ken Burns Effect - Slow zoom and pan */
+@keyframes ken-burns {
+    0% {
+        transform: scale(1) translate(0, 0);
+    }
+
+    25% {
+        transform: scale(1.08) translate(-1%, -1%);
+    }
+
+    50% {
+        transform: scale(1.12) translate(1%, -2%);
+    }
+
+    75% {
+        transform: scale(1.08) translate(-1%, 1%);
+    }
+
+    100% {
+        transform: scale(1) translate(0, 0);
+    }
+}
+
+.animate-ken-burns {
+    animation: ken-burns 25s ease-in-out infinite;
+    will-change: transform;
+}
+
+/* Glow Overlay Effect */
+@keyframes glow-overlay {
+
+    0%,
+    100% {
+        opacity: 0.3;
+    }
+
+    50% {
+        opacity: 0.6;
+    }
+}
+
+.animate-glow-overlay {
+    background: radial-gradient(ellipse at 50% 50%, rgba(var(--glow-color, 59, 130, 246), 0.35) 0%, transparent 65%);
+    animation: glow-overlay 8s ease-in-out infinite;
+    will-change: opacity;
+}
+
+/* Floating Particles */
+@keyframes float-particle {
+    0% {
+        transform: translateY(100%) translateX(0) scale(0);
+        opacity: 0;
+    }
+
+    10% {
+        opacity: 1;
+        transform: translateY(80%) translateX(10px) scale(1);
+    }
+
+    90% {
+        opacity: 0.8;
+        transform: translateY(10%) translateX(-10px) scale(0.8);
+    }
+
+    100% {
+        transform: translateY(-10%) translateX(5px) scale(0);
+        opacity: 0;
+    }
+}
+
+.animate-particle {
+    animation: float-particle var(--particle-duration, 8s) ease-in-out infinite;
+    animation-delay: var(--particle-delay, 0s);
+    will-change: transform, opacity;
+}
+
+/* Light Ray Effect */
+@keyframes light-ray {
+
+    0%,
+    100% {
+        opacity: 0.1;
+        transform: rotate(-15deg) translateX(-100%);
+    }
+
+    50% {
+        opacity: 0.3;
+        transform: rotate(-15deg) translateX(200%);
+    }
+}
+
+.animate-light-ray {
+    animation: light-ray 12s ease-in-out infinite;
+    will-change: transform, opacity;
+}
+
+/* Vignette Pulse (GPU-composited opacity instead of per-frame fullscreen box-shadow repaint) */
+@keyframes vignette-pulse {
+
+    0%,
+    100% {
+        opacity: 0.95;
+    }
+
+    50% {
+        opacity: 0.7;
+    }
+}
+
+.animate-vignette-pulse {
+    box-shadow: inset 0 0 110px 45px rgba(0, 0, 0, 0.7);
+    animation: vignette-pulse 6s ease-in-out infinite;
+    will-change: opacity;
+}
+
+/* Shimmer Border (static box-shadow to avoid per-frame shadow blur rasterization) */
+@keyframes border-shimmer {
+    0%, 100% {
+        border-color: rgba(255, 255, 255, 0.12);
+    }
+
+    50% {
+        border-color: rgba(255, 255, 255, 0.32);
+    }
+}
+
+.animate-border-shimmer {
+    box-shadow: 0 0 28px rgba(var(--glow-color, 59, 130, 246), 0.28);
+    animation: border-shimmer 4s ease-in-out infinite;
+}
+
+/* Gradient Flow */
+@keyframes gradient-flow {
+    0% {
+        background-position: 0% 50%;
+    }
+
+    50% {
+        background-position: 100% 50%;
+    }
+
+    100% {
+        background-position: 0% 50%;
+    }
+}
+
+.animate-gradient-flow {
+    background-size: 200% 200%;
+    animation: gradient-flow 8s ease infinite;
+}
+
+@keyframes spin-slow {
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.animate-spin-slow {
+    animation: spin-slow 8s linear infinite;
+}
+
+/* Global Select & Option Styles */
+select {
+    background-color: var(--color-bg-secondary) !important;
+    color: var(--color-text-primary) !important;
+    border: 1px solid var(--color-border) !important;
+    border-radius: 0.5rem;
+    padding: 0.5rem 2.5rem 0.5rem 0.75rem;
+    font-size: 0.875rem;
+    cursor: pointer;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+    background-size: 1rem;
+}
+
+select:focus {
+    outline: 2px solid var(--color-accent) !important;
+    outline-offset: 1px;
+    border-color: transparent !important;
+}
+
+select option {
+    background-color: #1a1a1a !important; /* Force dark background for options */
+    color: #ffffff !important;           /* Force white text for options */
+    padding: 10px;
+}
+
+/* Chrome/Safari specific fix for option backgrounds */
+select::-webkit-listbox {
+    background-color: #1a1a1a !important;
+}
+
+/* ============================================================================
+   PERFORMANCE MODE (Optimization for Android TV / Low-end Hardware)
+   ============================================================================ */
+
+.performance-mode {
+    --color-panel-bg: rgba(15, 23, 42, 0.96);
+}
+
+.performance-mode * {
+    /* Disable expensive backdrop filters and complex filters */
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+}
+
+.performance-mode .glass-panel,
+.performance-mode .glass-vibrant,
+.performance-mode .glass-panel-accent {
+    background: rgba(15, 15, 15, 0.96) !important; /* Solid-ish background instead of blur */
+    border: 1px solid rgba(255, 255, 255, 0.15) !important;
+}
+
+/* Disable or simplify heavy animations */
+.performance-mode .animate-aurora,
+.performance-mode .animate-ken-burns,
+.performance-mode .animate-glow-overlay,
+.performance-mode .animate-light-ray,
+.performance-mode .animate-particle,
+.performance-mode .animate-vignette-pulse,
+.performance-mode .animate-music-bar,
+.performance-mode .animate-glow-pulse,
+.performance-mode .animate-pulse {
+    animation: none !important;
+    transform: none !important;
+}
+
+/* Remove decorative blur elements that kill GPU performance */
+.performance-mode [class*="blur-"],
+.performance-mode [style*="blur("] {
+    backdrop-filter: none !important;
+    filter: none !important;
+}
+
+/* Keep essential animations but simplify them */
+.performance-mode .animate-marquee {
+    animation-duration: 40s !important; /* Slower marquee for less CPU usage */
+}
+
+/* Fallback for aurora background */
+.performance-mode .animate-aurora {
+    display: none !important;
+}
+
+/* Reduce box-shadow complexity */
+.performance-mode * {
+    box-shadow: none !important;
+}
+
+.performance-mode .shadow-2xl,
+.performance-mode .shadow-xl {
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.5) !important;
+}

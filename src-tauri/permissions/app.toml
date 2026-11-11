@@ -1,0 +1,119 @@
+[[permission]]
+identifier = "allow-create-backup"
+description = "Enables the create_backup command."
+commands.allow = ["create_backup"]
+
+[[permission]]
+identifier = "allow-restore-backup"
+description = "Enables the restore_backup command."
+commands.allow = ["restore_backup"]
+
+[[permission]]
+identifier = "allow-get-local-ip"
+description = "Enables the get_local_ip command."
+commands.allow = ["get_local_ip"]
+
+[[permission]]
+identifier = "allow-get-remote-token"
+description = "Enables the get_remote_token command."
+commands.allow = ["get_remote_token"]
+
+[[permission]]
+identifier = "allow-control-relay"
+description = "Enables the control_relay command."
+commands.allow = ["control_relay"]
+
+[[permission]]
+identifier = "allow-play-audio"
+description = "Enables the play_audio command."
+commands.allow = ["play_audio"]
+
+[[permission]]
+identifier = "allow-stop-audio"
+description = "Enables the stop_audio command."
+commands.allow = ["stop_audio"]
+
+[[permission]]
+identifier = "allow-set-audio-volume"
+description = "Enables the set_audio_volume command."
+commands.allow = ["set_audio_volume"]
+
+[[permission]]
+identifier = "allow-play-beep"
+description = "Enables the play_beep command."
+commands.allow = ["play_beep"]
+
+[[permission]]
+identifier = "allow-greet"
+description = "Enables the greet command."
+commands.allow = ["greet"]
+
+[[permission]]
+identifier = "allow-update-remote-status"
+description = "Enables the update_remote_status command."
+commands.allow = ["update_remote_status"]
+
+[[permission]]
+identifier = "allow-optimize-and-save-image"
+description = "Enables the optimize_and_save_image command."
+commands.allow = ["optimize_and_save_image"]
+
+[[permission]]
+identifier = "allow-system-reboot"
+description = "Enables the system_reboot command."
+commands.allow = ["system_reboot"]
+
+[[permission]]
+identifier = "allow-system-shutdown"
+description = "Enables the system_shutdown command."
+commands.allow = ["system_shutdown"]
+
+[[permission]]
+identifier = "allow-get-usb-drives"
+description = "Enables the get_usb_drives command."
+commands.allow = ["get_usb_drives"]
+
+[[permission]]
+identifier = "allow-scan-usb-audio"
+description = "Enables the scan_usb_audio command."
+commands.allow = ["scan_usb_audio"]
+
+[[permission]]
+identifier = "allow-import-usb-audio"
+description = "Enables the import_usb_audio command."
+commands.allow = ["import_usb_audio"]
+
+[[permission]]
+identifier = "allow-save-asset-chunk"
+description = "Enables the save_asset_chunk command."
+commands.allow = ["save_asset_chunk"]
+
+[[permission]]
+identifier = "allow-fetch-online-csv"
+description = "Enables the fetch_online_csv command."
+commands.allow = ["fetch_online_csv"]
+
+[[set]]
+identifier = "default"
+description = "Default permissions for the app."
+permissions = [
+    "allow-create-backup",
+    "allow-restore-backup",
+    "allow-get-local-ip",
+    "allow-get-remote-token",
+    "allow-control-relay",
+    "allow-play-audio",
+    "allow-stop-audio",
+    "allow-set-audio-volume",
+    "allow-play-beep",
+    "allow-greet",
+    "allow-update-remote-status",
+    "allow-optimize-and-save-image",
+    "allow-system-reboot",
+    "allow-system-shutdown",
+    "allow-get-usb-drives",
+    "allow-scan-usb-audio",
+    "allow-import-usb-audio",
+    "allow-save-asset-chunk",
+    "allow-fetch-online-csv"
+]

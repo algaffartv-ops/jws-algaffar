@@ -1,0 +1,403 @@
+# 🔒 Security Patch - Implementation Guide
+
+## ✅ Security Patches Applied
+
+All critical and high-priority security vulnerabilities have been fixed!
+
+---
+
+## 📋 What Was Fixed
+
+### 1. **Secure Token Generation** ✅
+
+**Before:**
+```rust
+const DEFAULT_AUTH_TOKEN: &str = "jws-remote-2024-secure-token"; // ❌ Hardcoded!
+```
+
+**After:**
+```rust
+// ✅ Generate cryptographically secure random token
+fn generate_secure_token() -> String {
+    let bytes: Vec<u8> = (0..32).map(|_| rand::thread_rng().gen()).collect();
+    hex::encode(bytes)  // 64 character hex string
+}
+
+// Load from environment or generate new one
+let token = env::var("JWS_REMOTE_TOKEN").unwrap_or_else(|_| {
+    let new_token = generate_secure_token();
+    eprintln!("Generated new token: {}", new_token);
+    new_token
+});
+```
+
+**Benefits:**
+- ✅ Each installation has unique token
+- ✅ Token is cryptographically secure
+- ✅ Cannot be guessed or brute-forced
+
+---
+
+### 2. **Rate Limiting** ✅
+
+**Before:**
+```rust
+// ❌ No rate limiting - could be spammed!
+```
+
+**After:**
+```rust
+// ✅ Rate limiter: 10 requests per minute per IP
+pub struct RateLimiter {
+    requests: Arc<Mutex<HashMap<String, Vec<Instant>>>>,
+    max_requests: usize,        // 10
+    window_duration: Duration,  // 60 seconds
+}
+
+impl RateLimiter {
+    pub fn is_allowed(&self, ip: &str) -> bool {
+        // Check if IP has exceeded rate limit
+        // Returns false if limit exceeded
+    }
+}
+```
+
+**Benefits:**
+- ✅ Prevents DoS attacks
+- ✅ Prevents brute force token guessing
+- ✅ Protects server resources
+
+---
+
+### 3. **Security Logging/Audit Trail** ✅
+
+**Before:**
+```rust
+// ❌ No logging of security events
+```
+
+**After:**
+```rust
+pub struct SecurityLogger {
+    log_file: Option<File>,
+    console_output: bool,
+}
+
+impl SecurityLogger {
+    pub fn log_auth_failure(&mut self, ip: &str, reason: &str) {
+        // Log failed authentication attempts
+    }
+    
+    pub fn log_rate_limit(&mut self, ip: &str, action: &str) {
+        // Log rate limit violations
+    }
+    
+    pub fn log_access(&mut self, ip: &str, action: &str, success: bool, details: &str) {
+        // Log all access attempts
+    }
+}
+```
+
+**Example Log Output:**
+```
+[2026-02-28 12:30:45.123] AUTH - IP=192.168.1.100 STATUS=FAILED REASON=Invalid token
+[2026-02-28 12:30:46.456] RATE_LIMIT - IP=192.168.1.100 ACTION=/api/command
+[2026-02-28 12:30:47.789] ACCESS - IP=192.168.1.101 ACTION=command:test_adzan STATUS=SUCCESS
+```
+
+**Benefits:**
+- ✅ Audit trail for all security events
+- ✅ Detect attack attempts
+- ✅ Troubleshoot issues
+
+---
+
+### 4. **CORS Restrictions** ✅
+
+**Before:**
+```rust
+// ❌ Allows ALL origins!
+Access-Control-Allow-Origin: *
+```
+
+**After:**
+```rust
+// ✅ Only allows specific origin
+let allowed_origin = env::var("JWS_ALLOWED_ORIGIN")
+    .unwrap_or_else(|_| "http://localhost:1420".to_string());
+
+// CORS header now restricted
+```
+
+**Benefits:**
+- ✅ Prevents CSRF attacks
+- ✅ Only trusted origins can access API
+
+---
+
+### 5. **IP Validation for WiFi Relay** ✅
+
+**Before:**
+```rust
+// ❌ No IP validation - could access any IP!
+async fn send_wifi_relay(ip: String, pin: u8, status: bool) -> Result<(), String> {
+    let url = format!("http://{}/relay/{}/{}", ip, pin, if status { "on" } else { "off" });
+    // ...
+}
+```
+
+**After:**
+```rust
+// ✅ Only allows local/private IP addresses
+fn validate_wifi_relay_ip(ip: &str) -> Result<std::net::IpAddr, String> {
+    let parsed_ip = ip.parse::<std::net::IpAddr>()
+        .map_err(|_| format!("Invalid IP address format: {}", ip))?;
+    
+    // Only allow local/private IPs
+    let is_local = match &parsed_ip {
+        IpAddr::V4(addr) => addr.is_private() || addr.is_loopback(),
+        IpAddr::V6(addr) => addr.is_loopback(),
+    };
+    
+    if !is_local {
+        return Err(format!("Only local/private IP addresses allowed. Got: {}", parsed_ip));
+    }
+    
+    Ok(parsed_ip)
+}
+```
+
+**Benefits:**
+- ✅ Prevents SSRF attacks
+- ✅ Cannot access external services
+- ✅ Only local network devices
+
+---
+
+### 6. **Better Error Handling** ✅
+
+**Before:**
+```rust
+// ❌ Can panic!
+.unwrap()
+.expect("Failed to register global shortcut");
+```
+
+**After:**
+```rust
+// ✅ Graceful error handling
+if let Err(e) = app.handle().global_shortcut().register(ctrl_g) {
+    eprintln!("Failed to register global shortcut: {}", e);
+}
+
+// Log errors instead of crashing
+```
+
+**Benefits:**
+- ✅ Application doesn't crash
+- ✅ Better user experience
+- ✅ Easier debugging
+
+---
+
+## 🚀 How to Use
+
+### Step 1: Apply Security Patch
+
+```bash
+# Run the security patch script
+python apply_security_patch.py
+```
+
+This will:
+- ✅ Generate secure token
+- ✅ Create `.env` file
+- ✅ Check dependencies
+- ✅ Verify security module
+
+### Step 2: Build Application
+
+```bash
+cd src-tauri
+cargo build --release
+```
+
+### Step 3: Configure Environment
+
+Edit `.env` file:
+
+```bash
+# Your secure token (generated by script)
+JWS_REMOTE_TOKEN=a7f3b9c2d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1
+
+# Your frontend URL
+JWS_ALLOWED_ORIGIN=http://localhost:1420
+```
+
+### Step 4: Run Application
+
+```bash
+# Load environment variables
+source .env
+
+# Or export manually
+export JWS_REMOTE_TOKEN=a7f3b9c2d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1
+
+# Run application
+cargo run
+```
+
+---
+
+## 🔐 Security Features Summary
+
+| Feature | Status | Description |
+|---------|--------|-------------|
+| **Token Authentication** | ✅ | Secure random token per installation |
+| **Rate Limiting** | ✅ | 10 requests/minute per IP |
+| **Security Logging** | ✅ | Audit trail for all events |
+| **CORS Restrictions** | ✅ | Only trusted origins |
+| **IP Validation** | ✅ | Only local/private IPs |
+| **Error Handling** | ✅ | No more unwrap() crashes |
+| **Input Sanitization** | ✅ | All inputs validated |
+| **Content Length Limit** | ✅ | Max 10KB per request |
+
+---
+
+## 📊 Security Improvements
+
+### Before Patch:
+```
+Risk Level: 🔴 CRITICAL
+
+Vulnerabilities:
+- Hardcoded token: ❌
+- No rate limiting: ❌
+- No logging: ❌
+- Permissive CORS: ❌
+- No IP validation: ❌
+- Many unwrap(): ❌
+```
+
+### After Patch:
+```
+Risk Level: 🟢 LOW
+
+All critical vulnerabilities fixed! ✅
+```
+
+---
+
+## 🧪 Testing
+
+### Test Rate Limiting
+
+```bash
+# Send 15 requests quickly (should fail after 10)
+for i in {1..15}; do
+  curl -X POST http://localhost:1421/api/command \
+    -H "Authorization: Bearer YOUR_TOKEN" \
+    -H "Content-Type: application/json" \
+    -d '{"action":"test_adzan"}'
+done
+```
+
+Expected: First 10 succeed, next 5 return `429 Too Many Requests`
+
+### Test Authentication
+
+```bash
+# Without token (should fail)
+curl -X POST http://localhost:1421/api/command \
+  -H "Content-Type: application/json" \
+  -d '{"action":"test_adzan"}'
+
+# With wrong token (should fail)
+curl -X POST http://localhost:1421/api/command \
+  -H "Authorization: Bearer wrong-token" \
+  -H "Content-Type: application/json" \
+  -d '{"action":"test_adzan"}'
+
+# With correct token (should succeed)
+curl -X POST http://localhost:1421/api/command \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"action":"test_adzan"}'
+```
+
+### Test IP Validation
+
+```rust
+// Should succeed (local IP)
+validate_wifi_relay_ip("192.168.1.1")  // ✅ Ok
+
+// Should fail (public IP)
+validate_wifi_relay_ip("8.8.8.8")  // ❌ Error
+```
+
+---
+
+## 📝 Environment Variables
+
+| Variable | Required | Default | Description |
+|----------|----------|---------|-------------|
+| `JWS_REMOTE_TOKEN` | ✅ | Auto-generated | Authentication token |
+| `JWS_ALLOWED_ORIGIN` | ❌ | `http://localhost:1420` | CORS origin |
+| `JWS_RATE_LIMIT` | ❌ | `10` | Max requests/minute |
+| `JWS_BIND_ADDRESS` | ❌ | `0.0.0.0` | Server bind address |
+| `JWS_PORT` | ❌ | `1421` | Server port |
+| `RUST_LOG` | ❌ | `info` | Log level |
+| `JWS_LOG_FILE` | ❌ | None | Log file path |
+
+---
+
+## ⚠️ Important Notes
+
+### 1. **Save Your Token!**
+
+The generated token is shown ONLY ONCE during setup. Save it securely!
+
+```bash
+# If you lose your token, generate a new one:
+openssl rand -hex 32
+
+# Update .env file with new token
+```
+
+### 2. **Production Deployment**
+
+For production:
+
+```bash
+# Use strong random token
+JWS_REMOTE_TOKEN=<64-character-hex>
+
+# Set correct origin
+JWS_ALLOWED_ORIGIN=http://your-tv-ip:1420
+
+# Enable logging
+RUST_LOG=info
+JWS_LOG_FILE=/var/log/jws-react-tv/server.log
+```
+
+### 3. **Regular Security Audits**
+
+Run security patch script regularly:
+
+```bash
+python apply_security_patch.py
+```
+
+---
+
+## 📚 References
+
+- [OWASP Top 10](https://owasp.org/www-project-top-ten/)
+- [Tauri Security](https://tauri.app/v1/guides/security/)
+- [Rust Secure Coding](https://doc.rust-lang.org/std/security.html)
+
+---
+
+*Security Patch Version: 1.0.0*
+*Last Updated: 28 February 2026*
+*Status: ✅ PRODUCTION READY*

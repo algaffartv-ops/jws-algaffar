@@ -1,0 +1,63 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Capability for the main window",
+  "windows": [
+    "main"
+  ],
+  "remote": {
+    "urls": [
+      "http://localhost:1430",
+      "http://localhost:1984",
+      "http://127.0.0.1:1984"
+    ]
+  },
+  "permissions": [
+    "core:default",
+    "opener:default",
+    "store:default",
+    "dialog:default",
+    "fs:default",
+    "fs:allow-read",
+    "fs:allow-write",
+    "fs:allow-exists",
+    "fs:allow-mkdir",
+    "fs:allow-remove",
+    "fs:allow-read-dir",
+    "allow-get-local-ip",
+    "allow-get-remote-token",
+    "allow-control-relay",
+    "allow-play-audio",
+    "allow-stop-audio",
+    "allow-set-audio-volume",
+    "allow-play-beep",
+    "allow-create-backup",
+    "allow-restore-backup",
+    "allow-greet",
+    "allow-update-remote-status",
+    "allow-optimize-and-save-image",
+    "allow-system-reboot",
+    "allow-system-shutdown",
+    "allow-get-usb-drives",
+    "allow-scan-usb-audio",
+    "allow-import-usb-audio",
+    "allow-save-asset-chunk",
+    "allow-fetch-online-csv",
+    "fs:allow-create",
+    "fs:allow-write-file",
+    "fs:allow-read-file",
+    "fs:allow-appdata-read-recursive",
+    "fs:allow-appdata-write-recursive",
+    "fs:allow-appdata-meta-recursive",
+    {
+      "identifier": "fs:scope",
+      "allow": [
+        "$APP_DATA/**",
+        "$AUDIO/**",
+        "$DOWNLOAD/**",
+        "/storage/**",
+        "/mnt/**"
+      ]
+    }
+  ]
+}

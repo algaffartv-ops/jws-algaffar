@@ -1,0 +1,23 @@
+{
+    "name": "JWS Remote Control",
+    "short_name": "JWS Remote",
+    "description": "Premium Control Center for JWS Al-Gaffar",
+    "start_url": "/remote",
+    "display": "standalone",
+    "background_color": "#0a0a0c",
+    "theme_color": "#3b82f6",
+    "icons": [
+        {
+            "src": "/alGaffar.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "any maskable"
+        },
+        {
+            "src": "/alGaffar.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any maskable"
+        }
+    ]
+}

@@ -1,0 +1,926 @@
+// JWS Application State Types
+import { SwitchSettings, DEFAULT_SWITCH_SETTINGS } from './switchSettings';
+
+/**
+ * 10 Application States for JWS Prayer Display
+ * Includes 3 special states for Friday (Jum'at) prayer
+ */
+export type AppState =
+    | 'standby'           // Default state - Main screen display
+    | 'tartil'            // Main screen + Tartil image, Audio Tartil playing
+    | 'tarhim'            // Main screen + Tarhim image, Audio Tarhim playing
+    | 'adzan'             // Fullscreen Adzan + countdown, Audio Adzan playing
+    | 'menunggu_iqomah'   // Fullscreen Iqomah countdown
+    | 'pelaksanaan_sholat' // Fullscreen Sholat countdown
+    | 'waktu_jumat'       // Fullscreen Jumat - waiting for khutbah (countdown)
+    | 'khutbah'           // Fullscreen Khutbah countdown
+    | 'pelaksanaan_jumat' // Fullscreen Sholat Jumat countdown
+    | 'tarawih'           // Fullscreen Ramadhan slideshow (after Isha)
+    | 'sholat_tarawih'    // Fullscreen Sholat Tarawih (after slides)
+    | 'idul_fitri'        // Fullscreen Idul Fitri slideshow
+    | 'sholat_idul_fitri' // Fullscreen Sholat Idul Fitri (after slides)
+    | 'khutbah_idul_fitri' // Fullscreen Khutbah Idul Fitri (after sholat)
+    | 'idul_fitri_standby' // Standby display during Idul Fitri rotation
+    | 'idul_adha'         // Fullscreen Idul Adha slideshow
+    | 'sholat_idul_adha'  // Fullscreen Sholat Idul Adha (after slides)
+    | 'khutbah_idul_adha' // Fullscreen Khutbah Idul Adha (after sholat)
+    | 'idul_adha_standby' // Standby display during Idul Adha rotation
+    | 'info_qurban'       // Fullscreen Info Qurban slideshow
+    | 'info_qurban_standby' // Standby display during Info Qurban rotation
+    | 'standby_slideshow' // Fullscreen slideshow alternating with main screen
+    | 'live'              // Fullscreen Live YouTube stream
+    | 'masjid_qr'         // Fullscreen QR Code for donations
+    | 'finance_qr'        // Fullscreen QR Code for financial report
+    | 'jumat_qr'          // Fullscreen QR Code for Friday financial report
+    | 'online_finance'    // Fullscreen Online Finance report
+    | 'screensaver';      // Fullscreen screensaver (night mode)
+
+/**
+ * Prayer IDs for the 5 mandatory prayers
+ */
+export type PrayerId = 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha';
+
+/**
+ * Extended prayer IDs including optional times
+ */
+export type ExtendedPrayerId = PrayerId | 'imsak' | 'sunrise' | 'dhuha';
+
+/**
+ * State machine settings per prayer
+ */
+export interface PrayerStateSettings {
+    isAdzan: boolean;           // Play adzan for this prayer?
+    isTartil: boolean;          // Play tartil for this prayer?
+    isTarhim: boolean;          // Play tarhim for this prayer?
+    tartilDuration: number;     // Minutes before prayer to start tartil
+    tarhimDuration: number; // minutes before adzan
+    adzanDuration: number; // minutes for adzan (if isAdzan=false)
+    iqomahDuration: number; // minutes after adzaniqomah countdown
+    sholatDuration: number;     // Minutes for sholat duration countdown
+    imamName?: string;          // Imam name for this specific prayer
+    sholatMessage?: string;     // Message for this specific prayer
+    adzanTagline?: string;      // Tagline on Adzan Screen (e.g., Panggilan Suci)
+    adzanMessage?: string;      // Quote/Message on Adzan Screen
+}
+
+/**
+ * Default settings for each prayer
+ */
+export const DEFAULT_PRAYER_STATE_SETTINGS: Record<PrayerId, PrayerStateSettings> = {
+    fajr: { isAdzan: false, isTartil: false, isTarhim: false, tartilDuration: 20, tarhimDuration: 5, adzanDuration: 5, iqomahDuration: 10, sholatDuration: 15, sholatMessage: 'Rapatkan Shaf dan Matikan Gadget', adzanTagline: 'Panggilan Suci', adzanMessage: 'Fajar Menyingsing, Saatnya Bersujud' },
+    dhuhr: { isAdzan: false, isTartil: false, isTarhim: false, tartilDuration: 20, tarhimDuration: 5, adzanDuration: 5, iqomahDuration: 10, sholatDuration: 10, sholatMessage: 'Rapatkan Shaf dan Matikan Gadget', adzanTagline: 'Panggilan Suci', adzanMessage: 'Cahaya Terang, Hati Tenang Dalam Shalat' },
+    asr: { isAdzan: false, isTartil: false, isTarhim: false, tartilDuration: 20, tarhimDuration: 5, adzanDuration: 5, iqomahDuration: 10, sholatDuration: 10, sholatMessage: 'Rapatkan Shaf dan Matikan Gadget', adzanTagline: 'Panggilan Suci', adzanMessage: 'Sore Berkah, Langkah Menuju Kemenangan' },
+    maghrib: { isAdzan: false, isTartil: false, isTarhim: false, tartilDuration: 15, tarhimDuration: 5, adzanDuration: 5, iqomahDuration: 5, sholatDuration: 10, sholatMessage: 'Rapatkan Shaf dan Matikan Gadget', adzanTagline: 'Panggilan Suci', adzanMessage: 'Tenggelam Mentari, Terbitlah Kedamaian Hati' },
+    isha: { isAdzan: false, isTartil: false, isTarhim: false, tartilDuration: 20, tarhimDuration: 5, adzanDuration: 5, iqomahDuration: 10, sholatDuration: 15, sholatMessage: 'Rapatkan Shaf dan Matikan Gadget', adzanTagline: 'Panggilan Suci', adzanMessage: 'Malam Menjemput, Mengadu Di Depan Sang Pencipta' },
+};
+
+/**
+ * Screensaver time settings
+ */
+export interface ScreensaverSchedule {
+    enabled: boolean;
+    startHour: number;
+    startMinute: number;
+    endHour: number;
+    endMinute: number;
+}
+
+export interface ScreensaverSettings {
+    enabled: boolean;
+    startHour: number;  // Deprecated: use schedules
+    startMinute: number; // Deprecated: use schedules
+    endHour: number;    // Deprecated: use schedules
+    endMinute: number;  // Deprecated: use schedules
+    schedules: ScreensaverSchedule[];
+}
+
+export const DEFAULT_SCREENSAVER_SETTINGS: ScreensaverSettings = {
+    enabled: true,
+    startHour: 21,
+    startMinute: 30,
+    endHour: 3,
+    endMinute: 0,
+    schedules: [
+        {
+            enabled: true,
+            startHour: 21,
+            startMinute: 30,
+            endHour: 3,
+            endMinute: 0
+        }
+    ]
+};
+
+/**
+ * Friday (Jum'at) prayer settings
+ */
+export interface PetugasJumat {
+    selectedDate: string; // Tanggal panggung (YYYY-MM-DD)
+    records: Record<string, {
+        khotib: string;
+        imam: string;
+        muadzin: string;
+    }>;
+    // Current/Legacy fields
+    khotib: string;
+    imam: string;
+    muadzin: string;
+}
+
+
+export interface FinanceEntry {
+    id: string;
+    description: string;
+    amount: number;
+    type: 'in' | 'out';
+}
+
+export interface KeuanganJumat {
+    saldoAwal: number;
+    selectedDate: string;   // Tanggal laporan (YYYY-MM-DD)
+    records: Record<string, {
+        pemasukan: number;
+        pengeluaran: number;
+        entries?: FinanceEntry[];
+    }>;
+    source?: 'manual' | 'online'; // 'manual' = Input lokal Jum'at, 'online' = Ambil dari Google Sheets
+    customTitle?: string; // Judul khusus (default: "Laporan Infaq Kas Jum'at")
+    qrType?: 'text_summary' | 'custom_url'; // 'text_summary' = Teks Ringkasan Offline, 'custom_url' = Link Web
+    qrCustomUrl?: string; // URL jika qrType === 'custom_url'
+    // Legacy fields kept for compatibility
+    saldoMingguLalu?: number;
+    pemasukan?: number;
+    pengeluaran?: number;
+}
+
+/**
+ * Friday (Jum'at) prayer settings
+ */
+export interface JumatSettings {
+    enabled: boolean;             // Master toggle for Friday mode
+    waktuJumatDuration: number;   // Minutes for waiting before khutbah (default 12)
+    khutbahDuration: number;      // Minutes for khutbah duration (default 30)
+    sholatJumatDuration: number;  // Minutes for sholat Jum'at (default 20)
+    petugas: PetugasJumat;
+    keuangan: KeuanganJumat;
+    khutbahMessage?: string;
+    sholatMessage?: string;
+}
+
+export interface OnlineFinanceSettings {
+    enabled: boolean;
+    type: 'google_sheets' | 'api';
+    url: string; // URL to Google Sheet CSV or JSON API
+    refreshInterval: number; // in minutes
+    reportUrl: string; // Detailed report URL (for QR Code)
+    rekening?: string; // Bank name & account number, e.g. "Bank Muamalat 86776543"
+    atasNama?: string; // Account holder name (a.n.), e.g. "DKM Masjid Babul Gaffar"
+}
+
+export const DEFAULT_ONLINE_FINANCE_SETTINGS: OnlineFinanceSettings = {
+    enabled: true,
+    type: 'google_sheets',
+    url: 'https://docs.google.com/spreadsheets/d/1wBdN9ylEZSzN7hHe8_BkYRT0BGNFUbnJG1v9F3_uwIE/edit?usp=sharing',
+    refreshInterval: 15,
+    reportUrl: 'https://charming-lily-4e4270.netlify.app/?data=https%3A%2F%2Fdocs.google.com%2Fspreadsheets%2Fd%2F1wBdN9ylEZSzN7hHe8_BkYRT0BGNFUbnJG1v9F3_uwIE%2Fedit%3Fusp%3Dsharing&nama=BABUL+GAFFAR&rek=Bank+Muamalat+86776543&an=DKM+Masjid',
+    rekening: 'Bank Muamalat 86776543',
+    atasNama: 'DKM Masjid',
+};
+
+export const DEFAULT_JUMAT_SETTINGS: JumatSettings = {
+    enabled: true,
+    waktuJumatDuration: 12,
+    khutbahDuration: 30,
+    sholatJumatDuration: 20,
+    petugas: {
+        selectedDate: new Date().toISOString().split('T')[0],
+        records: {},
+        khotib: 'Ust. Fulan',
+        imam: 'Ust. Fulan',
+        muadzin: 'Bpk. Fulan'
+    },
+
+    khutbahMessage: 'Harap Tenang dan Menyimak Khutbah',
+    sholatMessage: 'Rapatkan Shaf dan Matikan Gadget',
+    keuangan: {
+        saldoAwal: 0,
+        selectedDate: new Date().toISOString().split('T')[0],
+        records: {},
+        source: 'manual',
+        customTitle: "Laporan Infaq Kas Jum'at",
+        qrType: 'text_summary',
+        qrCustomUrl: ''
+    }
+};
+
+export interface BrandSettings {
+    name: string;
+    address: string;
+    logo?: string; // URL or base64
+}
+
+export const DEFAULT_BRAND_SETTINGS: BrandSettings = {
+    name: 'Masjid Babul Gaffar',
+    address: 'Jl. Tamalaki Tahombu, Kolaka, Sultra',
+    logo: '/alGaffar.png',
+};
+
+// ==================== RAMADHAN TYPES ====================
+
+/**
+ * Petugas Malam Ramadhan
+ */
+export interface PetugasRamadhan {
+    penceramah: Record<number, string>; // Malam Ke -> Nama
+    imamTarawih: string;
+    imamWitir: string;
+}
+
+/**
+ * Laporan Kas Ramadhan
+ */
+export interface KeuanganRamadhan {
+    malamKe: number;         // Malam Ramadhan hari ke-...
+    tahun: string;           // Tahun Hijriyah
+    saldoAwal: number;
+    penerimaanPria: number;
+    penerimaanWanita: number;
+    pengeluaran: number;
+    records: Record<number, {
+        penerimaanPria: number;
+        penerimaanWanita: number;
+        pengeluaran: number;
+    }>;
+}
+
+
+/**
+ * Takjil Schedule - 30 days, each day has multiple names
+ */
+export type TakjilSchedule = Record<number, string[]>;
+
+/**
+ * Sirine Settings
+ */
+export interface SirineSettings {
+    enabled: boolean;
+    audioFile?: string;      // path ke file audio sirine
+    repeatCount: number;     // berapa kali repeat
+    triggers: {
+        berbuka: boolean;    // saat Maghrib tiba
+        sahur: boolean;      // jam sahur (configurable)
+        sahurHour: number;   // jam sahur (default: 3)
+        sahurMinute: number; // menit sahur (default: 0)
+        imsak: boolean;      // saat Imsak tiba
+    };
+}
+
+/**
+ * Ramadhan Settings
+ */
+export interface RamadhanSettings {
+    isRamadhan: boolean;          // Toggle master on/off
+    petugas: PetugasRamadhan;
+    keuangan: KeuanganRamadhan;
+    takjilSchedule: TakjilSchedule; // Jadwal pembawa takjil 30 hari
+    // Removed `slideDurations` and `slideEnabled` as they are handled globally
+    tarawihDuration: number;      // Durasi total mode Tarawih (menit)
+    sholatTarawihDuration: number; // Durasi Sholat Tarawih (menit)
+    totalRepeat: number;          // berapa kali ALL slides diulang DEPRECATED but kept for compatibility
+    isLaporanAkhir: boolean;      // Toggle Laporan Akhir mode
+    sirine: SirineSettings;
+    ceramahMessage?: string;
+    sholatMessage?: string;
+}
+
+export const DEFAULT_RAMADHAN_SETTINGS: RamadhanSettings = {
+    isRamadhan: false,
+    petugas: {
+        penceramah: {},
+        imamTarawih: 'Ust. Fulan',
+        imamWitir: 'Ust. Fulan',
+    },
+    keuangan: {
+        malamKe: 1,
+        tahun: '1447',
+        saldoAwal: 0, // Used as INITIAL saldo for Day 1
+        penerimaanPria: 0, // Legacy/Current display cache
+        penerimaanWanita: 0, // Legacy/Current display cache
+        pengeluaran: 0, // Legacy/Current display cache
+        records: {},
+    },
+    takjilSchedule: {},
+    // Removed `slideDurations` and `slideEnabled`
+    tarawihDuration: 15, // Default 15 minutes
+    sholatTarawihDuration: 45, // Default 45 minutes
+    totalRepeat: 2,
+    isLaporanAkhir: false,
+    ceramahMessage: 'Harap Tenang dan Menyimak Ceramah',
+    sholatMessage: 'Khusyuk dalam Melaksanakan Sholat',
+    sirine: {
+        enabled: false,
+        repeatCount: 3,
+        triggers: {
+            berbuka: true,
+            sahur: true,
+            sahurHour: 3,
+            sahurMinute: 0,
+            imsak: true,
+        },
+    },
+};
+
+// ==================== IDUL FITRI TYPES ====================
+
+/**
+ * Time Slot for Idul Fitri/Adha display
+ */
+export interface TimeSlot {
+    id: string;
+    startHour: number;
+    startMinute: number;
+    endHour: number;
+    endMinute: number;
+    enabled: boolean;
+}
+
+/**
+ * Idul Fitri Mode Settings
+ */
+export interface IdulFitriSettings {
+    enabled: boolean;
+    timeSlots: TimeSlot[];  // Multiple time slots instead of single time range
+    sholatIdulFitriDuration: number; // Minutes for Sholat Idul Fitri countdown
+    khutbahIdulFitriDuration: number; // Minutes for Khutbah Idul Fitri countdown
+    petugas: {
+        imam: string;
+        khotib: string;
+    };
+    sholatMessage?: string;
+    khutbahMessage?: string;
+    date: string;
+    hijriYear: string;
+    // Removed `slideDurations` and `slideEnabled`
+}
+
+export interface QurbanGroup {
+    id: string;
+    animalType: 'Sapi' | 'Kambing';
+    groupName: string;
+    members: string[];
+}
+
+/**
+ * Idul Adha Mode Settings
+ */
+export interface IdulAdhaSettings {
+    enabled: boolean;
+    timeSlots: TimeSlot[];  // Multiple time slots instead of single time range
+    sholatIdulAdhaDuration: number; // Minutes for Sholat Idul Adha countdown
+    khutbahIdulAdhaDuration: number; // Minutes for Khutbah Idul Adha countdown
+    petugas: {
+        imam: string;
+        khotib: string;
+    };
+    sholatMessage?: string;
+    khutbahMessage?: string;
+    date: string;       // Gregorian date (YYYY-MM-DD)
+    hijriYear: string;  // Hijri year (e.g. 1447)
+    // Removed `slideDurations` and `slideEnabled`
+    groups: QurbanGroup[];
+}
+
+/**
+ * Info Qurban Mode Settings
+ * Uses qurban groups from Idul Adha settings.
+ */
+export interface InfoQurbanSettings {
+    enabled: boolean;
+    timeSlots: TimeSlot[];      // Can have multiple display windows
+    slideDuration: number;      // Seconds per qurban group slide
+}
+
+/**
+ * Standby Slideshow Settings
+ */
+export interface StandbySlideshowSettings {
+    enabled: boolean;
+    durationMain: number;      // Seconds for main screen
+    repeatCount: number;       // How many times to repeat ALL slides before switching back to main screen
+}
+
+export const DEFAULT_IDUL_FITRI_SETTINGS: IdulFitriSettings = {
+    enabled: false,
+    timeSlots: [
+        { id: '1', startHour: 6, startMinute: 0, endHour: 9, endMinute: 0, enabled: true }
+    ],
+    sholatIdulFitriDuration: 45,
+    khutbahIdulFitriDuration: 30,
+    petugas: {
+        imam: 'Ust. Fulan',
+        khotib: 'Ust. Fulan',
+    },
+    sholatMessage: 'Gema Idul Fitri - Raih Kemenangan',
+    khutbahMessage: 'Menyimak Khutbah Idul Fitri',
+    date: new Date().toISOString().split('T')[0],
+    hijriYear: '1447'
+};
+
+export const DEFAULT_IDUL_ADHA_SETTINGS: IdulAdhaSettings = {
+    enabled: false,
+    timeSlots: [
+        { id: '1', startHour: 6, startMinute: 0, endHour: 9, endMinute: 0, enabled: true }
+    ],
+    sholatIdulAdhaDuration: 45,
+    khutbahIdulAdhaDuration: 30,
+    petugas: { imam: '', khotib: '' },
+    sholatMessage: 'Semangat Qurban dan Ketaatan',
+    khutbahMessage: 'Menyimak Khutbah Idul Adha',
+    date: new Date().toISOString().split('T')[0],
+    hijriYear: '1447',
+    groups: [],
+};
+
+export const DEFAULT_INFO_QURBAN_SETTINGS: InfoQurbanSettings = {
+    enabled: false,
+    timeSlots: [
+        { id: '1', startHour: 6, startMinute: 0, endHour: 9, endMinute: 0, enabled: true }
+    ],
+    slideDuration: 15,
+};
+
+export const DEFAULT_STANDBY_SLIDESHOW_SETTINGS: StandbySlideshowSettings = {
+    enabled: true,
+    durationMain: 180,
+    repeatCount: 1,
+};
+
+// ==================== LIVE MODE TYPES ====================
+
+/**
+ * Customizable Presets for Makkah and Madinah Live YouTube stream IDs
+ */
+export interface LivePresets {
+    makkahId: string;    // YouTube Video ID or URL (e.g. Cm1v4bteXbI)
+    madinahId: string;   // YouTube Video ID or URL (e.g. 9A1S0xAPVIs)
+}
+
+/**
+ * Direct Live Settings (Putar Langsung On-Demand)
+ */
+export interface DirectLiveSettings {
+    enabled: boolean;
+    channelType: 'makkah' | 'madinah' | 'custom';
+    customId: string;
+    duration: number; // in minutes (0 = manual stop / indefinite)
+    startTime?: number; // epoch ms when started
+}
+
+/**
+ * Mode Live Slot (Jadwal Tayang Terjadwal Otomatis)
+ */
+export interface LiveModeSlot {
+    id: string;
+    enabled: boolean;
+    channelType?: 'makkah' | 'madinah' | 'custom';
+    channelId: string;    // YouTube Video ID or URL
+    channelName: string;  // Display name (e.g., Makkah Live)
+    triggerState: 'tartil' | 'sholat'; // Reference state for both start/stop
+    targetPrayers: PrayerId[]; // Prayers that trigger this slot
+    startOffset: number;  // Minutes BEFORE triggerState starts / AFTER sholat ends
+    stopOffset: number;   // Minutes BEFORE triggerState starts / AFTER sholat ends
+}
+
+export interface LiveModeSettings {
+    enabled: boolean; // Master toggle for scheduled mode
+    presets: LivePresets;
+    directLive: DirectLiveSettings;
+    slots: LiveModeSlot[];
+}
+
+export const PRAYER_IDS: PrayerId[] = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+
+export const DEFAULT_LIVE_PRESETS: LivePresets = {
+    makkahId: 'Cm1v4bteXbI',
+    madinahId: '9A1S0xAPVIs',
+};
+
+export const DEFAULT_DIRECT_LIVE_SETTINGS: DirectLiveSettings = {
+    enabled: false,
+    channelType: 'makkah',
+    customId: '',
+    duration: 30,
+    startTime: undefined,
+};
+
+export const DEFAULT_LIVE_MODE_SETTINGS: LiveModeSettings = {
+    enabled: false,
+    presets: DEFAULT_LIVE_PRESETS,
+    directLive: DEFAULT_DIRECT_LIVE_SETTINGS,
+    slots: [],
+};
+
+
+// ==================== SLIDESHOW TYPES ====================
+
+/**
+ * Slide content types
+ */
+export type SlideType =
+    | 'text' | 'image' | 'video' | 'live'
+    | 'jumat_petugas' | 'jumat_keuangan' | 'qr_jumat'
+    | 'idulfitri_petugas'
+    | 'iduladha_petugas' | 'iduladha_qurban'
+    | 'ramadhan_petugas' | 'ramadhan_keuangan' | 'ramadhan_takjil' | 'ramadhan_jadwal' | 'ramadhan_laporan_akhir'
+    | 'online_finance' | 'qr_infaq' | 'qr_finance'
+    | 'analog_clock' | 'welcome';
+
+/**
+ * Font families - modern & premium
+ */
+export type FontFamily =
+    | 'inter'      // Modern, clean sans-serif
+    | 'poppins'    // Geometric, premium
+    | 'playfair'   // Elegant serif
+    | 'montserrat' // Contemporary, professional
+    | 'roboto'     // Material design
+    | 'lora'       // Classic serif
+    | 'arabic'     // Arabic/Islamic calligraphy
+    | 'mono';      // Monospace for technical
+
+export const FONT_FAMILY_CLASSES: Record<FontFamily, string> = {
+    inter: 'font-inter',
+    poppins: 'font-poppins',
+    playfair: 'font-playfair',
+    montserrat: 'font-montserrat',
+    roboto: 'font-roboto',
+    lora: 'font-lora',
+    arabic: 'font-arabic',
+    mono: 'font-mono',
+};
+
+export const FONT_FAMILY_LABELS: Record<FontFamily, string> = {
+    inter: 'Inter',
+    poppins: 'Poppins',
+    playfair: 'Playfair Display',
+    montserrat: 'Montserrat',
+    roboto: 'Roboto',
+    lora: 'Lora',
+    arabic: 'Arabic',
+    mono: 'Monospace',
+};
+
+/**
+ * Font size options
+ */
+export type FontSize = 'base' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl' | '6xl';
+
+export const FONT_SIZE_CLASSES: Record<FontSize, string> = {
+    base: 'text-base',
+    lg: 'text-lg',
+    xl: 'text-xl',
+    '2xl': 'text-2xl',
+    '3xl': 'text-3xl',
+    '4xl': 'text-4xl',
+    '5xl': 'text-5xl',
+    '6xl': 'text-6xl',
+};
+
+/**
+ * Text alignment
+ */
+export type TextAlign = 'left' | 'center' | 'right' | 'justify';
+
+export const TEXT_ALIGN_CLASSES: Record<TextAlign, string> = {
+    left: 'text-left',
+    center: 'text-center',
+    right: 'text-right',
+    justify: 'text-justify',
+};
+
+/**
+ * Text styling options
+ */
+export interface TextStyle {
+    bold: boolean;
+    italic: boolean;
+    fontSize: FontSize;
+    fontColor: string;        // hex color
+    fontFamily: FontFamily;
+    textAlign: TextAlign;
+}
+
+export const DEFAULT_TEXT_STYLE: TextStyle = {
+    bold: false,
+    italic: false,
+    fontSize: '3xl',
+    fontColor: '#ffffff',
+    fontFamily: 'poppins',
+    textAlign: 'center',
+}
+
+
+/**
+ * Slide item
+ */
+export interface Slide {
+    id: string;
+    type: SlideType;
+    content: string;          // text content or file path/name
+    duration: number;         // seconds
+    enabled: boolean;
+    showInFullscreen?: boolean; // Fullscreen standby mode
+    showInArea?: boolean;       // Small area slideshow on main screen
+    showInRamadhan?: boolean;   // Fullscreen Ramadhan slideshow
+    showInIdulFitri?: boolean;  // Fullscreen Idul Fitri slideshow
+    showInIdulAdha?: boolean;   // Fullscreen Idul Adha slideshow
+    showInJumat?: boolean;      // Fullscreen Jum'at slideshow
+    textStyle?: TextStyle;    // only for text slides
+    resolution?: { width: number, height: number }; 
+}
+
+/**
+ * Slideshow settings
+ */
+export interface SlideSettings {
+    autoPlay: boolean;
+    defaultDuration: number;  // seconds
+    maxVideoResolution: '720p' | '1080p' | '4k' | 'unlimited'; 
+    slides: Slide[];
+}
+
+export const DEFAULT_SLIDE_SETTINGS: SlideSettings = {
+    autoPlay: true,
+    defaultDuration: 15,
+    maxVideoResolution: '1080p',
+    slides: [
+        {
+            id: 'default-slide-welcome',
+            type: 'welcome',
+            content: 'SELAMAT DATANG DI\n{{Nama Masjid}}\n{{Alamat Masjid}}\nSELAMA BERADA DI DALAM MASJID\nHARAP TENANG DAN KHIDMAD',
+            duration: 15,
+            enabled: true,
+            showInFullscreen: true,
+            showInArea: true,
+            showInRamadhan: true,
+            showInIdulFitri: true,
+            showInIdulAdha: true,
+            showInJumat: true,
+        },
+        {
+            id: 'default-slide-analog-clock',
+            type: 'analog_clock',
+            content: 'Jam Analog Besar',
+            duration: 20,
+            enabled: true,
+            showInFullscreen: true,
+            showInArea: true,
+            showInRamadhan: true,
+            showInIdulFitri: true,
+            showInIdulAdha: true,
+            showInJumat: true,
+        },
+    ],
+};
+
+// ==================== RUNNING TEXT TYPES ====================
+
+export interface OverlayTextItem {
+    id: string;
+    content: string;
+    enabled: boolean;
+    duration?: number; // Duration in seconds to display this item
+}
+
+// ==================== MASJID QR TYPES ====================
+
+export interface MasjidQrSettings {
+    enabled: boolean;
+    link: string;
+    label: string;
+}
+
+export const DEFAULT_MASJID_QR_SETTINGS: MasjidQrSettings = {
+    enabled: true,
+    link: 'https://al-gaffar.com/donasi',
+    label: 'Infaq Digital Masjid'
+};
+
+// ==================== INFO COMPONENT TYPES ====================
+
+export interface InfoItem {
+    id: string;
+    title: string;
+    content: string;
+    subtitle: string;
+    enabled: boolean;
+}
+
+export interface IslamicEventItem {
+    id: string;
+    name: string;
+    type: 'hijri' | 'gregorian' | 'custom';
+    hijriMonth?: number;      // 1 - 12 (Muharram - Dzulhijjah)
+    hijriDay?: number;        // 1 - 30
+    gregorianDate?: string;   // YYYY-MM-DD
+    customSubtitle?: string;  // Free text subtitle when type === 'custom'
+    enabled: boolean;
+}
+
+export const DEFAULT_ISLAMIC_EVENTS: IslamicEventItem[] = [
+    { id: 'phbi-1', name: 'Tahun Baru Islam', type: 'hijri', hijriMonth: 1, hijriDay: 1, enabled: true },
+    { id: 'phbi-2', name: 'Hari Asyura', type: 'hijri', hijriMonth: 1, hijriDay: 10, enabled: true },
+    { id: 'phbi-3', name: 'Maulid Nabi SAW', type: 'hijri', hijriMonth: 3, hijriDay: 12, enabled: true },
+    { id: 'phbi-4', name: "Isra Mi'raj", type: 'hijri', hijriMonth: 7, hijriDay: 27, enabled: true },
+    { id: 'phbi-5', name: "Nisfu Sya'ban", type: 'hijri', hijriMonth: 8, hijriDay: 15, enabled: true },
+    { id: 'phbi-6', name: 'Bulan Ramadhan', type: 'hijri', hijriMonth: 9, hijriDay: 1, enabled: true },
+    { id: 'phbi-7', name: "Nuzulul Qur'an", type: 'hijri', hijriMonth: 9, hijriDay: 17, enabled: true },
+    { id: 'phbi-8', name: 'Idul Fitri', type: 'hijri', hijriMonth: 10, hijriDay: 1, enabled: true },
+    { id: 'phbi-9', name: 'Puasa Arafah', type: 'hijri', hijriMonth: 12, hijriDay: 9, enabled: true },
+    { id: 'phbi-10', name: 'Idul Adha', type: 'hijri', hijriMonth: 12, hijriDay: 10, enabled: true },
+];
+
+export interface InfoSettings {
+    items: InfoItem[];
+    islamicEvents?: IslamicEventItem[];
+    enableSunnahFasting?: boolean;
+    lookaheadDays?: number;
+}
+
+export const DEFAULT_INFO_SETTINGS: InfoSettings = {
+    items: [
+        {
+            id: '1',
+            title: 'INFO KAJIAN',
+            content: 'Memahami Makna Shalat',
+            subtitle: 'Bakda Maghrib @ Masjid Utama',
+            enabled: true,
+        }
+    ],
+    islamicEvents: DEFAULT_ISLAMIC_EVENTS,
+    enableSunnahFasting: true,
+    lookaheadDays: 60,
+};
+
+// ==================== MAIN APP STATE ====================
+
+/**
+ * Full app state machine settings
+ */
+export interface CustomAudioSchedule {
+    id: string;
+    enabled: boolean;
+    type: 'weekly' | 'once';
+    hour: number;
+    minute: number;
+    days: number[];
+    date?: string;
+    selectedFile: string;
+    duration: number;
+}
+
+export interface AppStateSettings {
+    prayerSettings: Record<PrayerId, PrayerStateSettings>;
+    screensaver: ScreensaverSettings;
+    jumat: JumatSettings;
+    brand: BrandSettings;
+    overlayText: string;
+    overlayTextList?: OverlayTextItem[];
+    overlayTextSpeed: number;
+    overlayVisibleDuration: number;
+    overlayHiddenDuration: number;
+    globalVolume: number;
+    audioEngine: 'backend' | 'browser';
+    scaleMode?: 'contain' | 'stretch' | 'cover';
+    slides: SlideSettings;
+    info: InfoSettings;
+    media: {
+        tartilImage?: string;
+        tarhimImage?: string;
+        khutbahJumatImage?: string;
+        khutbahIdulFitriImage?: string;
+        khutbahIdulAdhaImage?: string;
+        ceramahTarawihImage?: string;
+        sholat5WaktuImage?: string;
+        sholatJumatImage?: string;
+        sholatIdulFitriImage?: string;
+        sholatIdulAdhaImage?: string;
+        sholatTarawihWitirImage?: string;
+    };
+    prayerTimeScrollInterval: number;
+    switches: SwitchSettings;
+    ramadhan: RamadhanSettings;
+    idulFitri: IdulFitriSettings;
+    idulAdha: IdulAdhaSettings;
+    infoQurban: InfoQurbanSettings;
+    standbySlideshow: StandbySlideshowSettings;
+    liveMode: LiveModeSettings;
+    activeLiveVideoId?: string | null;
+    customAudio: {
+        live: {
+            enabled: boolean;
+            selectedFile: string | null;
+            duration: number;
+            startTime?: number;
+        };
+        schedules: CustomAudioSchedule[];
+    };
+    masjidQr: MasjidQrSettings;
+    clockStyle: 'classic' | 'golden' | 'glass' | 'wood' | 'neon';
+    onlineFinance: OnlineFinanceSettings;
+    performanceMode?: boolean; // When true, disables heavy blurs, particle loops, and backdrop filters
+    prayerTogglesDefaultDisabled?: boolean; // One-time flag ensuring prayer audio toggles are migrated to false
+    standbySlideshowV2?: boolean;
+    defaultSlidesV2?: boolean;
+    defaultSlidesV3?: boolean;
+    defaultSlidesV4?: boolean;
+    defaultSlidesV5?: boolean;
+    onlineFinanceDefaultV1?: boolean;
+}
+
+export const DEFAULT_APP_STATE_SETTINGS: AppStateSettings = {
+    standbySlideshowV2: true,
+    defaultSlidesV2: true,
+    defaultSlidesV3: true,
+    defaultSlidesV4: true,
+    defaultSlidesV5: true,
+    onlineFinanceDefaultV1: true,
+    prayerSettings: DEFAULT_PRAYER_STATE_SETTINGS,
+    jumat: DEFAULT_JUMAT_SETTINGS,
+    screensaver: DEFAULT_SCREENSAVER_SETTINGS,
+    brand: DEFAULT_BRAND_SETTINGS,
+    overlayText: "Selamat Datang di Masjid Babul Gaffar - Mohon Luruskan dan Rapatkan Shaf",
+    overlayTextList: [
+        { id: '1', content: 'Selamat Datang di Masjid Babul Gaffar', enabled: true, duration: 5 },
+        { id: '2', content: 'Mohon Luruskan dan Rapatkan Shaf', enabled: true, duration: 5 }
+    ],
+    overlayTextSpeed: 5, // Level 5
+    overlayVisibleDuration: 60, // 60 Seconds
+    overlayHiddenDuration: 30,  // 30 Seconds
+    globalVolume: 1.0,   // Standard full volume
+    audioEngine: 'backend', // 'backend' for Desktop (Rust rodio), 'browser' for Android (HTML5)
+    scaleMode: 'stretch',
+    slides: DEFAULT_SLIDE_SETTINGS,
+    info: DEFAULT_INFO_SETTINGS,
+    media: {},
+    prayerTimeScrollInterval: 3,
+    switches: DEFAULT_SWITCH_SETTINGS,
+    ramadhan: DEFAULT_RAMADHAN_SETTINGS,
+    idulFitri: DEFAULT_IDUL_FITRI_SETTINGS,
+    idulAdha: DEFAULT_IDUL_ADHA_SETTINGS,
+    infoQurban: DEFAULT_INFO_QURBAN_SETTINGS,
+    standbySlideshow: DEFAULT_STANDBY_SLIDESHOW_SETTINGS,
+    liveMode: DEFAULT_LIVE_MODE_SETTINGS,
+    activeLiveVideoId: null,
+    customAudio: {
+        live: {
+            enabled: false,
+            selectedFile: null,
+            duration: 5,
+        },
+        schedules: [],
+    },
+    masjidQr: DEFAULT_MASJID_QR_SETTINGS,
+    clockStyle: 'classic',
+    onlineFinance: DEFAULT_ONLINE_FINANCE_SETTINGS,
+    performanceMode: true, // Default enabled for lightweight, fast 24/7 TV/Box operation
+    prayerTogglesDefaultDisabled: true,
+};
+
+/**
+ * Current state context value
+ */
+export interface AppStateContextValue {
+    currentState: AppState;
+    currentPrayer: PrayerId | null;
+    countdown: number;              // Seconds remaining for current state
+    audioPlaying: boolean;
+    activeSlideType: SlideType | null;
+    settings: AppStateSettings;
+    // Actions
+    setSettings: (update: AppStateSettings | ((prev: AppStateSettings) => AppStateSettings)) => void;
+    updateSettings: (update: AppStateSettings | ((prev: AppStateSettings) => AppStateSettings)) => void; // Alias for setSettings
+    setCurrentState: (state: AppState) => void;
+    setActiveSlideType: (type: SlideType | null) => void;
+    setAudioPlaying: (playing: boolean) => void;
+    forceState: (state: AppState, prayer?: PrayerId) => void; // For testing/debug
+    handleAudioEnd: (audioType: 'tartil' | 'tarhim' | 'adzan') => void;
+}
+
+/**
+ * Asset paths in App Data Directory
+ */
+export const ASSET_PATHS = {
+    audio: {
+        tartil: (prayerId: PrayerId) => `audio/tartil/${prayerId}.mp3`,
+        tarhim: (prayerId: PrayerId) => `audio/tarhim/${prayerId}.mp3`,
+        adzan: (prayerId: PrayerId) => `audio/adzan/${prayerId}.mp3`,
+        adzanDefault: 'audio/adzan/default.mp3',
+    },
+    images: {
+        tartil: (prayerId: PrayerId) => `images/tartil/${prayerId}.jpg`,
+        tarhim: (prayerId: PrayerId) => `images/tarhim/${prayerId}.jpg`,
+        slides: 'images/slides/',
+        screensaver: 'images/screensaver/',
+    },
+};
