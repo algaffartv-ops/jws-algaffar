@@ -16,6 +16,7 @@ export type AppState =
     | 'khutbah'           // Fullscreen Khutbah countdown
     | 'pelaksanaan_jumat' // Fullscreen Sholat Jumat countdown
     | 'tarawih'           // Fullscreen Ramadhan slideshow (after Isha)
+    | 'ceramah_tarawih'   // Fullscreen Ceramah Tarawih (after slides / before sholat)
     | 'sholat_tarawih'    // Fullscreen Sholat Tarawih (after slides)
     | 'idul_fitri'        // Fullscreen Idul Fitri slideshow
     | 'sholat_idul_fitri' // Fullscreen Sholat Idul Fitri (after slides)
@@ -433,7 +434,7 @@ export const DEFAULT_IDUL_ADHA_SETTINGS: IdulAdhaSettings = {
     ],
     sholatIdulAdhaDuration: 45,
     khutbahIdulAdhaDuration: 30,
-    petugas: { imam: '', khotib: '' },
+    petugas: { imam: 'Ust. Fulan Imam', khotib: 'Ust. Fulan Khotib' },
     sholatMessage: 'Semangat Qurban dan Ketaatan',
     khutbahMessage: 'Menyimak Khutbah Idul Adha',
     date: new Date().toISOString().split('T')[0],

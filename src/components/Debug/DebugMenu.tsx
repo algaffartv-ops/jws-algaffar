@@ -51,6 +51,7 @@ const DebugMenu = ({ isOpen, onClose }: DebugMenuProps) => {
         ],
         'Ramadhan': [
             'tarawih',
+            'ceramah_tarawih',
             'sholat_tarawih'
         ],
         'Idul Fitri': [

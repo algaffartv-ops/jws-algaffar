@@ -71,6 +71,7 @@ export const processStateMachine = (ctx: StateMachineContext): StateMachineResul
         // Handle transitions for any countdown state that reached 0 but wasn't handled in core
         switch (currentState) {
             case 'tarawih':
+            case 'ceramah_tarawih':
                 return {
                     newState: 'sholat_tarawih',
                     newCountdown: (settings.ramadhan.sholatTarawihDuration || 45) * 60,

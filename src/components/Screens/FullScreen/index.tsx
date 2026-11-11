@@ -86,6 +86,7 @@ const FullScreen = ({ onOpenSettings }: { onOpenSettings: () => void }) => {
             case 'pelaksanaan_sholat':
             case 'khutbah':
             case 'pelaksanaan_jumat':
+            case 'ceramah_tarawih':
             case 'sholat_tarawih':
             case 'sholat_idul_fitri':
             case 'khutbah_idul_fitri':
@@ -186,7 +187,7 @@ const FullScreen = ({ onOpenSettings }: { onOpenSettings: () => void }) => {
                             </Suspense>
 
                             {/* Small Fullscreen Clock on top right - Hide during tartil/tarhim as they have CompactNextPrayer there */}
-                            {!['tartil', 'tarhim', 'waktu_jumat', 'khutbah', 'pelaksanaan_jumat', 'tarawih', 'sholat_tarawih', 'idul_fitri', 'sholat_idul_fitri', 'khutbah_idul_fitri', 'idul_adha', 'sholat_idul_adha', 'khutbah_idul_adha', 'info_qurban'].includes(currentState) && (
+                            {!['tartil', 'tarhim', 'waktu_jumat', 'khutbah', 'pelaksanaan_jumat', 'tarawih', 'ceramah_tarawih', 'sholat_tarawih', 'idul_fitri', 'sholat_idul_fitri', 'khutbah_idul_fitri', 'idul_adha', 'sholat_idul_adha', 'khutbah_idul_adha', 'info_qurban'].includes(currentState) && (
                                 <motion.div
                                     initial={{ x: 20, opacity: 0 }}
                                     animate={{ x: 0, opacity: 1 }}
@@ -197,7 +198,7 @@ const FullScreen = ({ onOpenSettings }: { onOpenSettings: () => void }) => {
                             )}
 
                             {/* QR Code Overlay - Bottom Left */}
-                            {!['tartil', 'tarhim', 'masjid_qr', 'adzan', 'menunggu_iqomah', 'pelaksanaan_sholat', 'khutbah', 'pelaksanaan_jumat', 'sholat_tarawih', 'sholat_idul_fitri', 'khutbah_idul_fitri', 'sholat_idul_adha', 'khutbah_idul_adha', 'waktu_jumat', 'live'].includes(currentState) && 
+                            {!['tartil', 'tarhim', 'masjid_qr', 'adzan', 'menunggu_iqomah', 'pelaksanaan_sholat', 'khutbah', 'pelaksanaan_jumat', 'ceramah_tarawih', 'sholat_tarawih', 'sholat_idul_fitri', 'khutbah_idul_fitri', 'sholat_idul_adha', 'khutbah_idul_adha', 'waktu_jumat', 'live'].includes(currentState) && 
                              !['qr_infaq', 'qr_finance', 'qr_jumat', 'online_finance', 'live'].includes(activeSlideType || '') && (
                                 <motion.div
                                     initial={{ opacity: 0, scale: 0.8 }}

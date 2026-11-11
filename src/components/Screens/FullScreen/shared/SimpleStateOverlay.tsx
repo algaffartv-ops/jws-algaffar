@@ -2,7 +2,7 @@ import React from 'react';
 import FullscreenShell from './FullscreenShell';
 import { FullscreenBackground } from './BackgroundDecor';
 import { useSettings, useRuntimeState } from '../../../../contexts/AppStateContext';
-import { LucideIcon, BookOpen, User, Clock, Volume2, Moon, Sparkles } from 'lucide-react';
+import { LucideIcon, BookOpen, User, Clock, Moon, Sparkles } from 'lucide-react';
 
 interface SimpleStateOverlayProps {
     countdown: number;
@@ -18,7 +18,7 @@ interface OfficerInfo {
 
 const SimpleStateOverlay: React.FC<SimpleStateOverlayProps> = ({
     countdown,
-    prayerName,
+    prayerName: _prayerName,
     formatCountdown
 }) => {
     const { settings } = useSettings();
@@ -45,9 +45,8 @@ const SimpleStateOverlay: React.FC<SimpleStateOverlayProps> = ({
             ? petugasJumat.records[activeDate]
             : petugasJumat;
 
-        if (record?.khotib) officers.push({ role: 'Khotib', name: record.khotib, icon: BookOpen });
-        if (record?.imam) officers.push({ role: 'Imam', name: record.imam, icon: User });
-        if (record?.muadzin) officers.push({ role: 'Muadzin', name: record.muadzin, icon: Volume2 });
+        const khotibName = record?.khotib?.trim() || settings.jumat?.petugas?.khotib?.trim() || 'Ust. Fulan Khotib';
+        officers.push({ role: 'Khotib', name: khotibName, icon: BookOpen });
 
     } else if (currentState === 'pelaksanaan_jumat') {
         label = "Sholat Jumat";
@@ -61,18 +60,16 @@ const SimpleStateOverlay: React.FC<SimpleStateOverlayProps> = ({
             ? petugasJumat.records[activeDate]
             : petugasJumat;
 
-        if (record?.imam) officers.push({ role: 'Imam', name: record.imam, icon: User });
-        if (record?.khotib) officers.push({ role: 'Khotib', name: record.khotib, icon: BookOpen });
+        const imamName = record?.imam?.trim() || settings.jumat?.petugas?.imam?.trim() || 'Ust. Fulan Imam';
+        officers.push({ role: 'Imam', name: imamName, icon: User });
 
     } else if (currentState === 'pelaksanaan_sholat') {
         label = "Pelaksanaan Sholat";
         Icon = Clock;
         imageUrl = settings.media?.sholat5WaktuImage;
 
-        const imam = currentPrayer ? settings.prayerSettings?.[currentPrayer]?.imamName : undefined;
-        if (imam) {
-            officers.push({ role: 'Imam Sholat', name: imam, icon: User });
-        }
+        const imam = (currentPrayer && settings.prayerSettings?.[currentPrayer]?.imamName?.trim()) || 'Ust. Fulan Imam';
+        officers.push({ role: 'Imam', name: imam, icon: User });
 
     } else if (currentState === 'sholat_tarawih') {
         label = "Sholat Tarawih & Witir";
@@ -81,8 +78,21 @@ const SimpleStateOverlay: React.FC<SimpleStateOverlayProps> = ({
         imageUrl = settings.media?.sholatTarawihWitirImage || settings.media?.ceramahTarawihImage;
 
         const p = settings.ramadhan?.petugas;
-        if (p?.imamTarawih) officers.push({ role: 'Imam Tarawih', name: p.imamTarawih, icon: User });
-        if (p?.imamWitir) officers.push({ role: 'Imam Witir', name: p.imamWitir, icon: User });
+        const imamTarawih = p?.imamTarawih?.trim() || 'Ust. Fulan Imam';
+        officers.push({ role: 'Imam Tarawih', name: imamTarawih, icon: User });
+        if (p?.imamWitir?.trim() && p.imamWitir.trim() !== imamTarawih) {
+            officers.push({ role: 'Imam Witir', name: p.imamWitir.trim(), icon: User });
+        }
+
+    } else if ((currentState as string) === 'ceramah_tarawih') {
+        label = "Ceramah Tarawih";
+        Icon = BookOpen;
+        message = settings.ramadhan?.ceramahMessage || "Harap Tenang dan Menyimak Ceramah";
+        imageUrl = settings.media?.ceramahTarawihImage;
+
+        const malamKe = settings.ramadhan?.keuangan?.malamKe || 1;
+        const penceramah = settings.ramadhan?.petugas?.penceramah?.[malamKe]?.trim() || 'Ust. Fulan';
+        officers.push({ role: 'Penceramah', name: penceramah, icon: BookOpen });
 
     } else if (currentState === 'khutbah_idul_fitri') {
         label = "Khutbah Idul Fitri";
@@ -91,8 +101,8 @@ const SimpleStateOverlay: React.FC<SimpleStateOverlayProps> = ({
         imageUrl = settings.media?.khutbahIdulFitriImage;
 
         const p = settings.idulFitri?.petugas;
-        if (p?.khotib) officers.push({ role: 'Khotib', name: p.khotib, icon: BookOpen });
-        if (p?.imam) officers.push({ role: 'Imam', name: p.imam, icon: User });
+        const khotibName = p?.khotib?.trim() || 'Ust. Fulan Khotib';
+        officers.push({ role: 'Khotib', name: khotibName, icon: BookOpen });
 
     } else if (currentState === 'sholat_idul_fitri') {
         label = "Sholat Idul Fitri";
@@ -101,8 +111,8 @@ const SimpleStateOverlay: React.FC<SimpleStateOverlayProps> = ({
         imageUrl = settings.media?.sholatIdulFitriImage;
 
         const p = settings.idulFitri?.petugas;
-        if (p?.imam) officers.push({ role: 'Imam', name: p.imam, icon: User });
-        if (p?.khotib) officers.push({ role: 'Khotib', name: p.khotib, icon: BookOpen });
+        const imamName = p?.imam?.trim() || 'Ust. Fulan Imam';
+        officers.push({ role: 'Imam', name: imamName, icon: User });
 
     } else if (currentState === 'khutbah_idul_adha') {
         label = "Khutbah Idul Adha";
@@ -111,8 +121,8 @@ const SimpleStateOverlay: React.FC<SimpleStateOverlayProps> = ({
         imageUrl = settings.media?.khutbahIdulAdhaImage;
 
         const p = settings.idulAdha?.petugas;
-        if (p?.khotib) officers.push({ role: 'Khotib', name: p.khotib, icon: BookOpen });
-        if (p?.imam) officers.push({ role: 'Imam', name: p.imam, icon: User });
+        const khotibName = p?.khotib?.trim() || 'Ust. Fulan Khotib';
+        officers.push({ role: 'Khotib', name: khotibName, icon: BookOpen });
 
     } else if (currentState === 'sholat_idul_adha') {
         label = "Sholat Idul Adha";
@@ -121,8 +131,8 @@ const SimpleStateOverlay: React.FC<SimpleStateOverlayProps> = ({
         imageUrl = settings.media?.sholatIdulAdhaImage;
 
         const p = settings.idulAdha?.petugas;
-        if (p?.imam) officers.push({ role: 'Imam', name: p.imam, icon: User });
-        if (p?.khotib) officers.push({ role: 'Khotib', name: p.khotib, icon: BookOpen });
+        const imamName = p?.imam?.trim() || 'Ust. Fulan Imam';
+        officers.push({ role: 'Imam', name: imamName, icon: User });
     }
 
     const theme = {
@@ -142,54 +152,53 @@ const SimpleStateOverlay: React.FC<SimpleStateOverlayProps> = ({
             countdownLabel={label}
             countdownIcon={Icon}
         >
-            <div className="flex flex-col items-center justify-center text-center p-8 max-w-5xl w-full z-10">
-                <div className="mb-6 p-4 rounded-3xl bg-white/10 backdrop-blur-md border border-white/20 shadow-2xl">
-                    <Icon className="w-16 h-16 text-[var(--color-accent)] animate-pulse" />
+            <div className="flex flex-col items-center justify-center text-center p-8 max-w-7xl w-full z-10 -translate-y-12 md:-translate-y-16">
+                <div className="mb-4 md:mb-5 p-4 md:p-5 rounded-3xl bg-white/10 backdrop-blur-md border border-white/20 shadow-2xl">
+                    <Icon className="w-14 h-14 md:w-18 md:h-18 text-[var(--color-accent)] animate-pulse" />
                 </div>
 
-                <h2 className="text-5xl md:text-6xl font-black text-white mb-4 uppercase tracking-widest drop-shadow-2xl">
-                    {label}
+                <h2 className="text-6xl md:text-7xl xl:text-8xl font-bold font-cinzel text-white mb-3 md:mb-4 uppercase tracking-wider drop-shadow-2xl leading-tight">
+                    {currentState === 'sholat_tarawih' ? (
+                        <>
+                            <span className="block">SHOLAT</span>
+                            <span className="block whitespace-nowrap">TARAWIH & WITIR</span>
+                        </>
+                    ) : (
+                        label
+                    )}
                 </h2>
 
-                <p className="text-2xl md:text-3xl font-medium text-white/90 max-w-3xl leading-relaxed italic drop-shadow mb-6">
+                <p className="text-2xl md:text-3xl font-medium text-white/90 max-w-4xl leading-relaxed italic drop-shadow">
                     "{message}"
                 </p>
-
-                {/* Display Officers (Imam / Khotib / Muadzin) */}
-                {officers.length > 0 && (
-                    <div className="flex flex-wrap items-center justify-center gap-4 my-6 w-full max-w-4xl animate-fade-in">
-                        {officers.map((officer, idx) => {
-                            const OfficerIcon = officer.icon;
-                            return (
-                                <div
-                                    key={idx}
-                                    className="flex items-center gap-4 px-6 py-4 bg-black/50 backdrop-blur-xl border border-white/20 rounded-2xl shadow-2xl min-w-[220px] text-left"
-                                >
-                                    <div className="p-3 rounded-xl bg-white/10 text-emerald-400 shrink-0">
-                                        <OfficerIcon className="w-6 h-6" />
-                                    </div>
-                                    <div className="overflow-hidden">
-                                        <span className="block text-xs uppercase font-extrabold tracking-widest text-emerald-400 opacity-90">
-                                            {officer.role}
-                                        </span>
-                                        <span className="block text-xl md:text-2xl font-bold text-white truncate drop-shadow">
-                                            {officer.name}
-                                        </span>
-                                    </div>
-                                </div>
-                            );
-                        })}
-                    </div>
-                )}
-
-                {prayerName && (
-                    <div className="mt-4 px-8 py-2.5 rounded-full bg-black/40 backdrop-blur-md border border-white/20 shadow-lg">
-                        <span className="text-lg font-bold text-emerald-400 tracking-[0.2em] uppercase">
-                            Waktu {prayerName}
-                        </span>
-                    </div>
-                )}
             </div>
+
+            {/* Officer Card (Nama Imam / Khotib) - Bottom-Left Corner (3x Size, 1 Baris, Lebar Mengikuti Teks) */}
+            {officers.length > 0 && (
+                <div className="absolute bottom-8 left-8 z-20 flex flex-col items-start gap-4 animate-fade-in pointer-events-none">
+                    {officers.map((officer, idx) => {
+                        const OfficerIcon = officer.icon;
+                        return (
+                            <div
+                                key={idx}
+                                className="flex items-center gap-6 px-10 py-6 bg-black/60 backdrop-blur-2xl border-2 border-white/20 rounded-3xl shadow-2xl w-fit text-left pointer-events-auto"
+                            >
+                                <div className="p-4 md:p-5 rounded-2xl bg-white/15 text-emerald-400 shrink-0 shadow-inner">
+                                    <OfficerIcon className="w-12 h-12 md:w-14 md:h-14" />
+                                </div>
+                                <div className="flex flex-col justify-center whitespace-nowrap pr-2">
+                                    <span className="block text-lg md:text-xl uppercase font-black tracking-[0.25em] text-emerald-400 opacity-95 mb-1 drop-shadow">
+                                        {officer.role}
+                                    </span>
+                                    <span className="block text-4xl md:text-5xl font-black font-roboto text-white drop-shadow-xl whitespace-nowrap leading-tight">
+                                        {officer.name}
+                                    </span>
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
+            )}
         </FullscreenShell>
     );
 };
