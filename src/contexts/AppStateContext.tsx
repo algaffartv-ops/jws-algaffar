@@ -171,6 +171,16 @@ function migrateAppStateSettings(saved: Partial<AppStateSettings> & Record<strin
         mergedSettings.defaultSlidesV5 = true;
     }
 
+    // Ensure any welcome slide content with 'KHIDMAD' is corrected to 'KHIDMAT'
+    if (mergedSettings.slides?.slides) {
+        mergedSettings.slides.slides = mergedSettings.slides.slides.map((s: any) => {
+            if (s.type === 'welcome' && typeof s.content === 'string' && s.content.includes('KHIDMAD')) {
+                return { ...s, content: s.content.replace(/KHIDMAD/g, 'KHIDMAT') };
+            }
+            return s;
+        });
+    }
+
     // Online Finance Default Migration: Ensure Masjid Babul Gaffar Google Sheet & Netlify Report URL are configured and enabled
     if (!saved?.onlineFinanceDefaultV1 || !mergedSettings.onlineFinance?.url?.trim()) {
         const currentUrl = mergedSettings.onlineFinance?.url?.trim() || '';

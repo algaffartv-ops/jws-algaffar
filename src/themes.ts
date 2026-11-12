@@ -31,14 +31,14 @@ export const DEFAULT_THEMES: Theme[] = [
         name: 'Default',
         color: '#3b82f6',
         bgPrimary: '#0f0f0f',
-        bgSecondary: '#1a1a1a',
+        bgSecondary: '#1e293b',
         accent: '#3b82f6',
         accentHover: '#2563eb',
-        panelBg: 'rgba(15, 23, 42, 0.6)',
+        panelBg: 'rgba(17, 24, 39, 0.88)',
         accentContent: '#ffffff',
         textPrimary: DEFAULT_PALETTE.textPrimary,
         textSecondary: DEFAULT_PALETTE.textSecondary,
-        border: DEFAULT_PALETTE.border,
+        border: 'rgba(59, 130, 246, 0.25)',
         accentShadow: DEFAULT_PALETTE.accentShadow
     },
     {
@@ -49,26 +49,26 @@ export const DEFAULT_THEMES: Theme[] = [
         bgSecondary: '#064e3b',
         accent: '#10b981',
         accentHover: '#059669',
-        panelBg: 'rgba(6, 78, 59, 0.6)',
+        panelBg: 'rgba(6, 78, 59, 0.88)',
         accentContent: '#ffffff',
         textPrimary: DEFAULT_PALETTE.textPrimary,
         textSecondary: DEFAULT_PALETTE.textSecondary,
-        border: DEFAULT_PALETTE.border,
+        border: 'rgba(16, 185, 129, 0.25)',
         accentShadow: 'rgba(16, 185, 129, 0.4)'
     },
     {
         id: 'midnight',
         name: 'Midnight',
-        color: '#8b5cf6', // Fixed from #12108aff to match accent
+        color: '#8b5cf6',
         bgPrimary: '#1e1b4b',
         bgSecondary: '#312e81',
         accent: '#8b5cf6',
         accentHover: '#7c3aed',
-        panelBg: 'rgba(49, 46, 129, 0.6)',
+        panelBg: 'rgba(49, 46, 129, 0.88)',
         accentContent: '#ffffff',
         textPrimary: DEFAULT_PALETTE.textPrimary,
         textSecondary: DEFAULT_PALETTE.textSecondary,
-        border: DEFAULT_PALETTE.border,
+        border: 'rgba(139, 92, 246, 0.25)',
         accentShadow: 'rgba(139, 92, 246, 0.4)'
     },
     {
@@ -79,11 +79,11 @@ export const DEFAULT_THEMES: Theme[] = [
         bgSecondary: '#7f1d1d',
         accent: '#f43f5e',
         accentHover: '#e11d48',
-        panelBg: 'rgba(127, 29, 29, 0.6)',
+        panelBg: 'rgba(115, 25, 25, 0.88)',
         accentContent: '#ffffff',
         textPrimary: DEFAULT_PALETTE.textPrimary,
         textSecondary: DEFAULT_PALETTE.textSecondary,
-        border: DEFAULT_PALETTE.border,
+        border: 'rgba(244, 63, 94, 0.25)',
         accentShadow: 'rgba(244, 63, 94, 0.4)'
     },
     {
@@ -94,11 +94,11 @@ export const DEFAULT_THEMES: Theme[] = [
         bgSecondary: '#164e63',
         accent: '#06b6d4',
         accentHover: '#0891b2',
-        panelBg: 'rgba(22, 78, 99, 0.6)',
+        panelBg: 'rgba(22, 78, 99, 0.88)',
         accentContent: '#ffffff',
         textPrimary: DEFAULT_PALETTE.textPrimary,
         textSecondary: DEFAULT_PALETTE.textSecondary,
-        border: DEFAULT_PALETTE.border,
+        border: 'rgba(6, 182, 212, 0.25)',
         accentShadow: 'rgba(6, 182, 212, 0.4)'
     },
     {
@@ -109,11 +109,11 @@ export const DEFAULT_THEMES: Theme[] = [
         bgSecondary: '#451a03',
         accent: '#d97706',
         accentHover: '#b45309',
-        panelBg: 'rgba(69, 26, 3, 0.6)',
+        panelBg: 'rgba(69, 26, 3, 0.88)',
         accentContent: '#ffffff',
         textPrimary: DEFAULT_PALETTE.textPrimary,
         textSecondary: DEFAULT_PALETTE.textSecondary,
-        border: DEFAULT_PALETTE.border,
+        border: 'rgba(217, 119, 6, 0.25)',
         accentShadow: 'rgba(217, 119, 6, 0.4)'
     },
     {
@@ -124,11 +124,11 @@ export const DEFAULT_THEMES: Theme[] = [
         bgSecondary: '#1c1917',
         accent: '#eab308',
         accentHover: '#ca8a04',
-        panelBg: 'rgba(28, 25, 23, 0.8)',
+        panelBg: 'rgba(32, 26, 18, 0.92)',
         accentContent: '#1c1917',
         textPrimary: DEFAULT_PALETTE.textPrimary,
         textSecondary: DEFAULT_PALETTE.textSecondary,
-        border: 'rgba(234, 179, 8, 0.2)',
+        border: 'rgba(234, 179, 8, 0.25)',
         accentShadow: 'rgba(0, 0, 0, 0.3)'
     },
     {
@@ -139,7 +139,7 @@ export const DEFAULT_THEMES: Theme[] = [
         bgSecondary: '#27272a',
         accent: '#ffffff',
         accentHover: '#e4e4e7',
-        panelBg: 'rgba(39, 39, 42, 0.6)',
+        panelBg: 'rgba(39, 39, 42, 0.88)',
         accentContent: '#18181b',
         textPrimary: '#ffffff',
         textSecondary: DEFAULT_PALETTE.textSecondary,
@@ -154,7 +154,7 @@ export const DEFAULT_THEMES: Theme[] = [
         bgSecondary: '#1c1917',
         accent: '#facc15', // Vibrant Gold
         accentHover: '#eab308',
-        panelBg: 'rgba(28, 25, 23, 0.85)',
+        panelBg: 'rgba(40, 30, 15, 0.92)',
         accentContent: '#0c0a09',
         textPrimary: '#fef3c7',
         textSecondary: '#fbbf24',
@@ -169,7 +169,7 @@ export const DEFAULT_THEMES: Theme[] = [
         bgSecondary: '#0f172a',
         accent: '#38bdf8', // Light Cyan Blue accent
         accentHover: '#0ea5e9',
-        panelBg: 'rgba(15, 23, 42, 0.85)',
+        panelBg: 'rgba(12, 32, 58, 0.9)',
         accentContent: '#ffffff',
         textPrimary: '#f0f9ff',
         textSecondary: '#7dd3fc',
@@ -181,14 +181,14 @@ export const DEFAULT_THEMES: Theme[] = [
         name: 'Obsidian Emerald',
         color: '#10b981',
         bgPrimary: '#050505', // True Black depth
-        bgSecondary: '#0a0a0a',
+        bgSecondary: '#051f16',
         accent: '#00ff9d', // Neon Emerald accent for contrast
         accentHover: '#10b981',
-        panelBg: 'rgba(10, 10, 10, 0.9)',
+        panelBg: 'rgba(6, 32, 22, 0.92)',
         accentContent: '#000000',
         textPrimary: '#ecfdf5',
         textSecondary: '#34d399',
-        border: 'rgba(0, 255, 157, 0.2)',
+        border: 'rgba(0, 255, 157, 0.25)',
         accentShadow: 'rgba(0, 255, 157, 0.3)'
     },
     {
@@ -199,7 +199,7 @@ export const DEFAULT_THEMES: Theme[] = [
         bgSecondary: '#1e0c3a',
         accent: '#d8b4fe', // Soft Lavender highlight
         accentHover: '#c084fc',
-        panelBg: 'rgba(30, 12, 58, 0.85)',
+        panelBg: 'rgba(38, 16, 70, 0.9)',
         accentContent: '#0f0720',
         textPrimary: '#f5f3ff',
         textSecondary: '#c084fc',
@@ -211,14 +211,14 @@ export const DEFAULT_THEMES: Theme[] = [
         name: 'Aurora Night',
         color: '#22d3ee',
         bgPrimary: '#020617', // Slate 950
-        bgSecondary: '#0f172a',
+        bgSecondary: '#082538',
         accent: '#22d3ee', // Cyan 400
         accentHover: '#0891b2',
-        panelBg: 'rgba(15, 23, 42, 0.7)',
+        panelBg: 'rgba(8, 36, 52, 0.9)',
         accentContent: '#020617',
         textPrimary: '#f8fafc',
         textSecondary: '#94a3b8',
-        border: 'rgba(34, 211, 238, 0.2)',
+        border: 'rgba(34, 211, 238, 0.25)',
         accentShadow: 'rgba(34, 211, 238, 0.3)'
     },
     {
@@ -229,7 +229,7 @@ export const DEFAULT_THEMES: Theme[] = [
         bgSecondary: '#052e16',
         accent: '#fbbf24', // Amber 400
         accentHover: '#f59e0b',
-        panelBg: 'rgba(5, 46, 22, 0.75)',
+        panelBg: 'rgba(5, 48, 32, 0.9)',
         accentContent: '#06201b',
         textPrimary: '#fef3c7',
         textSecondary: '#fcd34d',
@@ -244,11 +244,11 @@ export const DEFAULT_THEMES: Theme[] = [
         bgSecondary: '#022c22',
         accent: '#10b981', // Emerald 500
         accentHover: '#059669',
-        panelBg: 'rgba(2, 44, 34, 0.7)',
+        panelBg: 'rgba(3, 46, 30, 0.9)',
         accentContent: '#ffffff',
         textPrimary: '#ecfdf5',
         textSecondary: '#6ee7b7',
-        border: 'rgba(16, 185, 129, 0.2)',
+        border: 'rgba(16, 185, 129, 0.25)',
         accentShadow: 'rgba(16, 185, 129, 0.3)'
     },
     {
@@ -259,11 +259,11 @@ export const DEFAULT_THEMES: Theme[] = [
         bgSecondary: '#292524',
         accent: '#fbbf24', // Amber 400
         accentHover: '#f59e0b',
-        panelBg: 'rgba(41, 37, 36, 0.75)',
+        panelBg: 'rgba(52, 38, 28, 0.9)',
         accentContent: '#1c1917',
         textPrimary: '#fafaf9',
         textSecondary: '#d6d3d1',
-        border: 'rgba(251, 191, 36, 0.2)',
+        border: 'rgba(251, 191, 36, 0.25)',
         accentShadow: 'rgba(217, 119, 6, 0.3)'
     },
     {
@@ -271,14 +271,14 @@ export const DEFAULT_THEMES: Theme[] = [
         name: 'Cyber Silk',
         color: '#f472b6',
         bgPrimary: '#030712', // Gray 950
-        bgSecondary: '#111827',
+        bgSecondary: '#1f1325',
         accent: '#f472b6', // Pink 400
         accentHover: '#ec4899',
-        panelBg: 'rgba(17, 24, 39, 0.7)',
+        panelBg: 'rgba(36, 16, 38, 0.9)',
         accentContent: '#ffffff',
         textPrimary: '#f9fafb',
         textSecondary: '#d1d5db',
-        border: 'rgba(244, 114, 182, 0.2)',
+        border: 'rgba(244, 114, 182, 0.25)',
         accentShadow: 'rgba(244, 114, 182, 0.3)'
     }
 ];

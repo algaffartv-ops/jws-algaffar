@@ -113,7 +113,7 @@ const WelcomeMasjidSlide = memo(({ slide, isSmall = false }: WelcomeMasjidSlideP
                     {lines.line4}
                 </p>
 
-                {/* Line 5: HARAP TENANG DAN KHIDMAD (Prominent Pill with VolumeX) */}
+                {/* Line 5: HARAP TENANG DAN KHIDMAT (Prominent Pill with VolumeX) */}
                 <div className={`inline-flex items-center rounded-full bg-red-950/85 border-2 border-red-500/80 shadow-[0_8px_30px_rgba(185,28,28,0.5)] ${
                     isSmall ? 'gap-3 px-8 py-2.5 mt-1' : 'gap-5 px-14 py-4 mt-3'
                 }`}>

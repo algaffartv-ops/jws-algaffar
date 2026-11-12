@@ -36,6 +36,9 @@ const ThemeSelector = ({ currentTheme, onSelectTheme }: ThemeSelectorProps) => {
     const handleColorChange = (key: keyof Theme, value: string) => {
         // Create a cloned version with the new color
         const updatedTheme = { ...activeThemeObj, [key]: value };
+        if (key === 'bgSecondary') {
+            updatedTheme.panelBg = value;
+        }
         saveCustomTheme(updatedTheme);
     };
 

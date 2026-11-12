@@ -631,10 +631,6 @@ select::-webkit-listbox {
    PERFORMANCE MODE (Optimization for Android TV / Low-end Hardware)
    ============================================================================ */
 
-.performance-mode {
-    --color-panel-bg: rgba(15, 23, 42, 0.96);
-}
-
 .performance-mode * {
     /* Disable expensive backdrop filters and complex filters */
     backdrop-filter: none !important;
@@ -642,10 +638,14 @@ select::-webkit-listbox {
 }
 
 .performance-mode .glass-panel,
-.performance-mode .glass-vibrant,
+.performance-mode .glass-vibrant {
+    background: var(--color-panel-bg) !important;
+    border: 1px solid var(--color-border) !important;
+}
+
 .performance-mode .glass-panel-accent {
-    background: rgba(15, 15, 15, 0.96) !important; /* Solid-ish background instead of blur */
-    border: 1px solid rgba(255, 255, 255, 0.15) !important;
+    background: var(--color-bg-secondary) !important;
+    border: 1px solid var(--color-border) !important;
 }
 
 /* Disable or simplify heavy animations */

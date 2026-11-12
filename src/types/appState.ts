@@ -663,7 +663,7 @@ export const DEFAULT_SLIDE_SETTINGS: SlideSettings = {
         {
             id: 'default-slide-welcome',
             type: 'welcome',
-            content: 'SELAMAT DATANG DI\n{{Nama Masjid}}\n{{Alamat Masjid}}\nSELAMA BERADA DI DALAM MASJID\nHARAP TENANG DAN KHIDMAD',
+            content: 'SELAMAT DATANG DI\n{{Nama Masjid}}\n{{Alamat Masjid}}\nSELAMA BERADA DI DALAM MASJID\nHARAP TENANG DAN KHIDMAT',
             duration: 15,
             enabled: true,
             showInFullscreen: true,
