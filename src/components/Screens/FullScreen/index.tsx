@@ -8,7 +8,9 @@ import { lazy, Suspense, useMemo } from 'react';
 import { useSettings, useRuntimeStatus } from '../../../contexts/AppStateContext';
 import { getPrayerLabel } from '../../../types/prayerSettings';
 import Brand from '../Header/Brand';
-import { usePrayerTimeData } from '../../../contexts/PrayerTimeContext';
+import { usePrayerTimeData, usePrayerTimeTicker } from '../../../contexts/PrayerTimeContext';
+import { differenceInSeconds, format } from 'date-fns';
+import { getPrayerLabelWithFriday } from '../../../constants';
 import PrayerTimesList from '../PrayerTimes/PrayerTimesList';
 import SmallClock from '../Header/SmallClock';
 import MasjidQr from '../../Utils/MasjidQr';
@@ -37,6 +39,65 @@ export const formatCountdown = (seconds: number): string => {
     const mins = Math.floor(totalSeconds / 60);
     const secs = totalSeconds % 60;
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+};
+
+// Card Next Prayer in Bottom Right for Standby Fullscreen
+const StandbyNextPrayerCard = () => {
+    const { settings } = useSettings();
+    const { nextPrayer, countdown, now } = usePrayerTimeTicker();
+    const isJumatEnabled = settings.jumat?.enabled ?? true;
+
+    const standbySettings = settings.standbySlideshow;
+    const isEnabled = standbySettings?.showNextPrayerCard ?? true;
+    const thresholdMinutes = standbySettings?.nextPrayerThresholdMinutes ?? 30;
+
+    if (!isEnabled || !nextPrayer) return null;
+
+    const secondsToNext = differenceInSeconds(nextPrayer.time, now);
+    const thresholdSeconds = thresholdMinutes * 60;
+
+    // Only show if approaching prayer time (0 < secondsToNext <= thresholdSeconds)
+    if (secondsToNext <= 0 || secondsToNext > thresholdSeconds) {
+        return null;
+    }
+
+    const prayerLabel = getPrayerLabelWithFriday(nextPrayer.name, now, isJumatEnabled);
+    const prayerTimeFormatted = format(nextPrayer.time, 'HH:mm');
+
+    return (
+        <motion.div
+            initial={{ opacity: 0, scale: 0.9, y: 20 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.9, y: 20 }}
+            transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+            className="absolute right-10 bottom-6 z-[100] pointer-events-none"
+        >
+            <div className="bg-black/80 backdrop-blur-md border border-white/20 rounded-2xl px-6 py-4 shadow-2xl flex items-center gap-6 animate-border-shimmer">
+                <div className="flex flex-col items-start">
+                    <span className="text-[11px] font-bold uppercase tracking-[0.25em] text-white/60 leading-none mb-1">
+                        Menuju
+                    </span>
+                    <span className="text-2xl font-black uppercase tracking-wider text-[var(--color-accent)] drop-shadow leading-tight">
+                        {prayerLabel}
+                    </span>
+                    <span className="text-xs font-semibold text-white/50 tracking-wider mt-0.5">
+                        Pukul {prayerTimeFormatted}
+                    </span>
+                </div>
+
+                <div className="h-10 w-[1px] bg-white/20" />
+
+                <div className="flex flex-col items-end">
+                    <span className="text-[10px] font-bold uppercase tracking-widest text-white/50 leading-none mb-1">
+                        Hitung Mundur
+                    </span>
+                    <span className="text-3xl font-black font-mono text-white tabular-nums tracking-tight drop-shadow-md leading-none">
+                        {countdown || '--:--'}
+                    </span>
+                </div>
+            </div>
+        </motion.div>
+    );
 };
 
 // States that trigger fullscreen
@@ -212,6 +273,9 @@ const FullScreen = ({ onOpenSettings }: { onOpenSettings: () => void }) => {
                                     <MasjidQr />
                                 </motion.div>
                             )}
+
+                            {/* Card Next Prayer for Standby Fullscreen - Bottom Right */}
+                            {currentState === 'standby_slideshow' && <StandbyNextPrayerCard />}
                         </motion.div>
                     </AnimatePresence>
                 </motion.div>

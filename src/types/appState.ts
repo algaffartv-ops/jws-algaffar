@@ -409,6 +409,8 @@ export interface StandbySlideshowSettings {
     enabled: boolean;
     durationMain: number;      // Seconds for main screen
     repeatCount: number;       // How many times to repeat ALL slides before switching back to main screen
+    showNextPrayerCard?: boolean; // Tampilkan Card Next Prayer saat mendekati waktu sholat
+    nextPrayerThresholdMinutes?: number; // Batas menit sebelum adzan untuk menampilkan card (default 30)
 }
 
 export const DEFAULT_IDUL_FITRI_SETTINGS: IdulFitriSettings = {
@@ -455,6 +457,8 @@ export const DEFAULT_STANDBY_SLIDESHOW_SETTINGS: StandbySlideshowSettings = {
     enabled: true,
     durationMain: 180,
     repeatCount: 1,
+    showNextPrayerCard: true,
+    nextPrayerThresholdMinutes: 30,
 };
 
 // ==================== LIVE MODE TYPES ====================

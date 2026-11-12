@@ -80,6 +80,51 @@ const StandbySettingsForm = () => {
                             * Berapa kali semua daftar slide diputar sampai habis sebelum kembali ke layar jadwal.
                         </p>
                     </div>
+
+                    {/* Card Next Prayer Menjelang Sholat */}
+                    <div className="bg-[var(--color-bg-secondary)] p-6 rounded-2xl border border-[var(--color-border)] space-y-4 md:col-span-2">
+                        <div className="flex items-center justify-between">
+                            <div className="space-y-1">
+                                <h5 className="font-bold text-[var(--color-text-primary)] flex items-center gap-2">
+                                    <Clock className="w-4 h-4 text-[var(--color-accent)]" />
+                                    Card Next Prayer Menjelang Adzan
+                                </h5>
+                                <p className="text-xs text-[var(--color-text-secondary)]">
+                                    Tampilkan kartu info sholat berikutnya di pojok kanan bawah saat waktu adzan sudah mendekati.
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => updateStandbySlideshow({ showNextPrayerCard: !(standbySlideshow.showNextPrayerCard ?? true) })}
+                                className="focus:outline-none transition-transform active:scale-95"
+                            >
+                                <div className={`w-14 h-8 rounded-full transition-colors relative ${(standbySlideshow.showNextPrayerCard ?? true) ? 'bg-[var(--color-accent)]' : 'bg-white/10'}`}>
+                                    <div className={`absolute top-1 left-1 w-6 h-6 rounded-full bg-white transition-transform ${(standbySlideshow.showNextPrayerCard ?? true) ? 'translate-x-6' : ''}`} />
+                                </div>
+                            </button>
+                        </div>
+
+                        {(standbySlideshow.showNextPrayerCard ?? true) && (
+                            <div className="pt-2 border-t border-[var(--color-border)] flex items-center gap-4">
+                                <span className="text-sm text-[var(--color-text-secondary)] font-medium">
+                                    Batas Waktu Muncul:
+                                </span>
+                                <input
+                                    type="number"
+                                    min={5}
+                                    max={120}
+                                    step={5}
+                                    value={standbySlideshow.nextPrayerThresholdMinutes ?? 30}
+                                    onChange={(e) => updateStandbySlideshow({ nextPrayerThresholdMinutes: parseInt(e.target.value) || 30 })}
+                                    className="w-24 bg-[var(--color-bg-primary)] text-[var(--color-text-primary)] px-4 py-2.5 rounded-xl border border-[var(--color-border)] outline-none focus:ring-2 focus:ring-[var(--color-accent)] font-mono font-bold"
+                                />
+                                <span className="text-[var(--color-text-secondary)] font-medium text-sm">Menit Sebelum Adzan</span>
+                            </div>
+                        )}
+                        <p className="text-xs text-[var(--color-text-secondary)] leading-relaxed italic">
+                            * Contoh: jika diset 30 menit, maka saat sisa waktu menuju adzan &le; 30 menit, kartu Next Prayer akan muncul di pojok kanan bawah layar standby fullscreen agar screen tidak kehilangan info Next Prayer.
+                        </p>
+                    </div>
                 </div>
             )}
 
