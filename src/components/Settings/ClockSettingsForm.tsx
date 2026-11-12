@@ -8,6 +8,9 @@ const CLOCK_STYLES = [
     { id: 'glass', name: 'Glassmorphic Arctic', description: 'Efek kaca futuristik yang jernih' },
     { id: 'wood', name: 'Vintage Wood', description: 'Sentuhan kayu klasik yang hangat' },
     { id: 'neon', name: 'Cyber Neon', description: 'Efek cahaya lampu neon yang memikat' },
+    { id: 'segmented', name: 'Retro Seven-Segment LED', description: 'Gaya jam digital hardware display LED masjid' },
+    { id: 'emerald', name: 'Emerald Nabawi', description: 'Nuansa hijau kubah Madinah yang teduh & agung' },
+    { id: 'monochrome', name: 'OLED Ultra Contrast', description: 'Kontras hitam-putih tajam, ultra jelas dari shaf jauh' },
 ] as const;
 
 const ClockSettingsForm = () => {

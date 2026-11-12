@@ -839,7 +839,7 @@ export interface AppStateSettings {
         schedules: CustomAudioSchedule[];
     };
     masjidQr: MasjidQrSettings;
-    clockStyle: 'classic' | 'golden' | 'glass' | 'wood' | 'neon';
+    clockStyle: 'classic' | 'golden' | 'glass' | 'wood' | 'neon' | 'segmented' | 'emerald' | 'monochrome';
     onlineFinance: OnlineFinanceSettings;
     performanceMode?: boolean; // When true, disables heavy blurs, particle loops, and backdrop filters
     prayerTogglesDefaultDisabled?: boolean; // One-time flag ensuring prayer audio toggles are migrated to false

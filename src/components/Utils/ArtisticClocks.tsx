@@ -194,7 +194,122 @@ const WoodClock = memo(({ now, variant = 'header' }: ClockStyleProps) => {
     );
 });
 
-export type ClockStyle = 'classic' | 'golden' | 'glass' | 'wood' | 'neon';
+/**
+ * Retro Seven-Segment LED Style (Hardware Jam Digital Masjid)
+ */
+const SegmentedClock = memo(({ now, variant = 'header' }: ClockStyleProps) => {
+    const hh = format(now, 'HH');
+    const mm = format(now, 'mm');
+    const ss = format(now, 'ss');
+
+    if (variant === 'main') {
+        return (
+            <div className="bg-[#0b0c10] p-10 rounded-[3rem] border-4 border-[#1f293d] shadow-[inset_0_4px_25px_rgba(0,0,0,0.9),0_20px_50px_rgba(0,0,0,0.7)] flex flex-col items-center">
+                <div className="flex items-center gap-3 font-mono">
+                    <span className="text-[10.5rem] font-black text-[#ff2e2e] tracking-wider drop-shadow-[0_0_25px_rgba(255,46,46,0.85)] leading-none">{hh}</span>
+                    <span className="text-[8.5rem] font-black text-[#ff2e2e] animate-pulse drop-shadow-[0_0_25px_rgba(255,46,46,0.85)] leading-none -mt-4">:</span>
+                    <span className="text-[10.5rem] font-black text-[#ff2e2e] tracking-wider drop-shadow-[0_0_25px_rgba(255,46,46,0.85)] leading-none">{mm}</span>
+                </div>
+                <div className="mt-6 px-8 py-3 bg-[#1e0707] border-2 border-red-600/50 rounded-2xl flex items-center gap-3 shadow-inner">
+                    <span className="text-xs font-mono font-bold text-red-400/80 uppercase tracking-widest">DETIK</span>
+                    <span className="text-4xl font-mono font-black text-[#ff4d4d] tracking-widest drop-shadow-[0_0_12px_rgba(255,77,77,0.9)]">{ss}</span>
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <div className="bg-[#0b0c10] px-7 py-2.5 rounded-2xl border-2 border-[#1f293d] shadow-[inset_0_2px_10px_rgba(0,0,0,0.9),0_12px_24px_rgba(0,0,0,0.6)] flex items-center gap-4">
+            <div className="flex items-center font-mono leading-none">
+                <span className="text-[150px] font-black text-[#ff2e2e] tracking-wider drop-shadow-[0_0_18px_rgba(255,46,46,0.85)]">{hh}</span>
+                <span className="text-[120px] font-black text-[#ff2e2e] animate-pulse drop-shadow-[0_0_18px_rgba(255,46,46,0.85)] mx-1 -mt-2">:</span>
+                <span className="text-[150px] font-black text-[#ff2e2e] tracking-wider drop-shadow-[0_0_18px_rgba(255,46,46,0.85)]">{mm}</span>
+            </div>
+            <div className="h-16 w-0.5 bg-red-950/80 mx-1"></div>
+            <div className="flex flex-col items-center justify-center font-mono">
+                <span className="text-[11px] font-bold text-red-500/70 tracking-widest uppercase leading-none mb-1">SEC</span>
+                <span className="text-[75px] font-black text-[#ff3838] leading-none drop-shadow-[0_0_12px_rgba(255,56,56,0.8)]">{ss}</span>
+            </div>
+        </div>
+    );
+});
+
+/**
+ * Emerald Nabawi Style (Nuansa Hijau Kubah Madinah yang Teduh & Agung)
+ */
+const EmeraldClock = memo(({ now, variant = 'header' }: ClockStyleProps) => {
+    const hh = format(now, 'HH');
+    const mm = format(now, 'mm');
+    const ss = format(now, 'ss');
+
+    if (variant === 'main') {
+        return (
+            <div className="bg-gradient-to-b from-[#064e3b] via-[#033b29] to-[#022218] p-10 rounded-[4rem] border-2 border-[#10b981]/40 shadow-[0_25px_60px_rgba(0,0,0,0.7)] flex flex-col items-center relative overflow-hidden">
+                <div className="flex items-baseline gap-4 font-poppins">
+                    <span className="text-[11rem] font-black text-[#ecfdf5] leading-none drop-shadow-[0_6px_16px_rgba(0,0,0,0.6)]">{hh}</span>
+                    <span className="text-8xl text-[#34d399] opacity-80 animate-pulse font-light leading-none">:</span>
+                    <span className="text-[11rem] font-black text-[#ecfdf5] leading-none drop-shadow-[0_6px_16px_rgba(0,0,0,0.6)]">{mm}</span>
+                </div>
+                <div className="mt-6 px-9 py-3 bg-[#022c22]/90 border border-[#10b981]/50 rounded-full flex items-center gap-3 shadow-[0_0_20px_rgba(16,185,129,0.25)]">
+                    <span className="text-3xl font-mono font-bold text-[#6ee7b7] tracking-[0.25em]">{ss} DETIK</span>
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <div className="bg-gradient-to-r from-[#022c22] via-[#064e3b] to-[#022c22] px-8 py-2.5 rounded-b-[4rem] border-x-2 border-b-2 border-[#10b981]/50 shadow-[0_20px_40px_rgba(2,44,34,0.6)] flex items-center gap-6 relative overflow-hidden">
+            <div className="flex items-baseline gap-2 font-poppins">
+                <span className="text-[160px] font-black text-[#ecfdf5] leading-none drop-shadow-[0_4px_12px_rgba(0,0,0,0.5)]">{hh}</span>
+                <span className="text-6xl text-[#34d399] opacity-80 animate-pulse leading-none">:</span>
+                <span className="text-[160px] font-black text-[#ecfdf5] leading-none drop-shadow-[0_4px_12px_rgba(0,0,0,0.5)]">{mm}</span>
+            </div>
+            <div className="flex items-center justify-center">
+                <span className="text-[100px] font-black text-[#34d399] font-mono leading-none drop-shadow-[0_0_15px_rgba(52,211,153,0.5)]">{ss}</span>
+            </div>
+        </div>
+    );
+});
+
+/**
+ * OLED Ultra Contrast Style (Kontras Tinggi Hitam-Putih-Amber, Tajam Maksimal)
+ */
+const MonochromeClock = memo(({ now, variant = 'header' }: ClockStyleProps) => {
+    const hh = format(now, 'HH');
+    const mm = format(now, 'mm');
+    const ss = format(now, 'ss');
+
+    if (variant === 'main') {
+        return (
+            <div className="bg-black p-10 rounded-[3.5rem] border-2 border-neutral-700 shadow-2xl flex flex-col items-center">
+                <div className="flex items-center gap-4 font-poppins">
+                    <span className="text-[11.5rem] font-black text-white tracking-tighter leading-none">{hh}</span>
+                    <span className="text-8xl font-black text-neutral-400 animate-pulse leading-none">:</span>
+                    <span className="text-[11.5rem] font-black text-white tracking-tighter leading-none">{mm}</span>
+                </div>
+                <div className="mt-6 px-10 py-3 bg-[#f59e0b] text-black rounded-2xl shadow-lg">
+                    <span className="text-4xl font-black font-mono tracking-[0.25em] uppercase">{ss} DETIK</span>
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <div className="bg-black px-8 py-2 rounded-2xl border-2 border-neutral-700 shadow-[0_15px_30px_rgba(0,0,0,0.9)] flex items-center gap-5">
+            <div className="flex items-baseline gap-2 font-poppins">
+                <span className="text-[165px] font-black text-white tracking-tighter leading-none">{hh}</span>
+                <span className="text-6xl font-black text-neutral-400 animate-pulse leading-none">:</span>
+                <span className="text-[165px] font-black text-white tracking-tighter leading-none">{mm}</span>
+            </div>
+            <div className="w-1 h-20 bg-neutral-800 rounded-full mx-1"></div>
+            <div className="bg-[#f59e0b] text-black px-4 py-2 rounded-xl flex items-center justify-center shadow-md">
+                <span className="text-[72px] font-black font-mono leading-none tracking-tight">{ss}</span>
+            </div>
+        </div>
+    );
+});
+
+export type ClockStyle = 'classic' | 'golden' | 'glass' | 'wood' | 'neon' | 'segmented' | 'emerald' | 'monochrome';
 
 export const ArtisticClock = memo(({ now, style, variant = 'header' }: {
     now: Date,
@@ -206,6 +321,9 @@ export const ArtisticClock = memo(({ now, style, variant = 'header' }: {
         case 'glass': return <GlassClock now={now} variant={variant} />;
         case 'wood': return <WoodClock now={now} variant={variant} />;
         case 'neon': return <NeonClock now={now} variant={variant} />;
+        case 'segmented': return <SegmentedClock now={now} variant={variant} />;
+        case 'emerald': return <EmeraldClock now={now} variant={variant} />;
+        case 'monochrome': return <MonochromeClock now={now} variant={variant} />;
         case 'classic': default: return <ClassicClock now={now} variant={variant} />;
     }
 });
@@ -216,3 +334,6 @@ ClassicClock.displayName = 'ClassicClock';
 GoldenClock.displayName = 'GoldenClock';
 GlassClock.displayName = 'GlassClock';
 WoodClock.displayName = 'WoodClock';
+SegmentedClock.displayName = 'SegmentedClock';
+EmeraldClock.displayName = 'EmeraldClock';
+MonochromeClock.displayName = 'MonochromeClock';

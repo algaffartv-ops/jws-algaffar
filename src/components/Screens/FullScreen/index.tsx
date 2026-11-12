@@ -70,28 +70,28 @@ const StandbyNextPrayerCard = () => {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.9, y: 20 }}
             transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-            className="absolute right-10 bottom-6 z-[100] pointer-events-none"
+            className="absolute right-10 bottom-8 z-[100] pointer-events-none"
         >
-            <div className="bg-black/80 backdrop-blur-md border border-white/20 rounded-2xl px-6 py-4 shadow-2xl flex items-center gap-6 animate-border-shimmer">
-                <div className="flex flex-col items-start">
-                    <span className="text-[11px] font-bold uppercase tracking-[0.25em] text-white/60 leading-none mb-1">
+            <div className="bg-black/85 backdrop-blur-md border-2 border-white/20 rounded-3xl px-10 py-7 shadow-2xl flex items-center gap-10 animate-border-shimmer">
+                <div className="flex flex-col items-center">
+                    <span className="text-[20px] font-bold uppercase tracking-[0.25em] text-white/60 leading-none mb-2">
                         Menuju
                     </span>
-                    <span className="text-2xl font-black uppercase tracking-wider text-[var(--color-accent)] drop-shadow leading-tight">
+                    <span className="text-4xl font-black uppercase tracking-wider text-[var(--color-accent)] drop-shadow-md leading-tight">
                         {prayerLabel}
                     </span>
-                    <span className="text-xs font-semibold text-white/50 tracking-wider mt-0.5">
-                        Pukul {prayerTimeFormatted}
+                    <span className="text-4xl font-semibold text-white/60 tracking-wider mt-1.5 items-center">
+                        {prayerTimeFormatted}
                     </span>
                 </div>
 
-                <div className="h-10 w-[1px] bg-white/20" />
+                <div className="h-20 w-[2px] bg-white/20" />
 
-                <div className="flex flex-col items-end">
-                    <span className="text-[10px] font-bold uppercase tracking-widest text-white/50 leading-none mb-1">
+                <div className="flex flex-col items-center">
+                    <span className="text-[18px] font-bold uppercase tracking-widest text-white/50 leading-none mb-2">
                         Hitung Mundur
                     </span>
-                    <span className="text-3xl font-black font-mono text-white tabular-nums tracking-tight drop-shadow-md leading-none">
+                    <span className="text-6xl font-black font-mono text-white tabular-nums tracking-tight drop-shadow-lg leading-none">
                         {countdown || '--:--'}
                     </span>
                 </div>

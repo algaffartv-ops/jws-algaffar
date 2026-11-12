@@ -9,7 +9,7 @@ import { extractYouTubeId } from '../utils/youtube';
 import { PrayerSettings, PrayerCorrections } from '../types/prayerSettings';
 import { LayoutPosition } from '../types/layout';
 
-const CLOCK_STYLES: Array<AppStateSettings['clockStyle']> = ['classic', 'golden', 'glass', 'wood', 'neon'];
+const CLOCK_STYLES: Array<AppStateSettings['clockStyle']> = ['classic', 'golden', 'glass', 'wood', 'neon', 'segmented', 'emerald', 'monochrome'];
 
 interface UseRemoteControlProps {
     currentState: AppState;
