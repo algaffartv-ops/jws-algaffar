@@ -280,34 +280,6 @@ const TartilTarhimFullscreen = ({ variant }: TartilTarhimFullscreenProps) => {
                             </div>
                         </div>
                     </motion.div>
-
-                    {/* Multi-Slide Indicator Dots */}
-                    {slideImages.length > 1 && (
-                        <motion.div
-                            initial={{ opacity: 0, scale: 0.8 }}
-                            animate={{ opacity: 1, scale: 1 }}
-                            transition={{ delay: 0.7, duration: 0.5 }}
-                            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-black/60 backdrop-blur-md border border-white/15 shadow-xl"
-                        >
-                            <span className="text-xs font-semibold text-white/60 uppercase tracking-widest mr-1">
-                                Slide {(currentSlideIndex % slideImages.length) + 1}/{slideImages.length}
-                            </span>
-                            <div className="flex items-center gap-1.5">
-                                {slideImages.map((_, idx) => (
-                                    <span
-                                        key={idx}
-                                        className={`h-2 rounded-full transition-all duration-500 ${
-                                            idx === currentSlideIndex % slideImages.length
-                                                ? 'w-6 bg-[var(--color-accent)]'
-                                                : 'w-2 bg-white/30'
-                                        }`}
-                                    />
-                                ))}
-                            </div>
-                        </motion.div>
-                    )}
-
-
                 </div>
 
                 {/* Prayer Times Carousel (bottom, same as horizontal layout) */}
