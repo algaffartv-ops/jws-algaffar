@@ -59,7 +59,7 @@ describe('JWS State Machine', () => {
         expect(result.newState).toBe('adzan');
     });
 
-    it('should transition to menunggu_iqomah after adzan ends', () => {
+    it('should transition to doa_adzan after adzan ends when enabled', () => {
         const ctx: any = {
             now: new Date('2024-05-20T12:15:00'),
             currentState: 'adzan',
@@ -68,6 +68,22 @@ describe('JWS State Machine', () => {
             prayerItems,
             lastTransitionTime: Date.now() - 10000,
             countdown: 0 // Adzan finished
+        };
+        const result = processStateMachine(ctx);
+        expect(result.shouldTransition).toBe(true);
+        expect(result.newState).toBe('doa_adzan');
+        expect(result.newCountdown).toBe(mockSettings.media?.doaAdzanDuration || 45);
+    });
+
+    it('should transition from doa_adzan to menunggu_iqomah after doa ends', () => {
+        const ctx: any = {
+            now: new Date('2024-05-20T12:16:00'),
+            currentState: 'doa_adzan',
+            currentPrayer: 'dhuhr',
+            settings: mockSettings,
+            prayerItems,
+            lastTransitionTime: Date.now() - 10000,
+            countdown: 0 // Doa finished
         };
         const result = processStateMachine(ctx);
         expect(result.shouldTransition).toBe(true);

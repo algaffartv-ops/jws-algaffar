@@ -41,6 +41,7 @@ const DebugMenu = ({ isOpen, onClose }: DebugMenuProps) => {
             'tartil',
             'tarhim',
             'adzan',
+            'doa_adzan',
             'menunggu_iqomah',
             'pelaksanaan_sholat'
         ],

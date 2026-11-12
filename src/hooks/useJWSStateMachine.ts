@@ -256,6 +256,10 @@ export const useJWSStateMachine = ({
                         setCountdownSync(result.adzanDuration * 60);
                     }
                     break;
+                case 'doa_adzan':
+                    const doaDuration = settings.media?.doaAdzanDuration ?? 45;
+                    setCountdownSync(doaDuration);
+                    break;
                 case 'menunggu_iqomah':
                     setCountdownSync(result.iqomahDuration * 60);
                     break;

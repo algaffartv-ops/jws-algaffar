@@ -224,6 +224,7 @@ export const COUNTDOWN_STATES: AppState[] = [
     'tartil',
     'tarhim',
     'adzan',
+    'doa_adzan',
     'menunggu_iqomah',
     'pelaksanaan_sholat',
     'waktu_jumat',

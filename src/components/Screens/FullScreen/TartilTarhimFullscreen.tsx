@@ -11,7 +11,7 @@
  */
 
 import { useState, useEffect, useMemo, memo } from 'react';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { useRuntimeState, useSettings } from '../../../contexts/AppStateContext';
 import { usePrayerTimeData, usePrayerTimeTicker } from '../../../contexts/PrayerTimeContext';
 import { getPrayerAssetPath } from '../../../utils/assetManager';
@@ -124,29 +124,60 @@ const TartilTarhimFullscreen = ({ variant }: TartilTarhimFullscreenProps) => {
     const { currentPrayer } = useRuntimeState();
     const { settings } = useSettings();
     const { prayerItems, nextPrayer, dateString } = usePrayerTimeData();
-    const [imageUrl, setImageUrl] = useState<string | null>(null);
-
     const isTartil = variant === 'tartil';
-    const uploadedImage = isTartil ? settings.media?.tartilImage : settings.media?.tarhimImage;
 
-    // Load background image
+    // Collect slide images from new multi-slide array with fallback to legacy single image
+    const slideImages = useMemo(() => {
+        const rawList = isTartil
+            ? (settings.media?.tartilImages && settings.media.tartilImages.length > 0
+                ? settings.media.tartilImages
+                : (settings.media?.tartilImage ? [settings.media.tartilImage] : []))
+            : (settings.media?.tarhimImages && settings.media.tarhimImages.length > 0
+                ? settings.media.tarhimImages
+                : (settings.media?.tarhimImage ? [settings.media.tarhimImage] : []));
+        return rawList.filter(Boolean);
+    }, [isTartil, settings.media]);
+
+    const slideInterval = isTartil
+        ? (settings.media?.tartilSlideInterval || 12)
+        : (settings.media?.tarhimSlideInterval || 12);
+
+    const [currentSlideIndex, setCurrentSlideIndex] = useState(0);
+    const [fallbackImageUrl, setFallbackImageUrl] = useState<string | null>(null);
+
+    // Fallback load from asset directory if no images uploaded
     useEffect(() => {
-        if (uploadedImage) {
-            setImageUrl(uploadedImage);
-            return;
-        }
+        if (slideImages.length > 0) return;
         if (!currentPrayer) return;
 
+        let isMounted = true;
         const loadImage = async () => {
             try {
                 const path = await getPrayerAssetPath('image', variant, currentPrayer);
-                if (path) setImageUrl(`file://${path}`);
+                if (path && isMounted) setFallbackImageUrl(`file://${path}`);
             } catch (error) {
                 console.error(`Error loading ${variant} image:`, error);
             }
         };
         loadImage();
-    }, [currentPrayer, uploadedImage, variant]);
+        return () => { isMounted = false; };
+    }, [currentPrayer, slideImages.length, variant]);
+
+    // Slide rotation timer
+    useEffect(() => {
+        if (slideImages.length <= 1) return;
+
+        const timer = setInterval(() => {
+            setCurrentSlideIndex((prev) => (prev + 1) % slideImages.length);
+        }, Math.max(3, slideInterval) * 1000);
+
+        return () => clearInterval(timer);
+    }, [slideImages.length, slideInterval]);
+
+    // Active image to display
+    const activeImage = slideImages.length > 0
+        ? slideImages[currentSlideIndex % slideImages.length]
+        : fallbackImageUrl;
 
     const title = isTartil ? "Tartilul Qur'an" : 'Tarhim';
     const isFriday = useMemo(() => new Date().getDay() === 5, [dateString]);
@@ -158,17 +189,24 @@ const TartilTarhimFullscreen = ({ variant }: TartilTarhimFullscreenProps) => {
 
     return (
         <div className="w-full h-full relative overflow-hidden">
-            {/* ─── Background Image with Ken Burns ─── */}
-            {imageUrl ? (
+            {/* ─── Background Image with Multi-Slide Crossfade & Ken Burns ─── */}
+            {activeImage ? (
                 <div className="absolute inset-0 overflow-hidden">
-                    <img
-                        src={imageUrl}
-                        alt={variant}
-                        className="absolute inset-0 w-full h-full animate-ken-burns"
-                        style={{
-                            objectFit: (settings.scaleMode === 'stretch' ? 'fill' : settings.scaleMode || 'fill') as any,
-                        }}
-                    />
+                    <AnimatePresence initial={false}>
+                        <motion.img
+                            key={activeImage + currentSlideIndex}
+                            src={activeImage}
+                            alt={`${variant} slide`}
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            transition={{ duration: 1.2, ease: 'easeInOut' }}
+                            className="absolute inset-0 w-full h-full animate-ken-burns"
+                            style={{
+                                objectFit: (settings.scaleMode === 'stretch' ? 'fill' : settings.scaleMode || 'fill') as any,
+                            }}
+                        />
+                    </AnimatePresence>
                 </div>
             ) : (
                 <div className="absolute inset-0 bg-gradient-to-br from-black via-gray-900 to-black" />
@@ -242,6 +280,32 @@ const TartilTarhimFullscreen = ({ variant }: TartilTarhimFullscreenProps) => {
                             </div>
                         </div>
                     </motion.div>
+
+                    {/* Multi-Slide Indicator Dots */}
+                    {slideImages.length > 1 && (
+                        <motion.div
+                            initial={{ opacity: 0, scale: 0.8 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            transition={{ delay: 0.7, duration: 0.5 }}
+                            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-black/60 backdrop-blur-md border border-white/15 shadow-xl"
+                        >
+                            <span className="text-xs font-semibold text-white/60 uppercase tracking-widest mr-1">
+                                Slide {(currentSlideIndex % slideImages.length) + 1}/{slideImages.length}
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                                {slideImages.map((_, idx) => (
+                                    <span
+                                        key={idx}
+                                        className={`h-2 rounded-full transition-all duration-500 ${
+                                            idx === currentSlideIndex % slideImages.length
+                                                ? 'w-6 bg-[var(--color-accent)]'
+                                                : 'w-2 bg-white/30'
+                                        }`}
+                                    />
+                                ))}
+                            </div>
+                        </motion.div>
+                    )}
 
 
                 </div>

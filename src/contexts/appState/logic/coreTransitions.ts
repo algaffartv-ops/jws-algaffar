@@ -95,6 +95,8 @@ export const handleStandbyState = (
         // Standard Prayer Sequence Persistence
         const elapsed = Math.abs(secondsToPrayer);
         const adzanSec = (prayerSettings.isAdzan && adzanFileDuration) ? adzanFileDuration : (prayerSettings.adzanDuration * 60);
+        const doaEnabled = _settings.media?.doaAdzanEnabled ?? true;
+        const doaSec = doaEnabled ? (_settings.media?.doaAdzanDuration ?? 45) : 0;
         const iqomahSec = prayerSettings.iqomahDuration * 60;
         const sholatSec = prayerSettings.sholatDuration * 60;
 
@@ -105,24 +107,31 @@ export const handleStandbyState = (
                 newCountdown: Math.round(adzanSec - elapsed),
                 shouldTransition: true
             };
-        } else if (elapsed < adzanSec + iqomahSec) {
+        } else if (elapsed < adzanSec + doaSec) {
+            return {
+                newState: 'doa_adzan',
+                newPrayer: targetPrayer.id,
+                newCountdown: Math.round((adzanSec + doaSec) - elapsed),
+                shouldTransition: true
+            };
+        } else if (elapsed < adzanSec + doaSec + iqomahSec) {
             return {
                 newState: 'menunggu_iqomah',
                 newPrayer: targetPrayer.id,
-                newCountdown: Math.round((adzanSec + iqomahSec) - elapsed),
+                newCountdown: Math.round((adzanSec + doaSec + iqomahSec) - elapsed),
                 shouldTransition: true
             };
-        } else if (elapsed < adzanSec + iqomahSec + sholatSec) {
+        } else if (elapsed < adzanSec + doaSec + iqomahSec + sholatSec) {
             return {
                 newState: 'pelaksanaan_sholat',
                 newPrayer: targetPrayer.id,
-                newCountdown: Math.round((adzanSec + iqomahSec + sholatSec) - elapsed),
+                newCountdown: Math.round((adzanSec + doaSec + iqomahSec + sholatSec) - elapsed),
                 shouldTransition: true
             };
         } else if (_settings.ramadhan?.isRamadhan && targetPrayer.id === 'isha') {
             const tarawihSec = (_settings.ramadhan.tarawihDuration || 15) * 60;
             const sholatTarawihSec = (_settings.ramadhan.sholatTarawihDuration || 45) * 60;
-            const totalPrefix = adzanSec + iqomahSec + sholatSec;
+            const totalPrefix = adzanSec + doaSec + iqomahSec + sholatSec;
 
             if (elapsed < totalPrefix + tarawihSec) {
                 return {
@@ -274,6 +283,25 @@ export const processCoreTransitions = (ctx: StateMachineContext, targetPrayer: {
         case 'adzan': {
             const timeInAdzan = Date.now() - stateEnteredAt;
             if (timeInAdzan < 5000) return null;
+            if (countdown <= 0) {
+                const doaEnabled = settings.media?.doaAdzanEnabled ?? true;
+                const doaDuration = settings.media?.doaAdzanDuration ?? 45;
+                if (doaEnabled && doaDuration > 0) {
+                    return {
+                        newState: 'doa_adzan',
+                        newCountdown: doaDuration,
+                        shouldTransition: true
+                    };
+                }
+                if (isFriday(now) && targetPrayer.id === 'dhuhr' && settings.jumat.enabled) {
+                    return { newState: 'waktu_jumat', newCountdown: settings.jumat.waktuJumatDuration * 60, shouldTransition: true };
+                }
+                return { newState: 'menunggu_iqomah', newCountdown: prayerSettings.iqomahDuration * 60, shouldTransition: true };
+            }
+            break;
+        }
+
+        case 'doa_adzan': {
             if (countdown <= 0) {
                 if (isFriday(now) && targetPrayer.id === 'dhuhr' && settings.jumat.enabled) {
                     return { newState: 'waktu_jumat', newCountdown: settings.jumat.waktuJumatDuration * 60, shouldTransition: true };

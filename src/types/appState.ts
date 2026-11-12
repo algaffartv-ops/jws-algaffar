@@ -10,6 +10,7 @@ export type AppState =
     | 'tartil'            // Main screen + Tartil image, Audio Tartil playing
     | 'tarhim'            // Main screen + Tarhim image, Audio Tarhim playing
     | 'adzan'             // Fullscreen Adzan + countdown, Audio Adzan playing
+    | 'doa_adzan'         // Fullscreen Do'a setelah adzan (Text/Image) + countdown
     | 'menunggu_iqomah'   // Fullscreen Iqomah countdown
     | 'pelaksanaan_sholat' // Fullscreen Sholat countdown
     | 'waktu_jumat'       // Fullscreen Jumat - waiting for khutbah (countdown)
@@ -798,6 +799,13 @@ export interface AppStateSettings {
     media: {
         tartilImage?: string;
         tarhimImage?: string;
+        tartilImages?: string[];
+        tarhimImages?: string[];
+        tartilSlideInterval?: number; // detik per slide (default 12)
+        tarhimSlideInterval?: number; // detik per slide (default 12)
+        doaAdzanImage?: string;       // Custom image for Do'a setelah adzan
+        doaAdzanDuration?: number;    // Durasi detik (default 45, 30-60)
+        doaAdzanEnabled?: boolean;    // Toggle aktif/nonaktif (default true)
         khutbahJumatImage?: string;
         khutbahIdulFitriImage?: string;
         khutbahIdulAdhaImage?: string;
@@ -863,7 +871,14 @@ export const DEFAULT_APP_STATE_SETTINGS: AppStateSettings = {
     scaleMode: 'stretch',
     slides: DEFAULT_SLIDE_SETTINGS,
     info: DEFAULT_INFO_SETTINGS,
-    media: {},
+    media: {
+        tartilImages: [],
+        tarhimImages: [],
+        tartilSlideInterval: 12,
+        tarhimSlideInterval: 12,
+        doaAdzanDuration: 45,
+        doaAdzanEnabled: true,
+    },
     prayerTimeScrollInterval: 3,
     switches: DEFAULT_SWITCH_SETTINGS,
     ramadhan: DEFAULT_RAMADHAN_SETTINGS,
