@@ -229,7 +229,6 @@ const SettingsModal = ({
                 { id: 'prayer', label: 'Waktu Sholat', icon: Clock },
                 { id: 'audio', label: 'Audio Sholat', icon: Volume2 },
                 { id: 'customAudio', label: 'Audio Kustom', icon: Volume2 },
-                { id: 'state', label: 'State Machine', icon: Activity },
             ]
         },
         {
@@ -262,6 +261,7 @@ const SettingsModal = ({
         {
             label: 'KONTROL & MONITOR',
             tabs: [
+                { id: 'state', label: 'State Machine', icon: Activity },
                 { id: 'live', label: 'Live Mode', icon: Radio },
                 { id: 'switches', label: 'Hardware Saklar', icon: Zap },
             ]

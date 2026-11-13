@@ -85,7 +85,6 @@ const MOBILE_CATEGORIES = [
             { id: 'prayer', label: 'Waktu Sholat', icon: Clock },
             { id: 'audio', label: 'Audio Sholat', icon: Volume2 },
             { id: 'customAudio', label: 'Audio Kustom', icon: Radio },
-            { id: 'state', label: 'State Machine', icon: Activity },
         ],
     },
     {
@@ -122,6 +121,7 @@ const MOBILE_CATEGORIES = [
             { id: 'ramadhan', label: 'Ramadhan', icon: Moon },
             { id: 'idulFitri', label: 'Idul Fitri', icon: Moon },
             { id: 'idulAdha', label: 'Idul Adha', icon: Moon },
+            { id: 'state', label: 'State Machine', icon: Activity },
             { id: 'live', label: 'Live Mode', icon: Radio },
             { id: 'switches', label: 'Hardware Saklar', icon: Zap },
         ],
