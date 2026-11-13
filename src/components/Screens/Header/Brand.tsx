@@ -16,7 +16,7 @@ const Brand = ({ onOpenSettings, variant = 'default' }: BrandProps) => {
     const textColorSecondary = isFullscreen ? 'text-white/70' : 'text-[var(--color-text-secondary)]';
 
     return (
-        <div className="flex flex-col pt-2">
+        <div className="flex flex-col pt-2" data-brand-area="true">
             <button
                 onClick={onOpenSettings}
                 className="flex items-center gap-4 group focus-visible:ring-4 focus-visible:ring-[var(--color-accent)] focus-visible:ring-offset-4 focus-visible:ring-offset-[var(--color-bg-primary)] rounded-2xl p-2 transition-all duration-300 text-left outline-none"
@@ -41,14 +41,14 @@ const Brand = ({ onOpenSettings, variant = 'default' }: BrandProps) => {
                     )}
                 </div>
 
-                <div className="flex flex-col justify-center">
-                    <h1 className={`text-fluid-3xl md:text-fluid-4xl font-bold ${textColorPrimary} leading-tight drop-shadow-sm group-hover:text-[var(--color-accent)] transition-colors duration-300`}>
+                <div className="flex flex-col justify-center min-w-0">
+                    <h1 className={`text-fluid-3xl md:text-fluid-4xl font-bold ${textColorPrimary} leading-tight drop-shadow-sm group-hover:text-[var(--color-accent)] transition-colors duration-300 break-words`}>
                         {name}
                     </h1>
                     {address && (
                         <div className={`flex items-center gap-2 ${textColorSecondary} mt-1`}>
                             <MapPin className="w-fluid-base h-fluid-base flex-shrink-0 opacity-70" />
-                            <span className="text-fluid-xl md:text-fluid-2xl opacity-90">{address}</span>
+                            <span className="text-fluid-xl md:text-fluid-2xl opacity-90 break-words">{address}</span>
                         </div>
                     )}
                 </div>

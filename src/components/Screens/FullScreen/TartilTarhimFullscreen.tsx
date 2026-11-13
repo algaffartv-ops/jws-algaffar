@@ -19,6 +19,7 @@ import { getPrayerLabelWithFriday } from '../../../constants';
 import { ArtisticClock, ClockStyle } from '../../Utils/ArtisticClocks';
 import AudioVisualizer from '../Main/Slide/AudioVisualizer';
 import PrayerTimesList from '../PrayerTimes/PrayerTimesList';
+import { useAdaptiveClockShift } from '../../../hooks/useAdaptiveClockShift';
 
 const PRAYER_LABELS: Record<string, string> = {
     fajr: 'Subuh',
@@ -187,6 +188,12 @@ const TartilTarhimFullscreen = ({ variant }: TartilTarhimFullscreenProps) => {
             : (PRAYER_LABELS[currentPrayer] || currentPrayer))
         : 'Waktu Sholat';
 
+    const { containerRef, clockRef, rightRef, shiftX } = useAdaptiveClockShift({
+        brandSelector: '[data-brand-area="true"]',
+        minGap: 28,
+        rightGap: 24,
+    });
+
     return (
         <div className="w-full h-full relative overflow-hidden">
             {/* ─── Background Image with Multi-Slide Crossfade & Ken Burns ─── */}
@@ -222,12 +229,18 @@ const TartilTarhimFullscreen = ({ variant }: TartilTarhimFullscreenProps) => {
             {/* ─── Content Overlay ─── */}
             <div className="absolute inset-0 z-20 flex flex-col px-6 py-4">
                 {/* Top Row: Brand (left) — Clock (center-top) — NextPrayer (right) */}
-                <div className="relative flex items-start justify-between flex-shrink-0 min-h-[200px]">
+                <div ref={containerRef} className="relative flex items-start justify-between flex-shrink-0 min-h-[200px]">
                     {/* Left: Reserved space for Brand (rendered by FullScreen parent) */}
                     <div className="w-[30%] h-full pointer-events-none" />
 
-                    {/* Center: Big Clock (Absolutely centered to avoid layout shifts) */}
-                    <div className="absolute inset-x-0 top-0 flex justify-center pointer-events-none z-10">
+                    {/* Center: Big Clock (Centered by default, shifts to the right if Brand widens) */}
+                    <div
+                        ref={clockRef}
+                        className="absolute top-0 left-1/2 flex justify-center pointer-events-none z-10 transition-transform duration-300 ease-out"
+                        style={{
+                            transform: `translateX(calc(-50% + ${shiftX}px))`,
+                        }}
+                    >
                         <div className="pointer-events-auto">
                             <motion.div
                                 initial={{ opacity: 0, y: -20 }}
@@ -240,7 +253,7 @@ const TartilTarhimFullscreen = ({ variant }: TartilTarhimFullscreenProps) => {
                     </div>
 
                     {/* Right: Next Prayer (Top Right position) */}
-                    <div className="w-[30%] flex justify-end z-20">
+                    <div ref={rightRef} className="w-[30%] flex justify-end z-20">
                         <motion.div
                             initial={{ opacity: 0, x: 20 }}
                             animate={{ opacity: 1, x: 0 }}
