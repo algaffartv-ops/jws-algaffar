@@ -15,6 +15,7 @@ import PrayerTimesList from '../PrayerTimes/PrayerTimesList';
 import SmallClock from '../Header/SmallClock';
 import MasjidQr from '../../Utils/MasjidQr';
 import OnlineFinanceSlide from './shared/OnlineFinanceSlide';
+import InfaqQrSlide from './shared/InfaqQrSlide';
 import FinanceQrSlide from './shared/FinanceQrSlide';
 import JumatQrSlide from './shared/JumatQrSlide';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -185,23 +186,11 @@ const FullScreen = ({ onOpenSettings }: { onOpenSettings: () => void }) => {
                     </div>
                 );
             case 'masjid_qr':
-                return (
-                    <div className="w-full h-full flex items-center justify-center p-20 bg-black/80">
-                        <MasjidQr variant="fullscreen" />
-                    </div>
-                );
+                return <InfaqQrSlide />;
             case 'finance_qr':
-                return (
-                    <div className="w-full h-full flex items-center justify-center p-20 bg-black/80">
-                        <FinanceQrSlide />
-                    </div>
-                );
+                return <FinanceQrSlide />;
             case 'jumat_qr':
-                return (
-                    <div className="w-full h-full flex items-center justify-center p-8 bg-black/80">
-                        <JumatQrSlide />
-                    </div>
-                );
+                return <JumatQrSlide />;
             case 'online_finance':
                 return <OnlineFinanceSlide />;
             default:
@@ -261,8 +250,8 @@ const FullScreen = ({ onOpenSettings }: { onOpenSettings: () => void }) => {
                                 </motion.div>
                             )}
 
-                            {/* QR Code Overlay - Bottom Left */}
-                            {!['tartil', 'tarhim', 'masjid_qr', 'adzan', 'doa_adzan', 'menunggu_iqomah', 'pelaksanaan_sholat', 'khutbah', 'pelaksanaan_jumat', 'ceramah_tarawih', 'sholat_tarawih', 'sholat_idul_fitri', 'khutbah_idul_fitri', 'sholat_idul_adha', 'khutbah_idul_adha', 'waktu_jumat', 'live'].includes(currentState) && 
+                            {/* QR Code Overlay - Bottom Left (Hidden on all QR screens, prayer states, and slides) */}
+                            {!['tartil', 'tarhim', 'masjid_qr', 'finance_qr', 'jumat_qr', 'online_finance', 'adzan', 'doa_adzan', 'menunggu_iqomah', 'pelaksanaan_sholat', 'khutbah', 'pelaksanaan_jumat', 'ceramah_tarawih', 'sholat_tarawih', 'sholat_idul_fitri', 'khutbah_idul_fitri', 'sholat_idul_adha', 'khutbah_idul_adha', 'waktu_jumat', 'live'].includes(currentState) && 
                              !['qr_infaq', 'qr_finance', 'qr_jumat', 'online_finance', 'live'].includes(activeSlideType || '') && (
                                 <motion.div
                                     initial={{ opacity: 0, scale: 0.8 }}

@@ -175,6 +175,8 @@ export interface OnlineFinanceSettings {
     url: string; // URL to Google Sheet CSV or JSON API
     refreshInterval: number; // in minutes
     reportUrl: string; // Detailed report URL (for QR Code)
+    bankName?: string; // e.g. "Bank Muamalat"
+    nomorRekening?: string; // e.g. "86776543"
     rekening?: string; // Bank name & account number, e.g. "Bank Muamalat 86776543"
     atasNama?: string; // Account holder name (a.n.), e.g. "DKM Masjid Babul Gaffar"
 }
@@ -185,6 +187,8 @@ export const DEFAULT_ONLINE_FINANCE_SETTINGS: OnlineFinanceSettings = {
     url: 'https://docs.google.com/spreadsheets/d/1wBdN9ylEZSzN7hHe8_BkYRT0BGNFUbnJG1v9F3_uwIE/edit?usp=sharing',
     refreshInterval: 15,
     reportUrl: 'https://charming-lily-4e4270.netlify.app/?data=https%3A%2F%2Fdocs.google.com%2Fspreadsheets%2Fd%2F1wBdN9ylEZSzN7hHe8_BkYRT0BGNFUbnJG1v9F3_uwIE%2Fedit%3Fusp%3Dsharing&nama=BABUL+GAFFAR&rek=Bank+Muamalat+86776543&an=DKM+Masjid',
+    bankName: 'Bank Muamalat',
+    nomorRekening: '86776543',
     rekening: 'Bank Muamalat 86776543',
     atasNama: 'DKM Masjid',
 };
@@ -704,12 +708,18 @@ export interface MasjidQrSettings {
     enabled: boolean;
     link: string;
     label: string;
+    bankName?: string;
+    nomorRekening?: string;
+    atasNama?: string;
 }
 
 export const DEFAULT_MASJID_QR_SETTINGS: MasjidQrSettings = {
     enabled: true,
     link: 'https://al-gaffar.com/donasi',
-    label: 'Infaq Digital Masjid'
+    label: 'Infaq Digital Masjid',
+    bankName: '',
+    nomorRekening: '',
+    atasNama: ''
 };
 
 // ==================== INFO COMPONENT TYPES ====================

@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useAppState } from '../../contexts/AppStateContext';
-import { Wallet, Link, RefreshCw, Eye, AlertCircle, Info, Download, QrCode, Sparkles, ExternalLink, CheckCircle2, Loader2, PlayCircle, Landmark, UserCheck } from 'lucide-react';
+import { Wallet, Link, RefreshCw, Eye, AlertCircle, Info, Download, QrCode, Sparkles, ExternalLink, CheckCircle2, Loader2, PlayCircle, Landmark, UserCheck, CreditCard } from 'lucide-react';
 import { useToast } from '../../contexts/ToastContext';
 import QRCode from 'react-qr-code';
 import { fetchOnlineFinancialData, FinancialData } from '../../utils/onlineFinance';
+import { extractBankDetails } from '../../utils/bankDetails';
 
 const OnlineFinanceSettingsForm = () => {
     const { settings, setSettings } = useAppState();
@@ -58,16 +59,46 @@ const OnlineFinanceSettingsForm = () => {
         }
     };
 
-    const handleRekeningChange = (newRek: string) => {
+    const currentBankDetails = extractBankDetails(
+        config.bankName,
+        config.nomorRekening,
+        config.atasNama,
+        config.rekening
+    );
+
+    const handleBankNameChange = (newBank: string) => {
+        const noRek = config.nomorRekening !== undefined ? config.nomorRekening : currentBankDetails.nomorRekening;
+        const newCombinedRek = [newBank.trim(), noRek.trim()].filter(Boolean).join(' ');
         let updatedReportUrl = config.reportUrl;
         if (updatedReportUrl && updatedReportUrl.includes('charming-lily-4e4270.netlify.app')) {
-            updatedReportUrl = updateParamInReportUrl(updatedReportUrl, 'rek', newRek);
+            updatedReportUrl = updateParamInReportUrl(updatedReportUrl, 'rek', newCombinedRek);
         }
         setSettings({
             ...settings,
             onlineFinance: {
                 ...config,
-                rekening: newRek,
+                bankName: newBank,
+                nomorRekening: noRek,
+                rekening: newCombinedRek,
+                reportUrl: updatedReportUrl
+            }
+        });
+    };
+
+    const handleNomorRekeningChange = (newNoRek: string) => {
+        const bank = config.bankName !== undefined ? config.bankName : currentBankDetails.bankName;
+        const newCombinedRek = [bank.trim(), newNoRek.trim()].filter(Boolean).join(' ');
+        let updatedReportUrl = config.reportUrl;
+        if (updatedReportUrl && updatedReportUrl.includes('charming-lily-4e4270.netlify.app')) {
+            updatedReportUrl = updateParamInReportUrl(updatedReportUrl, 'rek', newCombinedRek);
+        }
+        setSettings({
+            ...settings,
+            onlineFinance: {
+                ...config,
+                bankName: bank,
+                nomorRekening: newNoRek,
+                rekening: newCombinedRek,
                 reportUrl: updatedReportUrl
             }
         });
@@ -304,21 +335,36 @@ const OnlineFinanceSettingsForm = () => {
                             )}
                         </div>
 
-                        {/* Bank Account & Account Holder Info */}
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 bg-white/5 rounded-xl border border-white/10">
+                        {/* Rincian Bank, Nomor Rekening & Atas Nama */}
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 bg-white/5 rounded-xl border border-white/10">
                             <div className="space-y-2">
                                 <label className="text-sm font-bold text-white/70 flex items-center gap-2">
                                     <Landmark className="w-4 h-4 text-emerald-400" />
-                                    Rekening / Bank Masjid
+                                    Nama Bank
                                 </label>
                                 <input
                                     type="text"
-                                    value={config.rekening || ''}
-                                    onChange={(e) => handleRekeningChange(e.target.value)}
-                                    className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[var(--color-accent)] text-sm"
-                                    placeholder="Contoh: Bank Muamalat 86776543"
+                                    value={config.bankName !== undefined ? config.bankName : currentBankDetails.bankName}
+                                    onChange={(e) => handleBankNameChange(e.target.value)}
+                                    className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[var(--color-accent)] text-sm uppercase"
+                                    placeholder="Contoh: Bank Muamalat / BSI"
                                 />
-                                <p className="text-[10px] text-white/40 italic">Nama bank & nomor rekening resmi masjid.</p>
+                                <p className="text-[10px] text-white/40 italic">Nama lembaga perbankan.</p>
+                            </div>
+
+                            <div className="space-y-2">
+                                <label className="text-sm font-bold text-white/70 flex items-center gap-2">
+                                    <CreditCard className="w-4 h-4 text-emerald-400" />
+                                    Nomor Rekening
+                                </label>
+                                <input
+                                    type="text"
+                                    value={config.nomorRekening !== undefined ? config.nomorRekening : currentBankDetails.nomorRekening}
+                                    onChange={(e) => handleNomorRekeningChange(e.target.value)}
+                                    className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-[#fde047] font-mono font-bold focus:outline-none focus:border-[var(--color-accent)] text-sm tracking-wider"
+                                    placeholder="Contoh: 86776543"
+                                />
+                                <p className="text-[10px] text-white/40 italic">Nomor rekening transfer masjid.</p>
                             </div>
 
                             <div className="space-y-2">
@@ -328,12 +374,12 @@ const OnlineFinanceSettingsForm = () => {
                                 </label>
                                 <input
                                     type="text"
-                                    value={config.atasNama || ''}
+                                    value={config.atasNama !== undefined ? config.atasNama : currentBankDetails.atasNama}
                                     onChange={(e) => handleAtasNamaChange(e.target.value)}
                                     className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[var(--color-accent)] text-sm"
                                     placeholder="Contoh: DKM Masjid Babul Gaffar"
                                 />
-                                <p className="text-[10px] text-white/40 italic">Nama pemilik rekening pada web laporan (menggantikan default "DKM Masjid").</p>
+                                <p className="text-[10px] text-white/40 italic">Nama pemilik rekening pada web laporan.</p>
                             </div>
                         </div>
 
@@ -408,11 +454,15 @@ const OnlineFinanceSettingsForm = () => {
                                 <div className="space-y-1">
                                     <p className="text-[10px] text-[var(--color-accent)] font-black uppercase tracking-widest">Preview QR Laporan</p>
                                     <h4 className="text-xl font-bold text-white">Laporan Keuangan Online</h4>
-                                    {(config.rekening || config.atasNama) && (
-                                        <p className="text-xs font-semibold text-emerald-400">
-                                            {config.rekening || 'Bank Muamalat 86776543'}
-                                            {config.atasNama ? ` (a.n. ${config.atasNama})` : ' (a.n. DKM Masjid)'}
-                                        </p>
+                                    {(currentBankDetails.bankName || currentBankDetails.nomorRekening || currentBankDetails.atasNama) && (
+                                        <div className="text-xs space-y-0.5">
+                                            <p className="font-bold text-emerald-400">
+                                                {currentBankDetails.bankName} {currentBankDetails.nomorRekening && `• No. ${currentBankDetails.nomorRekening}`}
+                                            </p>
+                                            {currentBankDetails.atasNama && (
+                                                <p className="text-[11px] text-white/60">a.n. {currentBankDetails.atasNama}</p>
+                                            )}
+                                        </div>
                                     )}
                                     <p className="text-xs text-white/40 truncate max-w-[200px]">{config.reportUrl}</p>
                                 </div>

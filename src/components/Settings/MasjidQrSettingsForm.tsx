@@ -1,6 +1,6 @@
 import React from 'react';
 import QRCode from 'react-qr-code';
-import { QrCode, Link as LinkIcon, Type, Download } from 'lucide-react';
+import { QrCode, Link as LinkIcon, Type, Download, Landmark, CreditCard, UserCheck } from 'lucide-react';
 import { AppStateSettings } from '../../types/appState';
 import { useToast } from '../../contexts/ToastContext';
 
@@ -152,6 +152,60 @@ const MasjidQrSettingsForm: React.FC<MasjidQrSettingsFormProps> = ({
                         className="w-full bg-[var(--color-bg-primary)] border border-[var(--color-border)] rounded-xl px-4 py-3 text-[var(--color-text-primary)] focus:ring-2 focus:ring-blue-500 outline-none transition-all"
                     />
                 </div>
+
+                <div className="h-px bg-[var(--color-border)] w-full"></div>
+
+                {/* Rincian Rekening Infaq Khusus (Opsional) */}
+                <div className="space-y-3">
+                    <div>
+                        <p className="text-sm font-bold text-[var(--color-text-primary)]">Rincian Rekening Infaq (Opsional)</p>
+                        <p className="text-xs text-[var(--color-text-secondary)]">Kosongkan jika ingin otomatis mengikuti rekening kas masjid.</p>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
+                        <div className="space-y-1.5">
+                            <label className="flex items-center gap-1.5 text-xs font-bold text-[var(--color-text-primary)]">
+                                <Landmark className="w-3.5 h-3.5 text-emerald-400" />
+                                Nama Bank
+                            </label>
+                            <input
+                                type="text"
+                                value={qr.bankName || ''}
+                                onChange={(e) => handleChange({ bankName: e.target.value })}
+                                placeholder="Default Kas Masjid"
+                                className="w-full bg-[var(--color-bg-primary)] border border-[var(--color-border)] rounded-xl px-3 py-2 text-sm text-[var(--color-text-primary)] focus:ring-2 focus:ring-blue-500 outline-none uppercase"
+                            />
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <label className="flex items-center gap-1.5 text-xs font-bold text-[var(--color-text-primary)]">
+                                <CreditCard className="w-3.5 h-3.5 text-emerald-400" />
+                                Nomor Rekening
+                            </label>
+                            <input
+                                type="text"
+                                value={qr.nomorRekening || ''}
+                                onChange={(e) => handleChange({ nomorRekening: e.target.value })}
+                                placeholder="Contoh: 86776543"
+                                className="w-full bg-[var(--color-bg-primary)] border border-[var(--color-border)] rounded-xl px-3 py-2 text-sm text-[#fde047] font-mono font-bold focus:ring-2 focus:ring-blue-500 outline-none"
+                            />
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <label className="flex items-center gap-1.5 text-xs font-bold text-[var(--color-text-primary)]">
+                                <UserCheck className="w-3.5 h-3.5 text-emerald-400" />
+                                Atas Nama (a.n.)
+                            </label>
+                            <input
+                                type="text"
+                                value={qr.atasNama || ''}
+                                onChange={(e) => handleChange({ atasNama: e.target.value })}
+                                placeholder="Default Kas Masjid"
+                                className="w-full bg-[var(--color-bg-primary)] border border-[var(--color-border)] rounded-xl px-3 py-2 text-sm text-[var(--color-text-primary)] focus:ring-2 focus:ring-blue-500 outline-none"
+                            />
+                        </div>
+                    </div>
+                </div>
             </div>
 
             {/* Preview Card */}
@@ -180,6 +234,12 @@ const MasjidQrSettingsForm: React.FC<MasjidQrSettingsFormProps> = ({
                             <p className="text-[10px] text-blue-400 font-black uppercase tracking-widest">Tampilan di Layar</p>
                             <h4 className="text-xl font-bold text-white">{qr.label || 'Tanpa Label'}</h4>
                             <p className="text-xs text-zinc-500 truncate max-w-[200px]">{qr.link || 'Tautan belum diatur'}</p>
+                            {(qr.bankName || qr.nomorRekening) && (
+                                <p className="text-xs font-semibold text-emerald-400">
+                                    {qr.bankName} {qr.nomorRekening && `• No. ${qr.nomorRekening}`}
+                                    {qr.atasNama && ` (a.n. ${qr.atasNama})`}
+                                </p>
+                            )}
                         </div>
 
                         {qr.link && (

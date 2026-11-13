@@ -452,6 +452,9 @@ export const useRemoteControl = ({
                                 enabled: payload.enabled !== undefined ? Boolean(payload.enabled) : prev.masjidQr.enabled,
                                 link: payload.link !== undefined ? String(payload.link).trim() : prev.masjidQr.link,
                                 label: payload.label !== undefined ? String(payload.label).trim() : prev.masjidQr.label,
+                                bankName: payload.bankName !== undefined ? String(payload.bankName).trim() : prev.masjidQr.bankName,
+                                nomorRekening: payload.nomorRekening !== undefined ? String(payload.nomorRekening).trim() : prev.masjidQr.nomorRekening,
+                                atasNama: payload.atasNama !== undefined ? String(payload.atasNama).trim() : prev.masjidQr.atasNama,
                             }
                         }));
                         break;
@@ -463,6 +466,8 @@ export const useRemoteControl = ({
                                 enabled: payload.enabled !== undefined ? Boolean(payload.enabled) : prev.onlineFinance.enabled,
                                 url: payload.url !== undefined ? String(payload.url).trim() : prev.onlineFinance.url,
                                 reportUrl: payload.reportUrl !== undefined ? String(payload.reportUrl).trim() : prev.onlineFinance.reportUrl,
+                                bankName: payload.bankName !== undefined ? String(payload.bankName).trim() : prev.onlineFinance.bankName,
+                                nomorRekening: payload.nomorRekening !== undefined ? String(payload.nomorRekening).trim() : prev.onlineFinance.nomorRekening,
                                 rekening: payload.rekening !== undefined ? String(payload.rekening).trim() : prev.onlineFinance.rekening,
                                 atasNama: payload.atasNama !== undefined ? String(payload.atasNama).trim() : prev.onlineFinance.atasNama,
                             }

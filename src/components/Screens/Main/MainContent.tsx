@@ -19,6 +19,7 @@ const MainContent = () => {
     const { currentState, activeSlideType } = useRuntimeState();
     
     const isLive = currentState === 'live' || activeSlideType === 'live';
+    const isQrSlide = ['qr_infaq', 'qr_finance', 'qr_jumat', 'online_finance'].includes(activeSlideType || '');
     const isHorizontal = currentLayout === 'horizontal';
     const isVerticalRight = currentLayout === 'vertical-right';
 
@@ -41,7 +42,7 @@ const MainContent = () => {
                             className="flex-[3] bg-[var(--color-panel-bg)] flex items-center justify-center text-white backdrop-blur-[12px] border border-[var(--color-border)] rounded-3xl p-0 h-full overflow-hidden relative shadow-2xl"
                         >
                             <Slide />
-                            {(currentState !== 'tartil' && currentState !== 'tarhim' && !isLive) && (
+                            {(currentState !== 'tartil' && currentState !== 'tarhim' && !isLive && !isQrSlide) && (
                                 <div className="absolute z-50 transition-all duration-700 bottom-6 right-12">
                                     <MasjidQr />
                                 </div>
@@ -112,7 +113,7 @@ const MainContent = () => {
                                 className="w-full bg-[var(--color-panel-bg)] flex items-center justify-center text-white backdrop-blur-[12px] border border-[var(--color-border)] rounded-3xl p-0 h-full overflow-hidden relative shadow-2xl"
                             >
                                 <Slide />
-                                {(currentState !== 'tartil' && currentState !== 'tarhim' && !isLive) && (
+                                {(currentState !== 'tartil' && currentState !== 'tarhim' && !isLive && !isQrSlide) && (
                                     <div className="absolute z-50 transition-all duration-700 bottom-6 right-12">
                                         <MasjidQr />
                                     </div>
