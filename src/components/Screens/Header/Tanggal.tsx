@@ -29,7 +29,7 @@ const Tanggal = memo(({ now: propNow }: TanggalProps) => {
             <div className="text-fluid-2xl font-medium text-gray-300">
                 {gregorianStr}
             </div>
-            <div className="text-fluid-xl text-brand-primary font-semibold mt-1">
+            <div className="text-fluid-xl text-[var(--color-text-secondary)] opacity-90 font-semibold mt-1">
                 {hijriStr}
             </div>
         </div>
