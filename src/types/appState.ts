@@ -811,6 +811,10 @@ export interface AppStateSettings {
     slides: SlideSettings;
     info: InfoSettings;
     media: {
+        tartilMediaType?: 'image' | 'video';
+        tarhimMediaType?: 'image' | 'video';
+        tartilVideo?: string;
+        tarhimVideo?: string;
         tartilImage?: string;
         tarhimImage?: string;
         tartilImages?: string[];
@@ -886,6 +890,8 @@ export const DEFAULT_APP_STATE_SETTINGS: AppStateSettings = {
     slides: DEFAULT_SLIDE_SETTINGS,
     info: DEFAULT_INFO_SETTINGS,
     media: {
+        tartilMediaType: 'image',
+        tarhimMediaType: 'image',
         tartilImages: [],
         tarhimImages: [],
         tartilSlideInterval: 12,

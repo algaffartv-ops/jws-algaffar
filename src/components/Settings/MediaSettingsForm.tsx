@@ -1,10 +1,12 @@
 import React, { useRef, useState, useMemo, useEffect } from 'react';
 import {
-    Image as ImageIcon, Upload, Trash2, Loader2, BookOpen, Clock, Moon,
+    Image as ImageIcon, Video, Upload, Trash2, Loader2, BookOpen, Clock, Moon,
     Plus, ChevronLeft, ChevronRight, Sparkles, CheckCircle2
 } from 'lucide-react';
 import { useAppState } from '../../contexts/AppStateContext';
 import { useToast } from '../../contexts/ToastContext';
+import { saveFileAsset, deleteAsset, getAssetFileUrl, getAssetPath, validateMediaFile, getVideoDuration } from '../../utils/assetManager';
+import { readFile } from '@tauri-apps/plugin-fs';
 
 // ==================== COMPACT STEPPER ====================
 
@@ -365,6 +367,276 @@ const MultiImageSlideManager = ({
     );
 };
 
+// ==================== VIDEO MEDIA MANAGER ====================
+
+interface VideoMediaManagerProps {
+    title: string;
+    description: string;
+    category: 'tartil' | 'tarhim';
+    currentVideo?: string;
+    onVideoSaved: (filename: string) => void;
+    onVideoRemoved: () => void;
+    isSaving: boolean;
+}
+
+const VideoMediaManager = ({
+    title,
+    description,
+    category,
+    currentVideo,
+    onVideoSaved,
+    onVideoRemoved,
+    isSaving
+}: VideoMediaManagerProps) => {
+    const inputRef = useRef<HTMLInputElement>(null);
+    const { showToast } = useToast();
+    const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+    const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+    const [isFallback, setIsFallback] = useState(false);
+    const [durationSec, setDurationSec] = useState<number | null>(null);
+
+    useEffect(() => {
+        let isMounted = true;
+        const load = async () => {
+            if (!currentVideo) {
+                setPreviewUrl(null);
+                setDurationSec(null);
+                return;
+            }
+            if (currentVideo.startsWith('http') || currentVideo.startsWith('blob:') || currentVideo.startsWith('asset:')) {
+                setPreviewUrl(currentVideo);
+                return;
+            }
+            try {
+                const url = await getAssetFileUrl('video', category, currentVideo);
+                if (isMounted) {
+                    setPreviewUrl(url);
+                    setIsFallback(false);
+                }
+                const sec = await getVideoDuration(category, currentVideo);
+                if (isMounted && sec > 0) {
+                    setDurationSec(sec);
+                }
+            } catch (err) {
+                console.error(`Failed to load ${category} video preview:`, err);
+            }
+        };
+        load();
+        return () => { isMounted = false; };
+    }, [currentVideo, category]);
+
+    useEffect(() => {
+        const curr = previewUrl;
+        return () => {
+            if (curr?.startsWith('blob:')) {
+                URL.revokeObjectURL(curr);
+            }
+        };
+    }, [previewUrl]);
+
+    const handleLoadError = async () => {
+        if (isFallback || !currentVideo) return;
+        try {
+            const path = await getAssetPath('video', category, currentVideo);
+            const data = await readFile(path);
+            const blob = new Blob([data], { type: 'video/mp4' });
+            const blobUrl = URL.createObjectURL(blob);
+            setPreviewUrl(blobUrl);
+            setIsFallback(true);
+        } catch (err) {
+            console.error("Fallback video preview load failed:", err);
+        }
+    };
+
+    const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        // Reset input immediately so same file can be reselected if needed
+        e.target.value = '';
+
+        const validation = await validateMediaFile(file, 'video');
+        if (validation.status === 'error') {
+            showToast(validation.message || 'File video tidak valid', 'error');
+            return;
+        }
+
+        try {
+            setUploadProgress(0);
+            const safeName = `${category}_video_${Date.now()}_${file.name.replace(/\s+/g, '_')}`;
+            await saveFileAsset('video', category, safeName, file, (progress) => {
+                setUploadProgress(progress);
+            });
+
+            // Cleanup previous video from disk if any
+            if (currentVideo && currentVideo !== safeName && !currentVideo.startsWith('http') && !currentVideo.startsWith('blob:')) {
+                await deleteAsset('video', category, currentVideo).catch(() => {});
+            }
+
+            onVideoSaved(safeName);
+            showToast('Video tilawah berhasil diunggah!', 'success');
+        } catch (err) {
+            console.error('Error saving video:', err);
+            showToast('Gagal mengunggah video: ' + (err instanceof Error ? err.message : String(err)), 'error');
+        } finally {
+            setUploadProgress(null);
+        }
+    };
+
+    const handleRemoveVideo = async () => {
+        if (!confirm('Hapus video tilawah ini?')) return;
+        try {
+            if (currentVideo && !currentVideo.startsWith('http') && !currentVideo.startsWith('blob:')) {
+                await deleteAsset('video', category, currentVideo).catch(() => {});
+            }
+            onVideoRemoved();
+            showToast('Video tilawah berhasil dihapus.', 'info');
+        } catch (err) {
+            console.error('Error removing video:', err);
+            showToast('Gagal menghapus video.', 'error');
+        }
+    };
+
+    return (
+        <div className="bg-[var(--color-bg-secondary)] rounded-2xl p-6 border border-[var(--color-border)] shadow-sm space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--color-border)] pb-4">
+                <div>
+                    <h4 className="font-bold text-lg text-[var(--color-text-primary)] flex items-center gap-2">
+                        <Video className="w-5 h-5 text-[var(--color-accent)]" />
+                        {title}
+                    </h4>
+                    <p className="text-sm text-[var(--color-text-secondary)] mt-0.5">
+                        {description}
+                    </p>
+                </div>
+            </div>
+
+            <input
+                type="file"
+                ref={inputRef}
+                className="hidden"
+                accept="video/mp4,video/webm,video/mkv,video/*"
+                onChange={handleFileChange}
+            />
+
+            {uploadProgress !== null ? (
+                <div className="p-8 border-2 border-dashed border-[var(--color-accent)]/50 rounded-2xl bg-[var(--color-accent)]/5 flex flex-col items-center justify-center gap-4 text-center">
+                    <Loader2 className="w-8 h-8 animate-spin text-[var(--color-accent)]" />
+                    <div className="w-full max-w-xs bg-[var(--color-bg-primary)] rounded-full h-3 overflow-hidden border border-[var(--color-border)]">
+                        <div
+                            className="bg-[var(--color-accent)] h-full transition-all duration-300 rounded-full"
+                            style={{ width: `${uploadProgress}%` }}
+                        />
+                    </div>
+                    <span className="text-sm font-bold text-[var(--color-text-primary)]">
+                        Mengunggah Video: {uploadProgress}%
+                    </span>
+                    <span className="text-xs text-[var(--color-text-secondary)]">
+                        Sedang menyimpan ke penyimpanan internal...
+                    </span>
+                </div>
+            ) : currentVideo && previewUrl ? (
+                <div className="space-y-4">
+                    <div className="relative rounded-2xl overflow-hidden bg-black border border-[var(--color-border)] aspect-video max-h-72 flex items-center justify-center group shadow-inner">
+                        <video
+                            src={previewUrl}
+                            controls
+                            onError={handleLoadError}
+                            className="w-full h-full object-contain"
+                        />
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                        <div className="flex items-center gap-2 text-xs font-mono text-[var(--color-text-secondary)] truncate max-w-md">
+                            <span className="font-bold text-[var(--color-text-primary)]">File:</span>
+                            <span className="truncate">{currentVideo}</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <button
+                                type="button"
+                                onClick={() => inputRef.current?.click()}
+                                disabled={isSaving}
+                                className="px-4 py-2 bg-[var(--color-accent)] hover:bg-[var(--color-accent)]/80 text-[var(--color-accent-content)] rounded-xl text-sm font-semibold transition-colors inline-flex items-center gap-2 disabled:opacity-50 shadow-sm"
+                            >
+                                <Upload className="w-4 h-4" />
+                                Ganti Video
+                            </button>
+                            <button
+                                type="button"
+                                onClick={handleRemoveVideo}
+                                disabled={isSaving}
+                                className="px-4 py-2 bg-red-500/15 hover:bg-red-500/25 text-red-400 rounded-xl text-sm font-semibold transition-colors inline-flex items-center gap-2 disabled:opacity-50"
+                            >
+                                <Trash2 className="w-4 h-4" />
+                                Hapus Video
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* Durasi & Info Sinkronisasi Otomatis */}
+                    {durationSec && durationSec > 0 && (
+                        category === 'tarhim' ? (
+                            <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3.5 flex items-start gap-3 text-xs text-amber-300">
+                                <Sparkles className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                                <div className="space-y-1">
+                                    <div className="flex items-center gap-2">
+                                        <span className="font-bold text-amber-200">
+                                            Durasi Video Terdeteksi: {Math.floor(durationSec / 60)}m {Math.round(durationSec % 60)}s
+                                        </span>
+                                        <span className="px-2 py-0.5 bg-amber-500/20 text-amber-300 rounded text-[10px] font-bold uppercase tracking-wider">
+                                            Auto-Sync Presisi
+                                        </span>
+                                    </div>
+                                    <p className="text-amber-200/80 leading-relaxed">
+                                        Sistem secara otomatis menyesuaikan: Video Tarhim akan mulai diputar tepat <strong>{Math.floor(durationSec / 60)} menit {Math.round(durationSec % 60)} detik</strong> sebelum adzan (video Tartil otomatis berhenti saat itu), dan video Tarhim akan selesai <strong>persis di detik 00:00</strong> saat masuk waktu adzan.
+                                    </p>
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-3.5 flex items-start gap-3 text-xs text-emerald-300">
+                                <Sparkles className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                                <div className="space-y-1">
+                                    <div className="flex items-center gap-2">
+                                        <span className="font-bold text-emerald-200">
+                                            Durasi Video Terdeteksi: {Math.floor(durationSec / 60)}m {Math.round(durationSec % 60)}s
+                                        </span>
+                                    </div>
+                                    <p className="text-emerald-200/80 leading-relaxed">
+                                        Waktu mulai Tartil ditentukan dari durasi di Menu Pengaturan Sholat. Video Tartil akan berputar dan otomatis berhenti seketika saat video Tarhim mulai diputar.
+                                    </p>
+                                </div>
+                            </div>
+                        )
+                    )}
+                </div>
+            ) : (
+                <div
+                    onClick={() => inputRef.current?.click()}
+                    className="border-2 border-dashed border-[var(--color-border)] hover:border-[var(--color-accent)] rounded-2xl p-8 flex flex-col items-center justify-center gap-3 cursor-pointer bg-[var(--color-bg-primary)]/40 hover:bg-[var(--color-bg-primary)]/80 transition-all text-center group"
+                >
+                    <div className="p-4 rounded-2xl bg-[var(--color-bg-secondary)] group-hover:scale-110 transition-transform shadow-sm">
+                        <Video className="w-8 h-8 text-[var(--color-accent)]" />
+                    </div>
+                    <div>
+                        <p className="font-bold text-base text-[var(--color-text-primary)]">
+                            Pilih File Video Tilawah (.mp4)
+                        </p>
+                        <p className="text-xs text-[var(--color-text-secondary)] mt-1">
+                            Disarankan format MP4 (H.264), resolusi 720p atau 1080p. Audio tilawah dari video otomatis diputar saat state berlangsung.
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        className="mt-2 px-5 py-2.5 bg-[var(--color-accent)] hover:bg-[var(--color-accent)]/80 text-[var(--color-accent-content)] rounded-xl text-sm font-bold shadow-md transition-all inline-flex items-center gap-2 pointer-events-none"
+                    >
+                        <Upload className="w-4 h-4" />
+                        Unggah Video
+                    </button>
+                </div>
+            )}
+        </div>
+    );
+};
+
 // ==================== MAIN COMPONENT ====================
 
 const MediaSettingsForm = () => {
@@ -654,31 +926,135 @@ const MediaSettingsForm = () => {
                     />
                 </div>
 
-                {/* --- 1.2 Multi-Slide Tartil Qur'an --- */}
-                <MultiImageSlideManager
-                    title="Slide Tartil Qur'an"
-                    description="Unggah dan kelola slide gambar yang akan berputar bergantian saat Tartil Qur'an berlangsung."
-                    images={tartilSlides}
-                    interval={settings.media?.tartilSlideInterval || 12}
-                    onAddImage={handleAddSlideImage('tartilImages')}
-                    onRemoveImage={(idx) => handleRemoveSlideImage('tartilImages', idx)}
-                    onReorderImage={(idx, dir) => handleReorderSlideImage('tartilImages', idx, dir)}
-                    onUpdateInterval={(val) => updateMedia({ tartilSlideInterval: val })}
-                    isSaving={isSaving}
-                />
+                {/* --- 1.2 Tartil Media Section (Switch between Slide Gambar and Video) --- */}
+                <div className="space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[var(--color-bg-secondary)] p-4 rounded-2xl border border-[var(--color-border)]">
+                        <div>
+                            <h4 className="font-bold text-base text-[var(--color-text-primary)] flex items-center gap-2">
+                                <span className="w-2.5 h-2.5 rounded-full bg-[var(--color-accent)]" />
+                                Mode Tampilan Tartil Qur'an
+                            </h4>
+                            <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">
+                                Pilih apakah ingin menampilkan kumpulan slide gambar atau video tilawah berputar.
+                            </p>
+                        </div>
+                        <div className="flex items-center p-1 bg-[var(--color-bg-primary)] rounded-xl border border-[var(--color-border)] shrink-0 self-start sm:self-auto">
+                            <button
+                                type="button"
+                                onClick={() => updateMedia({ tartilMediaType: 'image' })}
+                                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all ${
+                                    (settings.media?.tartilMediaType || 'image') === 'image'
+                                        ? 'bg-[var(--color-accent)] text-white shadow-sm'
+                                        : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
+                                }`}
+                            >
+                                <ImageIcon className="w-4 h-4" />
+                                Slide Gambar
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => updateMedia({ tartilMediaType: 'video' })}
+                                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all ${
+                                    settings.media?.tartilMediaType === 'video'
+                                        ? 'bg-[var(--color-accent)] text-white shadow-sm'
+                                        : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
+                                }`}
+                            >
+                                <Video className="w-4 h-4" />
+                                Video Tilawah
+                            </button>
+                        </div>
+                    </div>
 
-                {/* --- 1.3 Multi-Slide Tarhim --- */}
-                <MultiImageSlideManager
-                    title="Slide Tarhim Menjelang Adzan"
-                    description="Unggah dan kelola slide gambar yang akan berputar bergantian saat waktu Tarhim menjelang adzan."
-                    images={tarhimSlides}
-                    interval={settings.media?.tarhimSlideInterval || 12}
-                    onAddImage={handleAddSlideImage('tarhimImages')}
-                    onRemoveImage={(idx) => handleRemoveSlideImage('tarhimImages', idx)}
-                    onReorderImage={(idx, dir) => handleReorderSlideImage('tarhimImages', idx, dir)}
-                    onUpdateInterval={(val) => updateMedia({ tarhimSlideInterval: val })}
-                    isSaving={isSaving}
-                />
+                    {(settings.media?.tartilMediaType || 'image') === 'image' ? (
+                        <MultiImageSlideManager
+                            title="Slide Tartil Qur'an"
+                            description="Unggah dan kelola slide gambar yang akan berputar bergantian saat Tartil Qur'an berlangsung."
+                            images={tartilSlides}
+                            interval={settings.media?.tartilSlideInterval || 12}
+                            onAddImage={handleAddSlideImage('tartilImages')}
+                            onRemoveImage={(idx) => handleRemoveSlideImage('tartilImages', idx)}
+                            onReorderImage={(idx, dir) => handleReorderSlideImage('tartilImages', idx, dir)}
+                            onUpdateInterval={(val) => updateMedia({ tartilSlideInterval: val })}
+                            isSaving={isSaving}
+                        />
+                    ) : (
+                        <VideoMediaManager
+                            title="Video Tilawah Tartil Qur'an"
+                            description="Video latar belakang saat Tartil Qur'an. Suara tilawah dari video otomatis diputar menggantikan audio MP3 bawaan."
+                            category="tartil"
+                            currentVideo={settings.media?.tartilVideo}
+                            onVideoSaved={(filename) => updateMedia({ tartilVideo: filename })}
+                            onVideoRemoved={() => updateMedia({ tartilVideo: undefined })}
+                            isSaving={isSaving}
+                        />
+                    )}
+                </div>
+
+                {/* --- 1.3 Tarhim Media Section (Switch between Slide Gambar and Video) --- */}
+                <div className="space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[var(--color-bg-secondary)] p-4 rounded-2xl border border-[var(--color-border)]">
+                        <div>
+                            <h4 className="font-bold text-base text-[var(--color-text-primary)] flex items-center gap-2">
+                                <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
+                                Mode Tampilan Tarhim Menjelang Adzan
+                            </h4>
+                            <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">
+                                Pilih apakah ingin menampilkan kumpulan slide gambar atau video tilawah/tarhim berputar.
+                            </p>
+                        </div>
+                        <div className="flex items-center p-1 bg-[var(--color-bg-primary)] rounded-xl border border-[var(--color-border)] shrink-0 self-start sm:self-auto">
+                            <button
+                                type="button"
+                                onClick={() => updateMedia({ tarhimMediaType: 'image' })}
+                                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all ${
+                                    (settings.media?.tarhimMediaType || 'image') === 'image'
+                                        ? 'bg-[var(--color-accent)] text-white shadow-sm'
+                                        : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
+                                }`}
+                            >
+                                <ImageIcon className="w-4 h-4" />
+                                Slide Gambar
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => updateMedia({ tarhimMediaType: 'video' })}
+                                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all ${
+                                    settings.media?.tarhimMediaType === 'video'
+                                        ? 'bg-[var(--color-accent)] text-white shadow-sm'
+                                        : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
+                                }`}
+                            >
+                                <Video className="w-4 h-4" />
+                                Video Tilawah
+                            </button>
+                        </div>
+                    </div>
+
+                    {(settings.media?.tarhimMediaType || 'image') === 'image' ? (
+                        <MultiImageSlideManager
+                            title="Slide Tarhim Menjelang Adzan"
+                            description="Unggah dan kelola slide gambar yang akan berputar bergantian saat waktu Tarhim menjelang adzan."
+                            images={tarhimSlides}
+                            interval={settings.media?.tarhimSlideInterval || 12}
+                            onAddImage={handleAddSlideImage('tarhimImages')}
+                            onRemoveImage={(idx) => handleRemoveSlideImage('tarhimImages', idx)}
+                            onReorderImage={(idx, dir) => handleReorderSlideImage('tarhimImages', idx, dir)}
+                            onUpdateInterval={(val) => updateMedia({ tarhimSlideInterval: val })}
+                            isSaving={isSaving}
+                        />
+                    ) : (
+                        <VideoMediaManager
+                            title="Video Tilawah Tarhim"
+                            description="Video latar belakang saat waktu Tarhim menjelang adzan. Suara tilawah dari video otomatis diputar menggantikan audio MP3 bawaan."
+                            category="tarhim"
+                            currentVideo={settings.media?.tarhimVideo}
+                            onVideoSaved={(filename) => updateMedia({ tarhimVideo: filename })}
+                            onVideoRemoved={() => updateMedia({ tarhimVideo: undefined })}
+                            isSaving={isSaving}
+                        />
+                    )}
+                </div>
             </section>
 
             {/* ================= OTHER SECTIONS (Khutbah & Pelaksanaan Sholat) ================= */}

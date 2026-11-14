@@ -448,8 +448,14 @@ const AudioPlayer = memo(({ visible = false }: AudioPlayerProps) => {
         const prayerSettings = currentPrayer ? settingsRef.current.prayerSettings?.[currentPrayer] : undefined;
         const adzanDisabled = currentState === 'adzan' && !prayerSettings?.isAdzan;
 
-        // Bukan state audio (standby, menunggu_iqomah, pelaksanaan_sholat, dll.) atau adzan dimatikan
-        if (!isAudioState || adzanDisabled) {
+        // Cek jika mode video aktif untuk tartil atau tarhim dengan file video (audio bersumber dari video)
+        const isVideoWithAudio = (
+            (currentState === 'tartil' && settingsRef.current.media?.tartilMediaType === 'video' && Boolean(settingsRef.current.media?.tartilVideo)) ||
+            (currentState === 'tarhim' && settingsRef.current.media?.tarhimMediaType === 'video' && Boolean(settingsRef.current.media?.tarhimVideo))
+        );
+
+        // Bukan state audio (standby, menunggu_iqomah, pelaksanaan_sholat, dll.), adzan dimatikan, atau audio ditangani oleh video
+        if (!isAudioState || adzanDisabled || isVideoWithAudio) {
             // Hentikan juga bila audio masih dalam proses loading (isPlaying belum true)
             const hadActiveAudio = isPlayingRef.current || lastPlayedStateRef.current !== null;
             lastPlayedStateRef.current = null;
@@ -505,7 +511,17 @@ const AudioPlayer = memo(({ visible = false }: AudioPlayerProps) => {
         } catch (err) {
             logger.error(`Failed to load playlist for ${stateKey}`, err as Error);
         }
-    }, [currentState, currentPrayer, isBrowserEngine, stopAudio, playTrack]);
+    }, [
+        currentState, 
+        currentPrayer, 
+        isBrowserEngine, 
+        stopAudio, 
+        playTrack,
+        settings.media?.tartilMediaType,
+        settings.media?.tarhimMediaType,
+        settings.media?.tartilVideo,
+        settings.media?.tarhimVideo
+    ]);
 
     useEffect(() => { 
         prepareAudio(); 

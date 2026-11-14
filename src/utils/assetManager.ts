@@ -125,7 +125,7 @@ export const initializeAssetsDirectory = async (): Promise<void> => {
         // Create subdirectories
         const dirs = [
             'audio/tartil', 'audio/tarhim', 'audio/adzan', 'audio/custom',
-            'video/slides', 'video/screensaver',
+            'video/slides', 'video/screensaver', 'video/tartil', 'video/tarhim',
             'images/tartil', 'images/tarhim', 'images/slides', 'images/screensaver', 'images/custom'
         ];
 
@@ -156,10 +156,12 @@ export const getAssetPath = async (
 // In-memory caches with bounded size
 const assetUrlCache = new Map<string, string>();
 const audioDurationCache = new Map<string, number>();
+const videoDurationCache = new Map<string, number>();
 const MAX_ASSET_CACHE_SIZE = 150;
 
 export const invalidateAssetCaches = (type: AssetType, category: AssetCategory, filename: string, fullPath?: string) => {
     assetUrlCache.delete(`${type}:${category}:${filename}`);
+    videoDurationCache.delete(`${category}:${filename}`);
     if (fullPath) {
         audioDurationCache.delete(fullPath);
     }
@@ -170,6 +172,12 @@ export const clearCategoryCache = (type: AssetType, category: AssetCategory) => 
     for (const key of Array.from(assetUrlCache.keys())) {
         if (key.startsWith(prefix)) {
             assetUrlCache.delete(key);
+        }
+    }
+    const vidPrefix = `${category}:`;
+    for (const key of Array.from(videoDurationCache.keys())) {
+        if (key.startsWith(vidPrefix)) {
+            videoDurationCache.delete(key);
         }
     }
     audioDurationCache.clear();
@@ -423,6 +431,73 @@ export const getAudioDuration = async (path: string): Promise<number> => {
             finish(240);
         }
     });
+};
+
+/**
+ * Get video duration in seconds
+ * Streams metadata via convertFileSrc / getAssetFileUrl
+ */
+export const getVideoDuration = async (
+    category: AssetCategory,
+    filename: string
+): Promise<number> => {
+    if (!filename) return 0;
+    const cacheKey = `${category}:${filename}`;
+    const cached = videoDurationCache.get(cacheKey);
+    if (cached !== undefined) {
+        return cached;
+    }
+
+    try {
+        const fileUrl = await getAssetFileUrl('video', category, filename);
+        if (!fileUrl) return 0;
+
+        return new Promise((resolve) => {
+            const video = document.createElement('video');
+            video.preload = 'metadata';
+
+            const cleanup = () => {
+                video.onloadedmetadata = null;
+                video.onerror = null;
+                video.removeAttribute('src');
+                video.load();
+            };
+
+            const timer = setTimeout(() => {
+                cleanup();
+                logger.warn('Video duration timeout, defaulting to 0', { category, filename });
+                resolve(0);
+            }, 8000);
+
+            video.onloadedmetadata = () => {
+                clearTimeout(timer);
+                const duration = video.duration;
+                cleanup();
+                if (duration && isFinite(duration) && duration > 0) {
+                    if (videoDurationCache.size >= MAX_ASSET_CACHE_SIZE) {
+                        const firstKey = videoDurationCache.keys().next().value;
+                        if (firstKey !== undefined) videoDurationCache.delete(firstKey);
+                    }
+                    videoDurationCache.set(cacheKey, duration);
+                    resolve(duration);
+                } else {
+                    resolve(0);
+                }
+            };
+
+            video.onerror = () => {
+                clearTimeout(timer);
+                cleanup();
+                logger.warn('Video duration metadata load failed', { category, filename });
+                resolve(0);
+            };
+
+            video.src = fileUrl;
+        });
+    } catch (error) {
+        logger.error('Error getting video duration', error instanceof Error ? error : new Error(String(error)), { category, filename });
+        return 0;
+    }
 };
 
 /**

@@ -13,9 +13,15 @@ interface QrDisplayBoxProps {
     qrLink: string;
     qrLabel: string;
     isInfaq: boolean;
+    isSmall?: boolean;
 }
 
-export const QrDisplayBox: React.FC<QrDisplayBoxProps> = ({ qrLink, qrLabel, isInfaq }) => {
+export const QrDisplayBox: React.FC<QrDisplayBoxProps> = ({ 
+    qrLink, 
+    qrLabel, 
+    isInfaq,
+    isSmall = false
+}) => {
     const { settings } = useAppState();
     const brandName = settings.brand?.name || 'Masjid Babul Gaffar';
 
@@ -60,33 +66,59 @@ export const QrDisplayBox: React.FC<QrDisplayBoxProps> = ({ qrLink, qrLabel, isI
     return (
         <motion.div
             key={qrLink}
-            initial={{ opacity: 0, scale: 0.96 }}
+            initial={{ opacity: 0, scale: 0.98 }}
             animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 1.04 }}
+            exit={{ opacity: 0, scale: 1.02 }}
             transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-            className="relative flex flex-row items-center gap-12 lg:gap-16 bg-gradient-to-b from-[#0f1f35]/95 via-[#0a1829]/95 to-[#071220]/95 backdrop-blur-2xl p-10 lg:p-14 rounded-[2.5rem] shadow-[0_0_60px_rgba(6,182,212,0.25)] max-w-[1240px] w-[90%] border border-cyan-500/40 text-white pointer-events-auto overflow-hidden"
+            className={`relative flex flex-row items-center bg-gradient-to-b from-[#0f1f35]/95 via-[#0a1829]/95 to-[#071220]/95 backdrop-blur-2xl shadow-[0_0_70px_rgba(6,182,212,0.3)] border border-cyan-500/40 text-white pointer-events-auto overflow-hidden ${
+                isSmall
+                    ? 'p-6 lg:p-8 gap-8 rounded-2xl max-w-[1050px] w-[95%]'
+                    : 'p-12 xl:p-16 gap-14 xl:gap-20 rounded-[3rem] max-w-[1720px] w-[94%]'
+            }`}
         >
             {/* Luminous cyan edge highlights */}
-            <div className="absolute top-0 left-1/4 right-1/4 h-[1.5px] bg-gradient-to-r from-transparent via-cyan-400 to-transparent shadow-[0_0_15px_#22d3ee] pointer-events-none" />
-            <div className="absolute bottom-0 left-1/4 right-1/4 h-[1.5px] bg-gradient-to-r from-transparent via-cyan-400 to-transparent shadow-[0_0_15px_#22d3ee] pointer-events-none" />
-            <div className="absolute left-0 top-1/4 bottom-1/4 w-[1.5px] bg-gradient-to-b from-transparent via-cyan-400 to-transparent shadow-[0_0_15px_#22d3ee] pointer-events-none" />
-            <div className="absolute right-0 top-1/4 bottom-1/4 w-[1.5px] bg-gradient-to-b from-transparent via-cyan-400 to-transparent shadow-[0_0_15px_#22d3ee] pointer-events-none" />
+            <div className="absolute top-0 left-1/4 right-1/4 h-[2px] bg-gradient-to-r from-transparent via-cyan-400 to-transparent shadow-[0_0_15px_#22d3ee] pointer-events-none" />
+            <div className="absolute bottom-0 left-1/4 right-1/4 h-[2px] bg-gradient-to-r from-transparent via-cyan-400 to-transparent shadow-[0_0_15px_#22d3ee] pointer-events-none" />
+            <div className="absolute left-0 top-1/4 bottom-1/4 w-[2px] bg-gradient-to-b from-transparent via-cyan-400 to-transparent shadow-[0_0_15px_#22d3ee] pointer-events-none" />
+            <div className="absolute right-0 top-1/4 bottom-1/4 w-[2px] bg-gradient-to-b from-transparent via-cyan-400 to-transparent shadow-[0_0_15px_#22d3ee] pointer-events-none" />
 
             {/* Left Column: QR Code with Neon Viewfinder Bracket Frame */}
-            <div className="relative p-6 rounded-[2.2rem] bg-[#0c1a2e]/90 border-2 border-cyan-400/70 shadow-[0_0_35px_rgba(34,211,238,0.4)] flex items-center justify-center flex-shrink-0 z-10">
+            <div className={`relative bg-[#0c1a2e]/90 shadow-[0_0_40px_rgba(34,211,238,0.45)] flex items-center justify-center flex-shrink-0 z-10 ${
+                isSmall
+                    ? 'p-4 rounded-2xl border-2 border-cyan-400/70'
+                    : 'p-8 rounded-[2.5rem] border-[3px] border-cyan-400/80'
+            }`}>
                 {/* 4 Corner Neon Brackets */}
-                <div className="absolute top-2.5 left-2.5 w-6 h-6 border-t-[3px] border-l-[3px] border-cyan-300 rounded-tl-xl shadow-[0_0_10px_#22d3ee]" />
-                <div className="absolute top-2.5 right-2.5 w-6 h-6 border-t-[3px] border-r-[3px] border-cyan-300 rounded-tr-xl shadow-[0_0_10px_#22d3ee]" />
-                <div className="absolute bottom-2.5 left-2.5 w-6 h-6 border-b-[3px] border-l-[3px] border-cyan-300 rounded-bl-xl shadow-[0_0_10px_#22d3ee]" />
-                <div className="absolute bottom-2.5 right-2.5 w-6 h-6 border-b-[3px] border-r-[3px] border-cyan-300 rounded-br-xl shadow-[0_0_10px_#22d3ee]" />
+                <div className={`absolute border-cyan-300 shadow-[0_0_10px_#22d3ee] ${
+                    isSmall
+                        ? 'top-2 left-2 w-5 h-5 border-t-[2.5px] border-l-[2.5px] rounded-lg'
+                        : 'top-3 left-3 w-9 h-9 border-t-[4px] border-l-[4px] rounded-2xl'
+                }`} />
+                <div className={`absolute border-cyan-300 shadow-[0_0_10px_#22d3ee] ${
+                    isSmall
+                        ? 'top-2 right-2 w-5 h-5 border-t-[2.5px] border-r-[2.5px] rounded-lg'
+                        : 'top-3 right-3 w-9 h-9 border-t-[4px] border-r-[4px] rounded-2xl'
+                }`} />
+                <div className={`absolute border-cyan-300 shadow-[0_0_10px_#22d3ee] ${
+                    isSmall
+                        ? 'bottom-2 left-2 w-5 h-5 border-b-[2.5px] border-l-[2.5px] rounded-lg'
+                        : 'bottom-3 left-3 w-9 h-9 border-b-[4px] border-l-[4px] rounded-2xl'
+                }`} />
+                <div className={`absolute border-cyan-300 shadow-[0_0_10px_#22d3ee] ${
+                    isSmall
+                        ? 'bottom-2 right-2 w-5 h-5 border-b-[2.5px] border-r-[2.5px] rounded-lg'
+                        : 'bottom-3 right-3 w-9 h-9 border-b-[4px] border-r-[4px] rounded-2xl'
+                }`} />
 
                 {/* White QR Plaque */}
-                <div className="p-3.5 bg-white rounded-2xl shadow-xl flex items-center justify-center">
+                <div className={`bg-white shadow-xl flex items-center justify-center ${
+                    isSmall ? 'p-2.5 rounded-xl' : 'p-5 rounded-3xl'
+                }`}>
                     <QRCode
                         value={qrLink}
-                        size={360}
+                        size={isSmall ? 260 : 480}
                         viewBox="0 0 256 256"
-                        style={{ height: "auto", maxWidth: "100%", width: "340px" }}
+                        style={{ height: "auto", maxWidth: "100%", width: isSmall ? "220px" : "460px" }}
                         level="H"
                     />
                 </div>
@@ -96,46 +128,60 @@ export const QrDisplayBox: React.FC<QrDisplayBoxProps> = ({ qrLink, qrLabel, isI
             <div className="flex flex-col justify-center flex-1 z-10 min-w-0 text-left">
                 {/* Header: Cyan to Gold Gradient Title */}
                 <div className="leading-tight">
-                    <h2 className="text-5xl lg:text-6xl font-black uppercase tracking-wider bg-gradient-to-r from-[#2dd4bf] via-[#5eead4] to-[#fde047] bg-clip-text text-transparent drop-shadow-sm">
+                    <h2 className={`font-black uppercase tracking-wider bg-gradient-to-r from-[#2dd4bf] via-[#5eead4] to-[#fde047] bg-clip-text text-transparent drop-shadow-sm ${
+                        isSmall ? 'text-3xl lg:text-4xl' : 'text-6xl xl:text-7xl'
+                    }`}>
                         {line1}
                     </h2>
                     {line2 && (
-                        <h2 className="text-5xl lg:text-6xl font-black uppercase tracking-wider bg-gradient-to-r from-[#2dd4bf] via-[#38bdf8] to-[#fde047] bg-clip-text text-transparent drop-shadow-sm mt-0.5">
+                        <h2 className={`font-black uppercase tracking-wider bg-gradient-to-r from-[#2dd4bf] via-[#38bdf8] to-[#fde047] bg-clip-text text-transparent drop-shadow-sm mt-0.5 ${
+                            isSmall ? 'text-3xl lg:text-4xl' : 'text-6xl xl:text-7xl'
+                        }`}>
                             {line2}
                         </h2>
                     )}
                 </div>
 
                 {/* Gradient Divider Line */}
-                <div className="h-[1.5px] w-full bg-gradient-to-r from-teal-400/80 via-amber-300/60 to-transparent my-4" />
+                <div className={`w-full bg-gradient-to-r from-teal-400/80 via-amber-300/60 to-transparent ${
+                    isSmall ? 'h-[1.5px] my-3' : 'h-[2px] my-5'
+                }`} />
 
                 {/* Mosque Name & Detailed Bank Info */}
-                <div className="space-y-3">
-                    <p className="text-slate-100 font-extrabold uppercase tracking-wider text-xl lg:text-2xl drop-shadow-sm">
+                <div className={isSmall ? 'space-y-2' : 'space-y-4'}>
+                    <p className={`text-slate-100 font-extrabold uppercase tracking-wider drop-shadow-sm ${
+                        isSmall ? 'text-base lg:text-lg' : 'text-2xl xl:text-3xl'
+                    }`}>
                         {brandName}
                     </p>
 
                     {hasBankDetails && (
-                        <div className="py-2.5 px-4 rounded-2xl bg-[#0c1a2e]/90 border border-cyan-500/30 shadow-[0_0_20px_rgba(34,211,238,0.12)] backdrop-blur-md flex flex-col gap-1.5 max-w-xl">
+                        <div className={`rounded-2xl bg-[#0c1a2e]/90 border border-cyan-500/30 shadow-[0_0_20px_rgba(34,211,238,0.12)] backdrop-blur-md flex flex-col ${
+                            isSmall 
+                                ? 'py-1.5 px-3 max-w-lg gap-1' 
+                                : 'py-3.5 px-6 max-w-2xl gap-2'
+                        }`}>
                             {bankDetails.bankName && (
-                                <div className="flex items-center text-sm lg:text-base font-semibold">
-                                    <span className="text-slate-400 font-medium w-36 lg:w-40 flex-shrink-0 tracking-wide">Nama Bank</span>
+                                <div className={`flex items-center font-semibold ${isSmall ? 'text-xs lg:text-sm' : 'text-base xl:text-lg'}`}>
+                                    <span className={`text-slate-400 font-medium flex-shrink-0 tracking-wide ${isSmall ? 'w-28' : 'w-44 xl:w-48'}`}>Nama Bank</span>
                                     <span className="text-cyan-400 font-bold mr-2.5">:</span>
                                     <span className="text-slate-100 font-black uppercase tracking-wider">{bankDetails.bankName}</span>
                                 </div>
                             )}
                             {bankDetails.nomorRekening && (
-                                <div className="flex items-center text-sm lg:text-base font-semibold">
-                                    <span className="text-slate-400 font-medium w-36 lg:w-40 flex-shrink-0 tracking-wide">Nomor Rekening</span>
+                                <div className={`flex items-center font-semibold ${isSmall ? 'text-xs lg:text-sm' : 'text-base xl:text-lg'}`}>
+                                    <span className={`text-slate-400 font-medium flex-shrink-0 tracking-wide ${isSmall ? 'w-28' : 'w-44 xl:w-48'}`}>Nomor Rekening</span>
                                     <span className="text-cyan-400 font-bold mr-2.5">:</span>
-                                    <span className="text-[#fde047] font-mono font-black tracking-widest text-base lg:text-xl drop-shadow-[0_0_10px_rgba(253,224,71,0.35)]">
+                                    <span className={`text-[#fde047] font-mono font-black tracking-widest drop-shadow-[0_0_10px_rgba(253,224,71,0.35)] ${
+                                        isSmall ? 'text-sm lg:text-base' : 'text-xl xl:text-2xl'
+                                    }`}>
                                         {bankDetails.nomorRekening}
                                     </span>
                                 </div>
                             )}
                             {bankDetails.atasNama && (
-                                <div className="flex items-center text-sm lg:text-base font-semibold">
-                                    <span className="text-slate-400 font-medium w-36 lg:w-40 flex-shrink-0 tracking-wide">Atas Nama</span>
+                                <div className={`flex items-center font-semibold ${isSmall ? 'text-xs lg:text-sm' : 'text-base xl:text-lg'}`}>
+                                    <span className={`text-slate-400 font-medium flex-shrink-0 tracking-wide ${isSmall ? 'w-28' : 'w-44 xl:w-48'}`}>Atas Nama</span>
                                     <span className="text-cyan-400 font-bold mr-2.5">:</span>
                                     <span className="text-slate-200 font-bold uppercase tracking-wide">{bankDetails.atasNama}</span>
                                 </div>
@@ -145,14 +191,18 @@ export const QrDisplayBox: React.FC<QrDisplayBoxProps> = ({ qrLink, qrLabel, isI
                 </div>
 
                 {/* Headline in Warm Champagne Gold */}
-                <h3 className="text-3xl lg:text-4xl font-extrabold text-[#fef3c7] leading-tight tracking-tight mt-4 drop-shadow-sm">
+                <h3 className={`font-extrabold text-[#fef3c7] leading-tight tracking-tight drop-shadow-sm ${
+                    isSmall ? 'text-xl lg:text-2xl mt-2' : 'text-4xl xl:text-5xl mt-5'
+                }`}>
                     {isInfaq
                         ? 'Mari Berinfaq untuk Kemakmuran Masjid'
                         : 'Transparansi Kas Masjid Secara Terbuka'}
                 </h3>
 
                 {/* Subtitle / Instructions */}
-                <p className="text-slate-300/85 font-normal text-base lg:text-lg leading-relaxed mt-2.5">
+                <p className={`text-slate-300/90 font-normal leading-relaxed ${
+                    isSmall ? 'text-xs lg:text-sm mt-1' : 'text-xl xl:text-2xl mt-3'
+                }`}>
                     {isInfaq
                         ? 'Scan QR ini untuk menyalurkan sedekah terbaik Anda secara langsung dan aman.'
                         : 'Scan QR untuk melihat rincian laporan keuangan secara online melalui perangkat Anda.'}

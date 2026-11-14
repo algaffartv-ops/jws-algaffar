@@ -90,8 +90,8 @@ const OverlayText = ({ variant = 'footer' }: OverlayTextProps) => {
     if (!currentDisplayMessage) return null;
 
     // Overlay Variant: Premium Glass Slideshow
-    // Require hiding during tartil/tarhim or when default slides (welcome, analog_clock) are active
-    const isDefaultSlide = activeSlideType === 'welcome' || activeSlideType === 'analog_clock';
+    // Require hiding during tartil/tarhim or when default slides (welcome, analog_clock) or QR slides are active
+    const isDefaultSlide = activeSlideType === 'welcome' || activeSlideType === 'analog_clock' || ['qr_infaq', 'qr_finance', 'qr_jumat', 'online_finance'].includes(activeSlideType || '');
     if (variant === 'overlay' && (currentState === 'tartil' || currentState === 'tarhim' || isDefaultSlide)) {
         return null;
     }

@@ -18,6 +18,10 @@ import DefaultClock from './DefaultClock';
 import LiveSlide from '../../Shared/LiveSlide';
 import BigAnalogClock from '../../Shared/BigAnalogClock';
 import WelcomeMasjidSlide from '../../Shared/WelcomeMasjidSlide';
+import InfaqQrSlide from '../../FullScreen/shared/InfaqQrSlide';
+import FinanceQrSlide from '../../FullScreen/shared/FinanceQrSlide';
+import JumatQrSlide from '../../FullScreen/shared/JumatQrSlide';
+import OnlineFinanceSlide from '../../FullScreen/shared/OnlineFinanceSlide';
 import OverlayText from '../../OverlayText/OverlayText';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -79,6 +83,20 @@ const MemoizedSlideshow = memo(({ slides, currentIndex, dimensions, onVideoEnded
                         {slide.type === 'welcome' && (
                             <WelcomeMasjidSlide slide={slide} isSmall />
                         )}
+                        {slide.type === 'qr_infaq' && (
+                            <InfaqQrSlide isSmall />
+                        )}
+                        {slide.type === 'qr_finance' && (
+                            <FinanceQrSlide isSmall />
+                        )}
+                        {slide.type === 'qr_jumat' && (
+                            <JumatQrSlide isSmall />
+                        )}
+                        {slide.type === 'online_finance' && (
+                            <div className="size-full overflow-hidden">
+                                <OnlineFinanceSlide />
+                            </div>
+                        )}
                     </motion.div>
                 );
             })}
@@ -115,7 +133,7 @@ const Slide = ({ now }: SlideProps) => {
         return (slideSettings.slides || []).filter(s =>
             s.enabled &&
             s.showInArea !== false &&
-            ['text', 'image', 'video', 'live', 'analog_clock', 'welcome'].includes(s.type)
+            ['text', 'image', 'video', 'live', 'analog_clock', 'welcome', 'qr_infaq', 'qr_finance', 'qr_jumat', 'online_finance'].includes(s.type)
         );
     }, [slideSettings.slides]);
 
@@ -183,7 +201,7 @@ const Slide = ({ now }: SlideProps) => {
     }, [enabledSlides.length]);
 
     const currentSlide = enabledSlides[currentSlideIndex];
-    const isDefaultSlide = currentSlide?.type === 'welcome' || currentSlide?.type === 'analog_clock';
+    const isDefaultSlide = currentSlide?.type === 'welcome' || currentSlide?.type === 'analog_clock' || ['qr_infaq', 'qr_finance', 'qr_jumat', 'online_finance'].includes(currentSlide?.type || '');
     const showOverlayText = currentState !== 'tartil' && currentState !== 'tarhim' && !isDefaultSlide;
 
     return (

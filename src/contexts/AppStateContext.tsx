@@ -19,7 +19,7 @@ import { usePrayerTime } from './PrayerTimeContext';
 import { loadSettings, saveSettings } from '../utils/storage';
 import { useJWSStateMachine } from '../hooks/useJWSStateMachine';
 import { useAssetPreloader } from '../hooks/useAssetPreloader';
-import { getPrayerAssetPath, getAudioDuration } from '../utils/assetManager';
+import { getPrayerAssetPath, getAudioDuration, getVideoDuration } from '../utils/assetManager';
 import { mergeWithDefaults } from '../utils/deepMerge';
 import { logger } from '../utils/logger';
 
@@ -302,36 +302,57 @@ export const AppStateProvider = ({ children }: { children: ReactNode }) => {
         };
     }, []);
 
-    // Sync durations with settings
+    // Sync durations with settings (audio & video)
     const lastCheckedPrayerRef = useRef<string | null>(null);
+    const lastCheckedTarhimKeyRef = useRef<string | null>(null);
+
     useEffect(() => {
         const fetchDurations = async () => {
             if (!isLoaded || !prayerContextNextPrayer) return;
             const prayerId = prayerContextNextPrayer.name as PrayerId;
             if (!['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'].includes(prayerId)) return;
             
-            // Only check once per prayer change to avoid loops
-            if (lastCheckedPrayerRef.current === prayerId) {
+            const tarhimVideoKey = `${settings.media?.tarhimMediaType || 'image'}:${settings.media?.tarhimVideo || ''}`;
+            // Only check once per prayer change and tarhim media key change to avoid unnecessary re-checks
+            if (lastCheckedPrayerRef.current === prayerId && lastCheckedTarhimKeyRef.current === tarhimVideoKey) {
                 return;
             }
             lastCheckedPrayerRef.current = prayerId;
+            lastCheckedTarhimKeyRef.current = tarhimVideoKey;
 
             try {
                 let needsUpdate = false;
                 const newSettings = JSON.parse(JSON.stringify(settings));
                 const currentPrayerSetting = newSettings.prayerSettings[prayerId];
 
-                const tarhimPath = await getPrayerAssetPath('audio', 'tarhim', prayerId);
-                if (tarhimPath) {
-                    const tarhimSec = await getAudioDuration(tarhimPath);
-                    setTarhimDuration(tarhimSec);
-                    const fileMinutes = tarhimSec / 60;
-                    if (Math.abs(currentPrayerSetting.tarhimDuration - fileMinutes) > (0.5 / 60)) {
-                        currentPrayerSetting.tarhimDuration = Math.round(fileMinutes * 10000) / 10000;
-                        needsUpdate = true;
+                // Cek apakah mode video tarhim aktif dan memiliki file video
+                const isTarhimVideoMode = settings.media?.tarhimMediaType === 'video' && Boolean(settings.media?.tarhimVideo);
+
+                if (isTarhimVideoMode) {
+                    const videoSec = await getVideoDuration('tarhim', settings.media!.tarhimVideo!);
+                    if (videoSec > 0) {
+                        setTarhimDuration(videoSec);
+                        const fileMinutes = videoSec / 60;
+                        if (Math.abs(currentPrayerSetting.tarhimDuration - fileMinutes) > (0.5 / 60)) {
+                            currentPrayerSetting.tarhimDuration = Math.round(fileMinutes * 10000) / 10000;
+                            needsUpdate = true;
+                        }
+                    } else {
+                        setTarhimDuration(null);
                     }
                 } else {
-                    setTarhimDuration(null);
+                    const tarhimPath = await getPrayerAssetPath('audio', 'tarhim', prayerId);
+                    if (tarhimPath) {
+                        const tarhimSec = await getAudioDuration(tarhimPath);
+                        setTarhimDuration(tarhimSec);
+                        const fileMinutes = tarhimSec / 60;
+                        if (Math.abs(currentPrayerSetting.tarhimDuration - fileMinutes) > (0.5 / 60)) {
+                            currentPrayerSetting.tarhimDuration = Math.round(fileMinutes * 10000) / 10000;
+                            needsUpdate = true;
+                        }
+                    } else {
+                        setTarhimDuration(null);
+                    }
                 }
 
                 const adzanPath = await getPrayerAssetPath('audio', 'adzan', prayerId);
@@ -348,7 +369,7 @@ export const AppStateProvider = ({ children }: { children: ReactNode }) => {
             }
         };
         fetchDurations();
-    }, [prayerContextNextPrayer, isLoaded]);
+    }, [prayerContextNextPrayer, isLoaded, settings.media?.tarhimMediaType, settings.media?.tarhimVideo]);
 
     useAssetPreloader({ nextPrayer: prayerContextNextPrayer, now });
 

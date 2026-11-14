@@ -10,11 +10,12 @@
  * - Background: Full image with Ken Burns, particles, vignette (from existing components)
  */
 
-import { useState, useEffect, useMemo, memo } from 'react';
+import { useState, useEffect, useMemo, useRef, memo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useRuntimeState, useSettings } from '../../../contexts/AppStateContext';
 import { usePrayerTimeData, usePrayerTimeTicker } from '../../../contexts/PrayerTimeContext';
-import { getPrayerAssetPath } from '../../../utils/assetManager';
+import { getPrayerAssetPath, getAssetFileUrl, getAssetPath, getCachedAssetFileUrl } from '../../../utils/assetManager';
+import { readFile } from '@tauri-apps/plugin-fs';
 import { getPrayerLabelWithFriday } from '../../../constants';
 import { ArtisticClock, ClockStyle } from '../../Utils/ArtisticClocks';
 import AudioVisualizer from '../Main/Slide/AudioVisualizer';
@@ -116,6 +117,107 @@ const CompactNextPrayer = () => {
     );
 };
 
+// ─── Video Background Component ───────────────────
+interface VideoBackgroundProps {
+    src: string;
+    category: 'tartil' | 'tarhim';
+    scaleMode?: string;
+    volume: number;
+}
+
+const TartilTarhimVideoBackground = memo(({ src, category, scaleMode = 'cover', volume }: VideoBackgroundProps) => {
+    const [videoUrl, setVideoUrl] = useState<string | null>(() => getCachedAssetFileUrl('video', category, src));
+    const videoRef = useRef<HTMLVideoElement>(null);
+
+    useEffect(() => {
+        let isMounted = true;
+        const load = async () => {
+            if (!src) return;
+            if (src.startsWith('http') || src.startsWith('file:') || src.startsWith('asset:') || src.startsWith('blob:')) {
+                if (isMounted) setVideoUrl(src);
+                return;
+            }
+            try {
+                const fileUrl = await getAssetFileUrl('video', category, src);
+                if (isMounted) setVideoUrl(fileUrl);
+            } catch (err) {
+                console.error(`Failed to get asset url for ${category} video:`, err);
+            }
+        };
+        load();
+        return () => { isMounted = false; };
+    }, [src, category]);
+
+    // Cleanup blob URLs on unmount / URL change
+    useEffect(() => {
+        const curr = videoUrl;
+        return () => {
+            if (curr?.startsWith('blob:')) {
+                URL.revokeObjectURL(curr);
+            }
+        };
+    }, [videoUrl]);
+
+    // Set volume and play
+    useEffect(() => {
+        const video = videoRef.current;
+        if (!video) return;
+
+        video.volume = Math.min(Math.max(volume, 0), 1);
+        video.muted = false;
+
+        video.play().catch(e => {
+            if (e.name !== 'AbortError') {
+                console.log("Video auto-play blocked", e);
+            }
+        });
+    }, [videoUrl, volume]);
+
+    // Release hardware video decoder on unmount
+    useEffect(() => {
+        return () => {
+            const video = videoRef.current;
+            if (video) {
+                video.pause();
+                video.removeAttribute('src');
+                video.load();
+            }
+        };
+    }, []);
+
+    const handleError = async () => {
+        if (!src || src.startsWith('http') || src.startsWith('blob:')) return;
+        try {
+            const path = await getAssetPath('video', category, src);
+            const data = await readFile(path);
+            const blob = new Blob([data], { type: 'video/mp4' });
+            const blobUrl = URL.createObjectURL(blob);
+            setVideoUrl(blobUrl);
+        } catch (err) {
+            console.error("Fallback video load failed:", err);
+        }
+    };
+
+    if (!videoUrl) return null;
+
+    const objectFit = (scaleMode === 'stretch' ? 'fill' : scaleMode || 'cover') as any;
+
+    return (
+        <div className="absolute inset-0 overflow-hidden">
+            <video
+                ref={videoRef}
+                src={videoUrl}
+                autoPlay
+                loop
+                playsInline
+                onError={handleError}
+                className="absolute inset-0 w-full h-full"
+                style={{ objectFit }}
+            />
+        </div>
+    );
+});
+
 // ─── Main Component ──────────────────────────────
 interface TartilTarhimFullscreenProps {
     variant: 'tartil' | 'tarhim';
@@ -126,6 +228,15 @@ const TartilTarhimFullscreen = ({ variant }: TartilTarhimFullscreenProps) => {
     const { settings } = useSettings();
     const { prayerItems, nextPrayer, dateString } = usePrayerTimeData();
     const isTartil = variant === 'tartil';
+
+    // Video vs Image configuration
+    const mediaType = isTartil
+        ? (settings.media?.tartilMediaType || 'image')
+        : (settings.media?.tarhimMediaType || 'image');
+    const configuredVideo = isTartil
+        ? settings.media?.tartilVideo
+        : settings.media?.tarhimVideo;
+    const isVideoMode = mediaType === 'video' && Boolean(configuredVideo);
 
     // Collect slide images from new multi-slide array with fallback to legacy single image
     const slideImages = useMemo(() => {
@@ -148,6 +259,7 @@ const TartilTarhimFullscreen = ({ variant }: TartilTarhimFullscreenProps) => {
 
     // Fallback load from asset directory if no images uploaded
     useEffect(() => {
+        if (isVideoMode) return;
         if (slideImages.length > 0) return;
         if (!currentPrayer) return;
 
@@ -162,18 +274,18 @@ const TartilTarhimFullscreen = ({ variant }: TartilTarhimFullscreenProps) => {
         };
         loadImage();
         return () => { isMounted = false; };
-    }, [currentPrayer, slideImages.length, variant]);
+    }, [currentPrayer, slideImages.length, variant, isVideoMode]);
 
     // Slide rotation timer
     useEffect(() => {
-        if (slideImages.length <= 1) return;
+        if (isVideoMode || slideImages.length <= 1) return;
 
         const timer = setInterval(() => {
             setCurrentSlideIndex((prev) => (prev + 1) % slideImages.length);
         }, Math.max(3, slideInterval) * 1000);
 
         return () => clearInterval(timer);
-    }, [slideImages.length, slideInterval]);
+    }, [slideImages.length, slideInterval, isVideoMode]);
 
     // Active image to display
     const activeImage = slideImages.length > 0
@@ -196,8 +308,15 @@ const TartilTarhimFullscreen = ({ variant }: TartilTarhimFullscreenProps) => {
 
     return (
         <div className="w-full h-full relative overflow-hidden">
-            {/* ─── Background Image with Multi-Slide Crossfade & Ken Burns ─── */}
-            {activeImage ? (
+            {/* ─── Background Layer (Video or Multi-Slide Image) ─── */}
+            {isVideoMode ? (
+                <TartilTarhimVideoBackground
+                    src={configuredVideo!}
+                    category={variant}
+                    scaleMode={settings.scaleMode}
+                    volume={settings.globalVolume ?? 1.0}
+                />
+            ) : activeImage ? (
                 <div className="absolute inset-0 overflow-hidden">
                     <AnimatePresence initial={false}>
                         <motion.img
