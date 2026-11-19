@@ -14,8 +14,7 @@ import { useState, useEffect, useMemo, useRef, memo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useRuntimeState, useSettings } from '../../../contexts/AppStateContext';
 import { usePrayerTimeData, usePrayerTimeTicker } from '../../../contexts/PrayerTimeContext';
-import { getPrayerAssetPath, getAssetFileUrl, getAssetPath, getCachedAssetFileUrl } from '../../../utils/assetManager';
-import { readFile } from '@tauri-apps/plugin-fs';
+import { getPrayerAssetPath, getAssetFileUrl, getCachedAssetFileUrl, loadFallbackBlobUrl } from '../../../utils/assetManager';
 import { getPrayerLabelWithFriday } from '../../../constants';
 import { ArtisticClock, ClockStyle } from '../../Utils/ArtisticClocks';
 import AudioVisualizer from '../Main/Slide/AudioVisualizer';
@@ -128,8 +127,10 @@ interface VideoBackgroundProps {
 const TartilTarhimVideoBackground = memo(({ src, category, scaleMode = 'cover', volume }: VideoBackgroundProps) => {
     const [videoUrl, setVideoUrl] = useState<string | null>(() => getCachedAssetFileUrl('video', category, src));
     const videoRef = useRef<HTMLVideoElement>(null);
+    const hasTriedFallbackRef = useRef(false);
 
     useEffect(() => {
+        hasTriedFallbackRef.current = false;
         let isMounted = true;
         const load = async () => {
             if (!src) return;
@@ -186,16 +187,13 @@ const TartilTarhimVideoBackground = memo(({ src, category, scaleMode = 'cover', 
     }, []);
 
     const handleError = async () => {
-        if (!src || src.startsWith('http') || src.startsWith('blob:')) return;
-        try {
-            const path = await getAssetPath('video', category, src);
-            const data = await readFile(path);
-            const blob = new Blob([data], { type: 'video/mp4' });
-            const blobUrl = URL.createObjectURL(blob);
-            setVideoUrl(blobUrl);
-        } catch (err) {
-            console.error("Fallback video load failed:", err);
+        if (hasTriedFallbackRef.current || !src || src.startsWith('http') || src.startsWith('blob:') || videoUrl?.startsWith('blob:')) {
+            setVideoUrl(null);
+            return;
         }
+        hasTriedFallbackRef.current = true;
+        const blobUrl = await loadFallbackBlobUrl('video', category, src);
+        setVideoUrl(blobUrl);
     };
 
     if (!videoUrl) return null;

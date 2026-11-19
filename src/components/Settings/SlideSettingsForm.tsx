@@ -25,8 +25,7 @@ import {
 } from '../../types/appState';
 import { useAppState } from '../../contexts/AppStateContext';
 import { useToast } from '../../contexts/ToastContext';
-import { saveAsset, saveOptimizedAsset, getAssetFileUrl, getAssetPath, validateMediaFile } from '../../utils/assetManager';
-import { readFile } from '@tauri-apps/plugin-fs';
+import { saveAsset, saveOptimizedAsset, getAssetFileUrl, loadFallbackBlobUrl, validateMediaFile } from '../../utils/assetManager';
 
 // Generate unique ID
 const generateId = () => `slide_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
@@ -91,23 +90,11 @@ const MediaPreview = ({ slide }: { slide: Slide }) => {
 
     const handleLoadError = async () => {
         if (isFallback || !slide.content) return; // Prevent infinite loop
-
-        console.warn("Preview load failed (Stream), attempting fallback...", slide.content);
-        try {
-            const path = await getAssetPath(slide.type === 'image' ? 'image' : 'video', 'slides', slide.content);
-            const data = await readFile(path);
-            const mimeType = slide.type === 'image'
-                ? (slide.content.endsWith('.png') ? 'image/png' : 'image/jpeg')
-                : 'video/mp4';
-
-            const blob = new Blob([data], { type: mimeType });
-            const blobUrl = URL.createObjectURL(blob);
-
+        setIsFallback(true);
+        const type = slide.type === 'image' ? 'image' : 'video';
+        const blobUrl = await loadFallbackBlobUrl(type, 'slides', slide.content);
+        if (blobUrl) {
             setUrl(blobUrl);
-            setIsFallback(true);
-            console.log("Fallback preview loaded:", blobUrl);
-        } catch (err) {
-            console.error("Fallback preview failed:", err);
         }
     };
 

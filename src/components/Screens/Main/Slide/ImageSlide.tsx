@@ -2,9 +2,8 @@
  * Image Slide Component
  */
 
-import { useState, useEffect } from 'react';
-import { getAssetFileUrl, getAssetPath, getCachedAssetFileUrl } from '../../../../utils/assetManager';
-import { readFile } from '@tauri-apps/plugin-fs';
+import { useState, useEffect, useRef } from 'react';
+import { getAssetFileUrl, getCachedAssetFileUrl, loadFallbackBlobUrl } from '../../../../utils/assetManager';
 import { useSettings } from '../../../../contexts/AppStateContext';
 
 interface ImageSlideProps {
@@ -14,8 +13,10 @@ interface ImageSlideProps {
 
 const ImageSlide = ({ src, dimensions }: ImageSlideProps) => {
     const [url, setUrl] = useState<string | null>(() => getCachedAssetFileUrl('image', 'slides', src));
+    const hasTriedFallbackRef = useRef(false);
 
     useEffect(() => {
+        hasTriedFallbackRef.current = false;
         let active = true;
         const load = async () => {
             if (src.startsWith('http') || src.startsWith('file:') || src.startsWith('asset:') || src.startsWith('blob:')) {
@@ -44,20 +45,13 @@ const ImageSlide = ({ src, dimensions }: ImageSlideProps) => {
     }, [url]);
 
     const handleError = async () => {
-        if (!src || src.startsWith('http') || src.startsWith('blob:') || url?.startsWith('blob:')) return;
-
-        console.warn("Image load failed (Stream), attempting fallback...", src);
-        try {
-            const path = await getAssetPath('image', 'slides', src);
-            const data = await readFile(path);
-            const mimeType = src.endsWith('.png') ? 'image/png' : 'image/jpeg';
-            const blob = new Blob([data], { type: mimeType });
-            const blobUrl = URL.createObjectURL(blob);
-            setUrl(blobUrl);
-            console.log("Fallback image loaded:", blobUrl);
-        } catch (err) {
-            console.error("Fallback image failed:", err);
+        if (hasTriedFallbackRef.current || !src || src.startsWith('http') || src.startsWith('blob:') || url?.startsWith('blob:')) {
+            setUrl(null);
+            return;
         }
+        hasTriedFallbackRef.current = true;
+        const blobUrl = await loadFallbackBlobUrl('image', 'slides', src);
+        setUrl(blobUrl);
     };
 
     const { settings } = useSettings();

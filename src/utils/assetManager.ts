@@ -20,7 +20,7 @@
 
 import { appDataDir, join } from '@tauri-apps/api/path';
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
-import { exists, mkdir, readDir, writeFile, remove } from '@tauri-apps/plugin-fs';
+import { exists, mkdir, readDir, writeFile, remove, readFile, stat } from '@tauri-apps/plugin-fs';
 import { PrayerId } from '../types/appState';
 import { logger } from './logger';
 import { resolvePlayableAudioUrl } from './audioSource';
@@ -637,6 +637,64 @@ export const getAssetUrlIfExists = async (
         }
         return null;
     } catch (e) {
+        return null;
+    }
+};
+
+const MAX_IMAGE_FALLBACK_BYTES_ANDROID = 5 * 1024 * 1024;
+const MAX_IMAGE_FALLBACK_BYTES_DESKTOP = 10 * 1024 * 1024;
+const MAX_VIDEO_FALLBACK_BYTES_DESKTOP = 25 * 1024 * 1024;
+
+/**
+ * Safe fallback loader when asset:// streaming fails.
+ * Prevents OOM crashes on low-RAM Android TVs by blocking video Blob fallbacks
+ * on Android and enforcing strict file-size caps via stat() before readFile().
+ */
+export const loadFallbackBlobUrl = async (
+    type: 'image' | 'video',
+    category: AssetCategory,
+    filename: string
+): Promise<string | null> => {
+    if (!filename || filename.startsWith('http') || filename.startsWith('blob:') || filename.startsWith('data:')) {
+        return null;
+    }
+
+    const isAndroid = typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent || '');
+    if (isAndroid && type === 'video') {
+        logger.warn('Skipping video Blob fallback on Android to prevent OOM', { category, filename });
+        return null;
+    }
+
+    try {
+        const path = await getAssetPath(type, category, filename);
+        const fileInfo = await stat(path);
+        const maxBytes = type === 'image'
+            ? (isAndroid ? MAX_IMAGE_FALLBACK_BYTES_ANDROID : MAX_IMAGE_FALLBACK_BYTES_DESKTOP)
+            : MAX_VIDEO_FALLBACK_BYTES_DESKTOP;
+
+        if (fileInfo.size > maxBytes) {
+            logger.warn('Skipping Blob fallback: file exceeds safe memory limit', {
+                type,
+                category,
+                filename,
+                sizeBytes: fileInfo.size,
+                maxBytes,
+            });
+            return null;
+        }
+
+        const data = await readFile(path);
+        const lower = filename.toLowerCase();
+        const mimeType = type === 'image'
+            ? (lower.endsWith('.png') ? 'image/png' : lower.endsWith('.webp') ? 'image/webp' : 'image/jpeg')
+            : 'video/mp4';
+        return URL.createObjectURL(new Blob([data], { type: mimeType }));
+    } catch (error) {
+        logger.error('Fallback Blob load failed', error instanceof Error ? error : new Error(String(error)), {
+            type,
+            category,
+            filename,
+        });
         return null;
     }
 };

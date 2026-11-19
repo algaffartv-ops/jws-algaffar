@@ -5,8 +5,7 @@ import {
 } from 'lucide-react';
 import { useAppState } from '../../contexts/AppStateContext';
 import { useToast } from '../../contexts/ToastContext';
-import { saveFileAsset, deleteAsset, getAssetFileUrl, getAssetPath, validateMediaFile, getVideoDuration } from '../../utils/assetManager';
-import { readFile } from '@tauri-apps/plugin-fs';
+import { saveFileAsset, deleteAsset, getAssetFileUrl, loadFallbackBlobUrl, validateMediaFile, getVideoDuration } from '../../utils/assetManager';
 
 // ==================== COMPACT STEPPER ====================
 
@@ -436,15 +435,10 @@ const VideoMediaManager = ({
 
     const handleLoadError = async () => {
         if (isFallback || !currentVideo) return;
-        try {
-            const path = await getAssetPath('video', category, currentVideo);
-            const data = await readFile(path);
-            const blob = new Blob([data], { type: 'video/mp4' });
-            const blobUrl = URL.createObjectURL(blob);
+        setIsFallback(true);
+        const blobUrl = await loadFallbackBlobUrl('video', category, currentVideo);
+        if (blobUrl) {
             setPreviewUrl(blobUrl);
-            setIsFallback(true);
-        } catch (err) {
-            console.error("Fallback video preview load failed:", err);
         }
     };
 

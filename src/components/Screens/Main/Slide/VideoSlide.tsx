@@ -3,8 +3,7 @@
  */
 
 import { useState, useEffect, useRef } from 'react';
-import { getAssetFileUrl, getAssetPath, getCachedAssetFileUrl } from '../../../../utils/assetManager';
-import { readFile } from '@tauri-apps/plugin-fs';
+import { getAssetFileUrl, getCachedAssetFileUrl, loadFallbackBlobUrl } from '../../../../utils/assetManager';
 
 interface VideoSlideProps {
     src: string;
@@ -16,8 +15,10 @@ interface VideoSlideProps {
 const VideoSlide = ({ src, onEnded, dimensions, isActive = true }: VideoSlideProps) => {
     const [url, setUrl] = useState<string | null>(() => getCachedAssetFileUrl('video', 'slides', src));
     const videoRef = useRef<HTMLVideoElement>(null);
+    const hasTriedFallbackRef = useRef(false);
 
     useEffect(() => {
+        hasTriedFallbackRef.current = false;
         let active = true;
         const load = async () => {
             if (src.startsWith('http') || src.startsWith('file:') || src.startsWith('asset:') || src.startsWith('blob:')) {
@@ -46,19 +47,13 @@ const VideoSlide = ({ src, onEnded, dimensions, isActive = true }: VideoSlidePro
     }, [url]);
 
     const handleError = async () => {
-        if (!src || src.startsWith('http') || src.startsWith('blob:')) return;
-
-        console.warn("Video load failed (Stream), attempting fallback...", src);
-        try {
-            const path = await getAssetPath('video', 'slides', src);
-            const data = await readFile(path);
-            const blob = new Blob([data], { type: 'video/mp4' });
-            const blobUrl = URL.createObjectURL(blob);
-            setUrl(blobUrl);
-            console.log("Fallback video loaded:", blobUrl);
-        } catch (err) {
-            console.error("Fallback video failed:", err);
+        if (hasTriedFallbackRef.current || !src || src.startsWith('http') || src.startsWith('blob:') || url?.startsWith('blob:')) {
+            setUrl(null);
+            return;
         }
+        hasTriedFallbackRef.current = true;
+        const blobUrl = await loadFallbackBlobUrl('video', 'slides', src);
+        setUrl(blobUrl);
     };
 
     // Effect to control playback based on isActive using Ref

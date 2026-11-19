@@ -4,8 +4,7 @@
  */
 
 import { useState, useEffect, useRef } from 'react';
-import { getAssetFileUrl, getAssetPath, getCachedAssetFileUrl } from '../../../../utils/assetManager';
-import { readFile } from '@tauri-apps/plugin-fs';
+import { getAssetFileUrl, getCachedAssetFileUrl, loadFallbackBlobUrl } from '../../../../utils/assetManager';
 import LiveSlide from '../../Shared/LiveSlide';
 import { motion } from 'framer-motion';
 import { useSettings } from '../../../../contexts/AppStateContext';
@@ -17,6 +16,7 @@ interface InfoImageSlideProps {
 const InfoImageSlide = ({ slide }: InfoImageSlideProps) => {
     const { settings } = useSettings();
     const videoRef = useRef<HTMLVideoElement>(null);
+    const hasTriedFallbackRef = useRef(false);
     const [resolvedUrl, setResolvedUrl] = useState<string>(() => {
         if (!slide?.content) return '';
         if (slide.content.startsWith('/') || slide.content.startsWith('http') || slide.content.startsWith('file:') || slide.content.startsWith('asset:') || slide.content.startsWith('blob:')) {
@@ -29,6 +29,7 @@ const InfoImageSlide = ({ slide }: InfoImageSlideProps) => {
     });
 
     useEffect(() => {
+        hasTriedFallbackRef.current = false;
         let active = true;
         const resolve = async () => {
             if (!slide?.content) return;
@@ -72,16 +73,14 @@ const InfoImageSlide = ({ slide }: InfoImageSlideProps) => {
     }, []);
 
     const handleError = async () => {
-        if (!slide.content || resolvedUrl.startsWith('blob:')) return;
-        try {
-            const path = await getAssetPath(slide.type, 'slides', slide.content);
-            const data = await readFile(path);
-            const mimeType = slide.type === 'image' ? (slide.content.endsWith('.png') ? 'image/png' : 'image/jpeg') : 'video/mp4';
-            const blobUrl = URL.createObjectURL(new Blob([data], { type: mimeType }));
-            setResolvedUrl(blobUrl);
-        } catch { 
-            setResolvedUrl(''); 
+        if (hasTriedFallbackRef.current || !slide?.content || resolvedUrl.startsWith('blob:')) {
+            setResolvedUrl('');
+            return;
         }
+        hasTriedFallbackRef.current = true;
+        const type = slide.type === 'image' ? 'image' : 'video';
+        const blobUrl = await loadFallbackBlobUrl(type, 'slides', slide.content);
+        setResolvedUrl(blobUrl || '');
     };
 
     // 1. TEXT SLIDE with Premium Gradient Background
