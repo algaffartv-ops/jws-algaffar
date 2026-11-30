@@ -118,6 +118,8 @@ const MasjidQrSettingsForm: React.FC<MasjidQrSettingsFormProps> = ({
                     </label>
                 </div>
 
+                {qr.enabled && (
+                    <>
                 <div className="h-px bg-[var(--color-border)] w-full"></div>
 
                 {/* Link Input */}
@@ -206,9 +208,12 @@ const MasjidQrSettingsForm: React.FC<MasjidQrSettingsFormProps> = ({
                         </div>
                     </div>
                 </div>
+                    </>
+                )}
             </div>
 
             {/* Preview Card */}
+            {qr.enabled && (
             <div className="bg-gradient-to-br from-zinc-900 to-black rounded-2xl p-6 border border-white/5 relative overflow-hidden group">
                 <div className="absolute top-0 right-0 p-4 opacity-10">
                     <QrCode size={120} />
@@ -254,6 +259,7 @@ const MasjidQrSettingsForm: React.FC<MasjidQrSettingsFormProps> = ({
                     </div>
                 </div>
             </div>
+            )}
         </div>
     );
 };

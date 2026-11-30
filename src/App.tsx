@@ -40,6 +40,9 @@ const ARROW_KEY_TO_DIRECTION: Record<string, 'up' | 'down' | 'left' | 'right'> =
 const SettingsModal = lazy(() => import('./components/Settings/SettingsModal'));
 const DebugMenu = lazy(() => import('./components/Debug/DebugMenu'));
 const RemoteDashboard = lazy(() => import('./components/Remote/RemoteDashboard'));
+const QuickAccessHub = lazy(() => import('./components/Screens/QuickAccessHub'));
+const FirstRunOnboardingWizard = lazy(() => import('./components/Settings/FirstRunOnboardingWizard'));
+import { ONBOARDING_STORAGE_KEY } from './components/Settings/FirstRunOnboardingWizard';
 
 const JwsTv = memo(() => {
   const { currentTheme, isAutoTheme, setRandomTheme, setCurrentTheme, setIsAutoTheme } = useTheme();
@@ -56,6 +59,14 @@ const JwsTv = memo(() => {
   const [isLoginOpen, setIsLoginOpen] = useState(false);
   const [isDebugOpen, setIsDebugOpen] = useState(false);
   const [isRemoteOpen, setIsRemoteOpen] = useState(false);
+  const [isQuickAccessOpen, setIsQuickAccessOpen] = useState(false);
+  const [isOnboardingOpen, setIsOnboardingOpen] = useState(() => {
+    try {
+      return !localStorage.getItem(ONBOARDING_STORAGE_KEY);
+    } catch {
+      return false;
+    }
+  });
   const [isSplashFinished, setIsSplashFinished] = useState(false);
   const [isSplashExiting, setIsSplashExiting] = useState(false);
   
@@ -77,6 +88,8 @@ const JwsTv = memo(() => {
     setIsLoginOpen(false);
     setIsDebugOpen(false);
     setIsRemoteOpen(false);
+    setIsQuickAccessOpen(false);
+    setIsOnboardingOpen(false);
   }, []);
 
   useRemoteControl({
@@ -137,9 +150,22 @@ const JwsTv = memo(() => {
           setIsDebugOpen((prev: boolean) => !prev);
           return;
         }
+        if (e.key.toLowerCase() === 'm') {
+          e.preventDefault();
+          e.stopPropagation();
+          setIsQuickAccessOpen((prev: boolean) => !prev);
+          return;
+        }
       }
 
-      const isAnyModalOpen = isSettingsOpen || isDebugOpen || isLoginOpen || isRemoteOpen;
+      if (e.key === 'F2') {
+        e.preventDefault();
+        e.stopPropagation();
+        setIsQuickAccessOpen((prev: boolean) => !prev);
+        return;
+      }
+
+      const isAnyModalOpen = isSettingsOpen || isDebugOpen || isLoginOpen || isRemoteOpen || isQuickAccessOpen || isOnboardingOpen;
 
       // Handle Remote Key Sequences (Up=ArrowUp, Down=ArrowDown, etc.) when on main display
       const isArrowOrEnter = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter'].includes(e.key);
@@ -337,7 +363,10 @@ const JwsTv = memo(() => {
           {!isFullScreenCovered && (
             <>
               <div className="flex-[1] w-full min-h-0">
-                <Header onOpenSettings={handleOpenSettings} />
+                <Header
+                  onOpenSettings={handleOpenSettings}
+                  onOpenQuickAccess={() => setIsQuickAccessOpen(true)}
+                />
               </div>
 
               <div className="flex-[4] w-full overflow-hidden">
@@ -384,6 +413,33 @@ const JwsTv = memo(() => {
               <DebugMenu
                 isOpen={isDebugOpen}
                 onClose={() => setIsDebugOpen(false)}
+              />
+            )}
+            {isQuickAccessOpen && (
+              <QuickAccessHub
+                isOpen={isQuickAccessOpen}
+                onClose={() => setIsQuickAccessOpen(false)}
+                currentState={currentState}
+                currentTheme={currentTheme}
+                currentLayout={currentLayout}
+                onOpenSettings={handleOpenSettings}
+                onOpenDebug={() => setIsDebugOpen(true)}
+                onRandomTheme={setRandomTheme}
+                onRandomLayout={setRandomLayout}
+                onForceState={forceState}
+                onResetStandby={resetToStandby}
+              />
+            )}
+            {isOnboardingOpen && isSplashFinished && (
+              <FirstRunOnboardingWizard
+                isOpen={isOnboardingOpen}
+                onClose={() => setIsOnboardingOpen(false)}
+                prayerSettings={prayerSettings}
+                onPrayerSettingsChange={setPrayerSettings}
+                currentTheme={currentTheme}
+                onSelectTheme={setCurrentTheme}
+                currentLayout={currentLayout}
+                onSelectLayout={setCurrentLayout}
               />
             )}
             {isRemoteOpen && (

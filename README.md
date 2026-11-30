@@ -1,32 +1,36 @@
-# 🕌 JWS TV Al-Gaffar
-### Sistem Informasi Masjid Digital & Jadwal Waktu Sholat Smart TV
+# 🕌 JWS Al-Gaffar (Desktop Edition)
+### Sistem Informasi Masjid Digital & Jadwal Waktu Sholat Desktop (Linux, Windows & macOS)
 
 [![Build Status](https://github.com/Rusdinsjs/jws-tv-al-gaffar/actions/workflows/build.yml/badge.svg)](https://github.com/Rusdinsjs/jws-tv-al-gaffar/actions)
-[![Version](https://img.shields.io/badge/version-0.1.24-blue.svg)](https://github.com/Rusdinsjs/jws-tv-al-gaffar/releases)
+[![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)](https://github.com/Rusdinsjs/jws-tv-al-gaffar/releases)
 
-**JWS TV Al-Gaffar** adalah solusi *all-in-one* untuk manajemen informasi visual di masjid. Bukan sekadar menampilkan jadwal sholat, aplikasi ini mengintegrasikan audio otomatis, manajemen keuangan, hingga kontrol perangkat keras (Relay) dan CCTV dalam satu ekosistem yang ringan dan aman.
+**JWS Al-Gaffar (Desktop Edition)** adalah solusi *all-in-one* berbasis **Tauri v2 (Rust) + React 19 + TypeScript** yang dikhususkan untuk **Komputer / Mini PC / Stick PC (Linux, Windows, dan macOS)**. Aplikasi ini mengintegrasikan jadwal sholat akurat, audio otomatis (`rodio`), manajemen keuangan, kontrol perangkat keras (Relay USB Serial & WiFi), CCTV, hingga remote control smartphone dalam satu ekosistem yang ringan dan aman.
+
+> **Catatan Pemisahan Platform**:
+> - **`jws-algaffar` (Repositori ini)**: Khusus **Desktop PC (Linux, Windows, macOS)**.
+> - **`alGaffar_tv`**: Versi **Native Android TV / STB** (Kotlin 2.0 + Jetpack Compose for TV + Media3 ExoPlayer).
 
 ---
 
 ## ✨ Fitur Unggulan
 
-*   **Jadwal Sholat Akurat**: Mendukung perhitungan otomatis berdasarkan lokasi dengan state machine yang cerdas.
-*   **Otomasi Perangkat (Relay)**: Menyalakan pengeras suara otomatis sebelum adzan dan mematikannya setelah sholat (mendukung tipe Serial & WiFi).
+*   **Jadwal Sholat Akurat**: Mendukung perhitungan otomatis berdasarkan lokasi dengan 30-state machine deterministik (termasuk Do'a Ba'da Adzan, Ceramah Tarawih, & Past-Prayer-Time Recovery).
+*   **Otomasi Perangkat (Relay 8 Channel)**: Menyalakan pengeras suara/lampu/AC otomatis berdasarkan waktu sholat atau transisi state (mendukung **USB Serial** & **WiFi HTTP Relay**).
 *   **Integrasi CCTV & Live Streaming**: Menampilkan kamera pengawas atau siaran langsung Makkah/Madinah dari YouTube secara otomatis di waktu-waktu tertentu.
-*   **Manajemen Keuangan**: Laporan infaq rutin, laporan Jum'at, dan integrasi otomatis dengan Google Sheets.
+*   **Manajemen Keuangan**: Laporan infaq rutin, laporan Jum'at, Ramadhan (termasuk import Ta'jil Excel `.xlsx`), dan integrasi otomatis dengan Google Sheets.
 *   **Mode Khusus**:
-    *   **Mode Jum'at**: Informasi Khotib, Imam, dan Muadzin.
-    *   **Mode Ramadhan**: Jadwal Tarawih, Takjil, dan laporan kas Ramadhan.
+    *   **Mode Jum'at**: Informasi Khotib, Imam, Muadzin, dan kas Jum'at.
+    *   **Mode Ramadhan**: Jadwal Tarawih, Ceramah Tarawih, Ta'jil, Sirine, dan laporan kas Ramadhan.
     *   **Mode Hari Raya**: Slideshow Idul Fitri & Idul Adha serta panitia Qurban.
-*   **Remote Control & Keamanan**: Panel kontrol berbasis web yang diamankan dengan token dan Rate Limiting untuk mencegah akses tidak sah.
+*   **Remote Control & Keamanan**: Panel kontrol PWA berbasis web (port `1421`) yang diamankan dengan Bearer Token dan Rate Limiting, serta proteksi PIN multi-role.
 
 ---
 
 ## 🖥️ Persyaratan Sistem
 
-*   **Perangkat**: Mini PC (Intel NUC, Beelink, dll), Stick PC, atau TV Box berbasis Android.
-*   **OS**: Windows 10/11, Linux (Debian/Ubuntu), atau Android.
-*   **Hardware Tambahan**: Board Relay (untuk kontrol speaker), IP Camera (ONVIF/MJPEG).
+*   **Perangkat**: Mini PC (Intel NUC, Beelink, dll), Stick PC, Laptop, atau Desktop PC.
+*   **OS**: **Linux** (Debian/Ubuntu/Fedora), **Windows 10/11**, atau **macOS**.
+*   **Hardware Tambahan (Opsional)**: Board Relay (USB Serial / WiFi), IP Camera (ONVIF/MJPEG).
 
 ---
 

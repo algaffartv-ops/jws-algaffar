@@ -8,7 +8,7 @@
 
 import { useState, useEffect, useRef, useMemo, memo, useCallback } from 'react';
 import { useSettings, useRuntimeState } from '../../../../contexts/AppStateContext';
-import { DEFAULT_TEXT_STYLE, DEFAULT_SLIDE_SETTINGS } from '../../../../types/appState';
+import { DEFAULT_TEXT_STYLE, DEFAULT_SLIDE_SETTINGS, resolveActiveSlideshowGroup } from '../../../../types/appState';
 import { preloadAssets } from '../../../../utils/assetManager';
 
 import TextSlide from './TextSlide';
@@ -129,13 +129,22 @@ const Slide = ({ now }: SlideProps) => {
         return () => observer.disconnect();
     }, []);
 
+    const activeStandbyGroup = useMemo(
+        () => resolveActiveSlideshowGroup(settings.slideshowGroups, currentState),
+        [settings.slideshowGroups, currentState]
+    );
+
     const enabledSlides = useMemo(() => {
-        return (slideSettings.slides || []).filter(s =>
-            s.enabled &&
-            s.showInArea !== false &&
-            ['text', 'image', 'video', 'live', 'analog_clock', 'welcome', 'qr_infaq', 'qr_finance', 'qr_jumat', 'online_finance'].includes(s.type)
-        );
-    }, [slideSettings.slides]);
+        return (slideSettings.slides || []).filter(s => {
+            if (!s.enabled) return false;
+            if (activeStandbyGroup && activeStandbyGroup.slideIds.length > 0) {
+                if (!activeStandbyGroup.slideIds.includes(s.id)) return false;
+            } else if (s.showInArea === false) {
+                return false;
+            }
+            return ['text', 'image', 'video', 'live', 'analog_clock', 'welcome', 'qr_infaq', 'qr_finance', 'qr_jumat', 'online_finance'].includes(s.type);
+        });
+    }, [slideSettings.slides, activeStandbyGroup]);
 
     // Sync index if slides change
     useEffect(() => {

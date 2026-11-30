@@ -14,6 +14,16 @@ export interface FastingInfo {
     type: 'today' | 'tomorrow';
     date: Date;
     description?: string;
+    isForbidden?: boolean;
+    isSunnah?: boolean;
+}
+
+export interface DetailedFastingDayStatus {
+    isFasting: boolean;
+    isForbidden: boolean;
+    title: string;
+    description: string;
+    isSunnah: boolean;
 }
 
 import { IslamicEventItem, DEFAULT_ISLAMIC_EVENTS } from '../types/appState';
@@ -117,72 +127,172 @@ export const toHijri = (date: Date, adjustment: number = 0): HijriDate => {
 };
 
 /**
- * Check for Sunnah Fasting (Puasa Sunnah)
- * Returns structured object or null
+ * Check whether a Hijri date is strictly forbidden for fasting (Haram Berpuasa):
+ * - 1 Syawal (Hari Raya Idul Fitri)
+ * - 10 Dzulhijjah (Hari Raya Idul Adha)
+ * - 11, 12, 13 Dzulhijjah (Hari Tasyrik)
  */
-export const getFastingInfo = (date: Date, adjustment: number = 0): FastingInfo | null => {
-    const dayOfWeek = date.getDay(); // 0 = Sunday, 1 = Monday, ...
-    const hijri = toHijri(date, adjustment);
-
-    // 1. Check Today
-    // Puasa Senin & Kamis
-    if (dayOfWeek === 1) return { name: "Puasa Sunnah Senin", type: 'today', date: date, description: "Sunnah Muakkad" };
-    if (dayOfWeek === 4) return { name: "Puasa Sunnah Kamis", type: 'today', date: date, description: "Sunnah Muakkad" };
-
-    // Ayyamul Bidh (13, 14, 15)
-    // Kecuali hari Tasyrik (11,12,13 Dzulhijjah) -> Haram Puasa
-    if (hijri.month === 12 && [11, 12, 13].includes(hijri.day)) {
-        // Haram puasa, return null strictly
-    } else if ([13, 14, 15].includes(hijri.day)) {
+export const isForbiddenFastingDay = (hijri: HijriDate): { forbidden: boolean; title?: string; description?: string } => {
+    if (hijri.month === 10 && hijri.day === 1) {
         return {
-            name: `Puasa Ayyamul Bidh`,
-            type: 'today',
-            date: date,
-            description: `${hijri.day} ${hijri.monthName}`
+            forbidden: true,
+            title: 'Hari Raya Idul Fitri',
+            description: 'Diharamkan berpuasa pada 1 Syawal (Hari Raya Idul Fitri).'
+        };
+    }
+    if (hijri.month === 12 && hijri.day === 10) {
+        return {
+            forbidden: true,
+            title: 'Hari Raya Idul Adha',
+            description: 'Diharamkan berpuasa pada 10 Dzulhijjah (Hari Raya Idul Adha).'
+        };
+    }
+    if (hijri.month === 12 && [11, 12, 13].includes(hijri.day)) {
+        return {
+            forbidden: true,
+            title: `Hari Tasyrik (${hijri.day} Dzulhijjah)`,
+            description: 'Diharamkan berpuasa pada Hari Tasyrik (11, 12, 13 Dzulhijjah).'
+        };
+    }
+    return { forbidden: false };
+};
+
+/**
+ * Evaluate detailed fasting status (Wajib, Sunnah, or Haram) for a single date.
+ * Mirrors HijriCalculator.evaluateSingleDayFasting in alGaffar_tv.
+ */
+export const evaluateSingleDayFasting = (date: Date, adjustment: number = 0): DetailedFastingDayStatus => {
+    const hijri = toHijri(date, adjustment);
+    const dayOfWeek = date.getDay(); // 0 = Sunday, 1 = Monday, 4 = Thursday
+
+    // 1. Forbidden fasting days (Haram berpuasa) - overrides ALL sunnah fasts including Senin/Kamis
+    const forbidden = isForbiddenFastingDay(hijri);
+    if (forbidden.forbidden) {
+        return {
+            isFasting: false,
+            isForbidden: true,
+            title: forbidden.title || 'Hari Haram Berpuasa',
+            description: forbidden.description || 'Diharamkan berpuasa pada hari ini.',
+            isSunnah: false
         };
     }
 
-    // Puasa 6 Hari Syawal (2-7 Syawal)
+    // 2. Ramadhan Wajib Fasting
+    if (hijri.month === 9) {
+        return {
+            isFasting: true,
+            isForbidden: false,
+            title: `Puasa Ramadhan (Hari ke-${hijri.day})`,
+            description: `Ibadah Puasa Wajib Bulan Suci Ramadhan ${hijri.year} H`,
+            isSunnah: false
+        };
+    }
+
+    // 3. Major Annual Sunnah Fasts
+    if (hijri.month === 12 && hijri.day === 9) {
+        return {
+            isFasting: true,
+            isForbidden: false,
+            title: 'Puasa Arafah',
+            description: '9 Dzulhijjah — Menghapus dosa setahun yang lalu dan yang akan datang',
+            isSunnah: true
+        };
+    }
+    if (hijri.month === 12 && hijri.day === 8) {
+        return {
+            isFasting: true,
+            isForbidden: false,
+            title: 'Puasa Tarwiyah',
+            description: '8 Dzulhijjah — Amalan sunnah menjelang Hari Arafah',
+            isSunnah: true
+        };
+    }
+    if (hijri.month === 1 && hijri.day === 9) {
+        return {
+            isFasting: true,
+            isForbidden: false,
+            title: "Puasa Tasu'a",
+            description: '9 Muharram — Puasa sunnah mengiringi Hari Asyura',
+            isSunnah: true
+        };
+    }
+    if (hijri.month === 1 && hijri.day === 10) {
+        return {
+            isFasting: true,
+            isForbidden: false,
+            title: 'Puasa Asyura',
+            description: '10 Muharram — Menghapus dosa setahun yang telah lalu',
+            isSunnah: true
+        };
+    }
+
+    // 4. Puasa 6 Hari Syawal (2-7 Syawal)
     if (hijri.month === 10 && hijri.day >= 2 && hijri.day <= 7) {
         return {
-            name: "Puasa 6 Hari Syawal",
+            isFasting: true,
+            isForbidden: false,
+            title: 'Puasa 6 Hari Syawal',
+            description: `Sunnah Syawal — ${hijri.day} ${hijri.monthName}`,
+            isSunnah: true
+        };
+    }
+
+    // 5. Senin - Kamis & Ayyamul Bidh (13, 14, 15)
+    const reasons: string[] = [];
+    if (dayOfWeek === 1) reasons.push('Puasa Sunnah Senin');
+    else if (dayOfWeek === 4) reasons.push('Puasa Sunnah Kamis');
+    if ([13, 14, 15].includes(hijri.day)) reasons.push('Puasa Ayyamul Bidh');
+
+    if (reasons.length > 0) {
+        return {
+            isFasting: true,
+            isForbidden: false,
+            title: reasons.join(' & '),
+            description: `${hijri.day} ${hijri.monthName} — Sunnah Muakkad`,
+            isSunnah: true
+        };
+    }
+
+    return {
+        isFasting: false,
+        isForbidden: false,
+        title: '',
+        description: '',
+        isSunnah: false
+    };
+};
+
+/**
+ * Check for Sunnah Fasting (Puasa Sunnah)
+ * Returns structured object or null. Strictly blocks Hari Haram Berpuasa.
+ */
+export const getFastingInfo = (date: Date, adjustment: number = 0): FastingInfo | null => {
+    // 1. Check Today
+    const todayStatus = evaluateSingleDayFasting(date, adjustment);
+    if (todayStatus.isFasting && todayStatus.isSunnah) {
+        return {
+            name: todayStatus.title,
             type: 'today',
-            date: date,
-            description: "Sunnah Syawal"
+            date,
+            description: todayStatus.description,
+            isForbidden: false,
+            isSunnah: true
         };
     }
 
     // 2. Check Tomorrow (Besok)
     const tomorrow = new Date(date);
     tomorrow.setDate(date.getDate() + 1);
-    const hijriTomorrow = toHijri(tomorrow, adjustment);
-    const tomorrowDay = tomorrow.getDay();
-
-    // Check Tasyrik for tomorrow first (if tomorrow is Tasyrik, don't recommend fasting)
-    const isTomorrowTasyrik = hijriTomorrow.month === 12 && [11, 12, 13].includes(hijriTomorrow.day);
-
-    if (!isTomorrowTasyrik) {
-        // Check Puasa 6 Hari Syawal for Tomorrow
-        if (hijriTomorrow.month === 10 && hijriTomorrow.day >= 2 && hijriTomorrow.day <= 7) {
-            return {
-                name: "Puasa 6 Hari Syawal",
-                type: 'tomorrow',
-                date: tomorrow,
-                description: "Sunnah Syawal"
-            };
-        }
-
-        if ([13, 14, 15].includes(hijriTomorrow.day)) {
-            return {
-                name: `Puasa Ayyamul Bidh`,
-                type: 'tomorrow', // Will be displayed as "Besok"
-                date: tomorrow,
-                description: `${hijriTomorrow.day} ${hijriTomorrow.monthName}`
-            };
-        }
-
-        if (tomorrowDay === 1) return { name: "Puasa Sunnah Senin", type: 'tomorrow', date: tomorrow, description: "Sunnah Muakkad" };
-        if (tomorrowDay === 4) return { name: "Puasa Sunnah Kamis", type: 'tomorrow', date: tomorrow, description: "Sunnah Muakkad" };
+    const tomorrowStatus = evaluateSingleDayFasting(tomorrow, adjustment);
+    if (tomorrowStatus.isFasting && tomorrowStatus.isSunnah) {
+        return {
+            name: tomorrowStatus.title,
+            type: 'tomorrow',
+            date: tomorrow,
+            description: tomorrowStatus.description,
+            isForbidden: false,
+            isSunnah: true
+        };
     }
 
     return null;

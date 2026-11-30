@@ -357,35 +357,40 @@ const JumatSettingsForm = memo(() => {
 
     return (
         <div className="h-full flex flex-col">
-            {/* Sub-tabs */}
-            <div className="flex gap-2 mb-6 p-1 bg-[var(--color-bg-secondary)] rounded-xl w-fit">
-                {tabs.map(tab => {
-                    const Icon = tab.icon;
-                    return (
-                        <button
-                            key={tab.id}
-                            onClick={() => setSubTab(tab.id as any)}
-                            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold transition-all ${subTab === tab.id
-                                ? 'bg-[var(--color-accent)] text-[var(--color-accent-content)] shadow-md'
-                                : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
-                                }`}
-                        >
-                            <Icon className="w-4 h-4" />
-                            {tab.label}
-                        </button>
-                    )
-                })}
-            </div>
+            {/* Sub-tabs (only shown when Mode Jum'at is enabled) */}
+            {jumat.enabled && (
+                <div className="flex gap-2 mb-6 p-1 bg-[var(--color-bg-secondary)] rounded-xl w-fit">
+                    {tabs.map(tab => {
+                        const Icon = tab.icon;
+                        return (
+                            <button
+                                key={tab.id}
+                                onClick={() => setSubTab(tab.id as any)}
+                                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold transition-all ${subTab === tab.id
+                                    ? 'bg-[var(--color-accent)] text-[var(--color-accent-content)] shadow-md'
+                                    : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
+                                    }`}
+                            >
+                                <Icon className="w-4 h-4" />
+                                {tab.label}
+                            </button>
+                        )
+                    })}
+                </div>
+            )}
 
             <div className="flex-1 overflow-y-auto pr-2">
-                {subTab === 'general' && (
+                {(!jumat.enabled || subTab === 'general') && (
                     <div className="space-y-4 animate-fade-in">
                         <section className="space-y-4">
                             <h3 className="text-xl font-bold text-[var(--color-text-primary)]">Status Mode Jum'at</h3>
                             <div className="bg-[var(--color-bg-secondary)] p-6 rounded-2xl border border-[var(--color-border)]">
                                 <Toggle
                                     enabled={jumat.enabled}
-                                    onChange={(v) => updateJumat({ enabled: v })}
+                                    onChange={(v) => {
+                                        updateJumat({ enabled: v });
+                                        if (!v) setSubTab('general');
+                                    }}
                                     label={jumat.enabled ? "Mode Jum'at AKTIF" : "Mode Jum'at NON-AKTIF"}
                                 />
                                 <p className="mt-4 text-xs text-[var(--color-text-secondary)] leading-relaxed italic">
@@ -394,29 +399,31 @@ const JumatSettingsForm = memo(() => {
                             </div>
                         </section>
 
-                        <section className="space-y-4">
-                            <h3 className="text-xl font-bold text-[var(--color-text-primary)]">Pengaturan Waktu</h3>
-                            <div className="bg-[var(--color-bg-secondary)] p-6 rounded-2xl border border-[var(--color-border)] space-y-4">
-                                <DebouncedNumberInput
-                                    label="Persiapan (Waktu Jum'at)"
-                                    value={jumat.waktuJumatDuration}
-                                    onChange={(v) => updateJumat({ waktuJumatDuration: v })}
-                                    min={5} max={60}
-                                />
-                                <DebouncedNumberInput
-                                    label="Khutbah"
-                                    value={jumat.khutbahDuration}
-                                    onChange={(v) => updateJumat({ khutbahDuration: v })}
-                                    min={10} max={60}
-                                />
-                                <DebouncedNumberInput
-                                    label="Sholat Jum'at"
-                                    value={jumat.sholatJumatDuration}
-                                    onChange={(v) => updateJumat({ sholatJumatDuration: v })}
-                                    min={10} max={60}
-                                />
-                            </div>
-                        </section>
+                        {jumat.enabled && (
+                            <section className="space-y-4">
+                                <h3 className="text-xl font-bold text-[var(--color-text-primary)]">Pengaturan Waktu</h3>
+                                <div className="bg-[var(--color-bg-secondary)] p-6 rounded-2xl border border-[var(--color-border)] space-y-4">
+                                    <DebouncedNumberInput
+                                        label="Persiapan (Waktu Jum'at)"
+                                        value={jumat.waktuJumatDuration}
+                                        onChange={(v) => updateJumat({ waktuJumatDuration: v })}
+                                        min={5} max={60}
+                                    />
+                                    <DebouncedNumberInput
+                                        label="Khutbah"
+                                        value={jumat.khutbahDuration}
+                                        onChange={(v) => updateJumat({ khutbahDuration: v })}
+                                        min={10} max={60}
+                                    />
+                                    <DebouncedNumberInput
+                                        label="Sholat Jum'at"
+                                        value={jumat.sholatJumatDuration}
+                                        onChange={(v) => updateJumat({ sholatJumatDuration: v })}
+                                        min={10} max={60}
+                                    />
+                                </div>
+                            </section>
+                        )}
 
                         <section className="space-y-4">
                             <h3 className="text-xl font-bold text-[var(--color-text-primary)]">Custom Message Overlay</h3>

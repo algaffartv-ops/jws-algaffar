@@ -1,7 +1,7 @@
 import { memo, useCallback } from 'react';
 import { 
     Radio, Video, Clock, ExternalLink, Plus, Trash2, Play, Square, 
-    RotateCcw, Tv, Youtube, Sparkles 
+    RotateCcw, Tv, Sparkles 
 } from 'lucide-react';
 import { useAppState } from '../../contexts/AppStateContext';
 import { 
@@ -53,16 +53,15 @@ const LiveSettingsForm = memo(() => {
         }));
     }, [setSettings]);
 
-    // Update Presets
-    const updatePresets = useCallback((makkahId?: string, madinahId?: string) => {
+    // Update Presets (YouTube ID & HLS .m3u8)
+    const updatePresets = useCallback((updates: Partial<typeof presets>) => {
         setSettings((prev: AppStateSettings) => ({
             ...prev,
             liveMode: {
                 ...prev.liveMode,
                 presets: {
                     ...prev.liveMode.presets,
-                    ...(makkahId !== undefined ? { makkahId } : {}),
-                    ...(madinahId !== undefined ? { madinahId } : {})
+                    ...updates
                 }
             }
         }));
@@ -82,14 +81,18 @@ const LiveSettingsForm = memo(() => {
         }));
     }, [setSettings]);
 
-    // Resolve active direct live video ID
+    // Resolve active direct live video source (HLS .m3u8 prioritized if filled, else YouTube ID)
     const resolveDirectVideoId = useCallback(() => {
         if (directLive.channelType === 'madinah') {
+            if (presets.madinahHlsUrl?.trim()) return presets.madinahHlsUrl.trim();
             return extractYouTubeId(presets.madinahId) || DEFAULT_LIVE_PRESETS.madinahId;
         }
         if (directLive.channelType === 'custom') {
+            if (directLive.customHlsUrl?.trim()) return directLive.customHlsUrl.trim();
+            if (/^https?:\/\/.+\.m3u8/i.test(directLive.customId || '')) return directLive.customId.trim();
             return extractYouTubeId(directLive.customId);
         }
+        if (presets.makkahHlsUrl?.trim()) return presets.makkahHlsUrl.trim();
         return extractYouTubeId(presets.makkahId) || DEFAULT_LIVE_PRESETS.makkahId;
     }, [directLive, presets]);
 
@@ -285,23 +288,123 @@ const LiveSettingsForm = memo(() => {
                                 </button>
                             </div>
 
-                            {directLive.channelType === 'custom' && (
-                                <div className="mt-3 p-4 bg-[var(--color-bg-primary)] rounded-2xl border border-[var(--color-border)] space-y-2 animate-slide-up">
-                                    <label className="text-[10px] font-bold text-[var(--color-text-secondary)] uppercase">
-                                        Masukkan Link YouTube atau Video ID Kustom:
-                                    </label>
-                                    <input
-                                        type="text"
-                                        value={directLive.customId || ''}
-                                        onChange={(e) => updateDirectLive({ customId: e.target.value })}
-                                        placeholder="Contoh: https://www.youtube.com/watch?v=... atau Video ID"
-                                        className="w-full bg-[var(--color-bg-secondary)] px-4 py-2.5 rounded-xl border border-[var(--color-border)] text-sm font-mono focus:border-blue-500 outline-none transition-all"
-                                    />
-                                    {directLive.customId && (
-                                        <p className="text-[11px] text-blue-400 font-mono">
-                                            ID Terdeteksi: <strong>{extractYouTubeId(directLive.customId)}</strong>
+                            {directLive.channelType === 'makkah' && (
+                                <div className="mt-3 p-4 bg-[var(--color-bg-primary)] rounded-2xl border border-emerald-500/30 space-y-3 animate-slide-up">
+                                    <div className="space-y-1.5">
+                                        <div className="flex items-center justify-between">
+                                            <label className="text-[11px] font-black text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
+                                                🕋 Link / ID Video YouTube — Makkah Live:
+                                            </label>
+                                            <button
+                                                type="button"
+                                                onClick={() => updatePresets({ makkahId: DEFAULT_LIVE_PRESETS.makkahId, makkahHlsUrl: '' })}
+                                                className="text-[11px] text-[var(--color-text-secondary)] hover:text-emerald-400 flex items-center gap-1 transition-colors"
+                                                title="Kembalikan ke default"
+                                            >
+                                                <RotateCcw className="w-3 h-3" />
+                                                Reset Default
+                                            </button>
+                                        </div>
+                                        <input
+                                            type="text"
+                                            value={presets.makkahId || ''}
+                                            onChange={(e) => updatePresets({ makkahId: e.target.value })}
+                                            placeholder="Contoh: https://www.youtube.com/watch?v=... atau Video ID"
+                                            className="w-full bg-[var(--color-bg-secondary)] px-4 py-2.5 rounded-xl border border-[var(--color-border)] text-sm font-mono focus:border-emerald-500 outline-none transition-all"
+                                        />
+                                        <p className="text-[11px] text-[var(--color-text-secondary)] font-mono">
+                                            ID YouTube Aktif: <strong className="text-emerald-400">{extractYouTubeId(presets.makkahId) || '-'}</strong>
                                         </p>
-                                    )}
+                                    </div>
+                                    <div className="space-y-1.5 pt-2 border-t border-[var(--color-border)]">
+                                        <label className="text-[11px] font-black text-sky-400 uppercase tracking-wider block">
+                                            📡 URL Stream HLS (.m3u8) — Makkah Live (Opsional / Prioritas):
+                                        </label>
+                                        <input
+                                            type="text"
+                                            value={presets.makkahHlsUrl || ''}
+                                            onChange={(e) => updatePresets({ makkahHlsUrl: e.target.value })}
+                                            placeholder="https://.../makkah.m3u8 (kosongkan jika pakai YouTube)"
+                                            className="w-full bg-[var(--color-bg-secondary)] px-4 py-2.5 rounded-xl border border-[var(--color-border)] text-sm font-mono focus:border-sky-500 outline-none transition-all"
+                                        />
+                                    </div>
+                                </div>
+                            )}
+
+                            {directLive.channelType === 'madinah' && (
+                                <div className="mt-3 p-4 bg-[var(--color-bg-primary)] rounded-2xl border border-teal-500/30 space-y-3 animate-slide-up">
+                                    <div className="space-y-1.5">
+                                        <div className="flex items-center justify-between">
+                                            <label className="text-[11px] font-black text-teal-400 uppercase tracking-wider flex items-center gap-1.5">
+                                                🕌 Link / ID Video YouTube — Madinah Live:
+                                            </label>
+                                            <button
+                                                type="button"
+                                                onClick={() => updatePresets({ madinahId: DEFAULT_LIVE_PRESETS.madinahId, madinahHlsUrl: '' })}
+                                                className="text-[11px] text-[var(--color-text-secondary)] hover:text-teal-400 flex items-center gap-1 transition-colors"
+                                                title="Kembalikan ke default"
+                                            >
+                                                <RotateCcw className="w-3 h-3" />
+                                                Reset Default
+                                            </button>
+                                        </div>
+                                        <input
+                                            type="text"
+                                            value={presets.madinahId || ''}
+                                            onChange={(e) => updatePresets({ madinahId: e.target.value })}
+                                            placeholder="Contoh: https://www.youtube.com/watch?v=... atau Video ID"
+                                            className="w-full bg-[var(--color-bg-secondary)] px-4 py-2.5 rounded-xl border border-[var(--color-border)] text-sm font-mono focus:border-teal-500 outline-none transition-all"
+                                        />
+                                        <p className="text-[11px] text-[var(--color-text-secondary)] font-mono">
+                                            ID YouTube Aktif: <strong className="text-teal-400">{extractYouTubeId(presets.madinahId) || '-'}</strong>
+                                        </p>
+                                    </div>
+                                    <div className="space-y-1.5 pt-2 border-t border-[var(--color-border)]">
+                                        <label className="text-[11px] font-black text-sky-400 uppercase tracking-wider block">
+                                            📡 URL Stream HLS (.m3u8) — Madinah Live (Opsional / Prioritas):
+                                        </label>
+                                        <input
+                                            type="text"
+                                            value={presets.madinahHlsUrl || ''}
+                                            onChange={(e) => updatePresets({ madinahHlsUrl: e.target.value })}
+                                            placeholder="https://.../madinah.m3u8 (kosongkan jika pakai YouTube)"
+                                            className="w-full bg-[var(--color-bg-secondary)] px-4 py-2.5 rounded-xl border border-[var(--color-border)] text-sm font-mono focus:border-sky-500 outline-none transition-all"
+                                        />
+                                    </div>
+                                </div>
+                            )}
+
+                            {directLive.channelType === 'custom' && (
+                                <div className="mt-3 p-4 bg-[var(--color-bg-primary)] rounded-2xl border border-blue-500/30 space-y-3 animate-slide-up">
+                                    <div className="space-y-1.5">
+                                        <label className="text-[11px] font-black text-blue-400 uppercase tracking-wider block">
+                                            Link / ID Video YouTube — Kustom:
+                                        </label>
+                                        <input
+                                            type="text"
+                                            value={directLive.customId || ''}
+                                            onChange={(e) => updateDirectLive({ customId: e.target.value })}
+                                            placeholder="Contoh: https://www.youtube.com/watch?v=... atau Video ID"
+                                            className="w-full bg-[var(--color-bg-secondary)] px-4 py-2.5 rounded-xl border border-[var(--color-border)] text-sm font-mono focus:border-blue-500 outline-none transition-all"
+                                        />
+                                        {directLive.customId && (
+                                            <p className="text-[11px] text-blue-400 font-mono">
+                                                ID Terdeteksi: <strong>{extractYouTubeId(directLive.customId)}</strong>
+                                            </p>
+                                        )}
+                                    </div>
+                                    <div className="space-y-1.5 pt-2 border-t border-[var(--color-border)]">
+                                        <label className="text-[11px] font-black text-sky-400 uppercase tracking-wider block">
+                                            📡 URL Stream HLS (.m3u8) — Kustom (Opsional / Prioritas):
+                                        </label>
+                                        <input
+                                            type="text"
+                                            value={directLive.customHlsUrl || ''}
+                                            onChange={(e) => updateDirectLive({ customHlsUrl: e.target.value })}
+                                            placeholder="https://.../stream.m3u8 (kosongkan jika pakai YouTube)"
+                                            className="w-full bg-[var(--color-bg-secondary)] px-4 py-2.5 rounded-xl border border-[var(--color-border)] text-sm font-mono focus:border-sky-500 outline-none transition-all"
+                                        />
+                                    </div>
                                 </div>
                             )}
                         </div>
@@ -368,83 +471,6 @@ const LiveSettingsForm = memo(() => {
                                         Mulai Putar Langsung
                                     </button>
                                 )}
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* CARD 2: KONFIGURASI PRESET ID VIDEO YOUTUBE (MAKKAH & MADINAH) */}
-                    <div className="bg-[var(--color-bg-secondary)] border border-[var(--color-border)] rounded-3xl p-6 sm:p-7 space-y-6 shadow-sm">
-                        <div className="flex items-center justify-between border-b border-[var(--color-border)] pb-4">
-                            <div className="flex items-center gap-3">
-                                <div className="w-10 h-10 rounded-2xl bg-red-500/10 text-red-500 flex items-center justify-center font-bold">
-                                    <Youtube className="w-5 h-5" />
-                                </div>
-                                <div>
-                                    <h4 className="text-base font-black text-[var(--color-text-primary)]">
-                                        Sumber Video Live (Preset)
-                                    </h4>
-                                    <p className="text-xs text-[var(--color-text-secondary)]">
-                                        Atur ID Video / link YouTube resmi Makkah & Madinah.
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            {/* Makkah Live Preset */}
-                            <div className="p-4 rounded-2xl bg-[var(--color-bg-primary)] border border-[var(--color-border)] space-y-2.5">
-                                <div className="flex items-center justify-between">
-                                    <span className="text-xs font-black uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
-                                        🕋 Makkah Live
-                                    </span>
-                                    <button
-                                        type="button"
-                                        onClick={() => updatePresets(DEFAULT_LIVE_PRESETS.makkahId, undefined)}
-                                        className="text-[10px] text-[var(--color-text-secondary)] hover:text-emerald-400 flex items-center gap-1 transition-colors"
-                                        title="Kembalikan ke default"
-                                    >
-                                        <RotateCcw className="w-3 h-3" />
-                                        Reset
-                                    </button>
-                                </div>
-                                <input
-                                    type="text"
-                                    value={presets.makkahId || ''}
-                                    onChange={(e) => updatePresets(e.target.value, undefined)}
-                                    placeholder="ID Video / URL YouTube..."
-                                    className="w-full bg-[var(--color-bg-secondary)] px-3 py-2 rounded-xl border border-[var(--color-border)] text-xs font-mono focus:border-emerald-500 outline-none transition-all"
-                                />
-                                <p className="text-[10px] text-[var(--color-text-secondary)] font-mono truncate">
-                                    ID Aktif: <strong className="text-emerald-400">{extractYouTubeId(presets.makkahId) || '-'}</strong>
-                                </p>
-                            </div>
-
-                            {/* Madinah Live Preset */}
-                            <div className="p-4 rounded-2xl bg-[var(--color-bg-primary)] border border-[var(--color-border)] space-y-2.5">
-                                <div className="flex items-center justify-between">
-                                    <span className="text-xs font-black uppercase tracking-wider text-teal-400 flex items-center gap-1.5">
-                                        🕌 Madinah Live
-                                    </span>
-                                    <button
-                                        type="button"
-                                        onClick={() => updatePresets(undefined, DEFAULT_LIVE_PRESETS.madinahId)}
-                                        className="text-[10px] text-[var(--color-text-secondary)] hover:text-teal-400 flex items-center gap-1 transition-colors"
-                                        title="Kembalikan ke default"
-                                    >
-                                        <RotateCcw className="w-3 h-3" />
-                                        Reset
-                                    </button>
-                                </div>
-                                <input
-                                    type="text"
-                                    value={presets.madinahId || ''}
-                                    onChange={(e) => updatePresets(undefined, e.target.value)}
-                                    placeholder="ID Video / URL YouTube..."
-                                    className="w-full bg-[var(--color-bg-secondary)] px-3 py-2 rounded-xl border border-[var(--color-border)] text-xs font-mono focus:border-teal-500 outline-none transition-all"
-                                />
-                                <p className="text-[10px] text-[var(--color-text-secondary)] font-mono truncate">
-                                    ID Aktif: <strong className="text-teal-400">{extractYouTubeId(presets.madinahId) || '-'}</strong>
-                                </p>
                             </div>
                         </div>
                     </div>

@@ -325,35 +325,40 @@ const RamadhanSettingsForm = () => {
 
     return (
         <div className="h-full flex flex-col">
-            {/* Sub-tabs */}
-            <div className="flex gap-2 mb-6 p-1 bg-[var(--color-bg-secondary)] rounded-xl w-fit flex-wrap">
-                {tabs.map(tab => {
-                    const Icon = tab.icon;
-                    // Hide Keuangan tab if Malam 1 and NOT Laporan Akhir
-                    if (tab.id === 'keuangan' && ramadhan.keuangan.malamKe === 1 && !ramadhan.isLaporanAkhir) return null;
+            {/* Sub-tabs (only shown when Ramadhan mode is enabled) */}
+            {ramadhan.isRamadhan && (
+                <div className="flex gap-2 mb-6 p-1 bg-[var(--color-bg-secondary)] rounded-xl w-fit flex-wrap">
+                    {tabs.map(tab => {
+                        const Icon = tab.icon;
+                        // Hide Keuangan tab if Malam 1 and NOT Laporan Akhir
+                        if (tab.id === 'keuangan' && ramadhan.keuangan.malamKe === 1 && !ramadhan.isLaporanAkhir) return null;
 
-                    return (
-                        <button key={tab.id} onClick={() => setSubTab(tab.id)}
-                            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold transition-all ${subTab === tab.id
-                                ? 'bg-[var(--color-accent)] text-[var(--color-accent-content)] shadow-md'
-                                : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
-                                }`}>
-                            <Icon className="w-4 h-4" />
-                            {tab.label}
-                        </button>
-                    );
-                })}
-            </div>
+                        return (
+                            <button key={tab.id} onClick={() => setSubTab(tab.id)}
+                                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold transition-all ${subTab === tab.id
+                                    ? 'bg-[var(--color-accent)] text-[var(--color-accent-content)] shadow-md'
+                                    : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
+                                    }`}>
+                                <Icon className="w-4 h-4" />
+                                {tab.label}
+                            </button>
+                        );
+                    })}
+                </div>
+            )}
 
             <div className="flex-1 overflow-y-auto pr-2">
                 {/* Toggle Tab */}
-                {subTab === 'toggle' && (
+                {(!ramadhan.isRamadhan || subTab === 'toggle') && (
                     <div className="space-y-4">
                         <h3 className="text-xl font-bold text-[var(--color-text-primary)]">Mode Ramadhan</h3>
                         <div className="bg-[var(--color-bg-secondary)] p-6 rounded-2xl border border-[var(--color-border)] space-y-6">
                             <Toggle
                                 enabled={ramadhan.isRamadhan}
-                                onChange={(v) => updateRamadhan({ isRamadhan: v })}
+                                onChange={(v) => {
+                                    updateRamadhan({ isRamadhan: v });
+                                    if (!v) setSubTab('toggle');
+                                }}
                                 label={ramadhan.isRamadhan ? 'Ramadhan Mode AKTIF' : 'Ramadhan Mode NONAKTIF'}
                             />
 

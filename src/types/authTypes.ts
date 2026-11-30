@@ -21,11 +21,11 @@ export interface UserAccount {
  * Settings tab IDs (must match SettingsModal Tab type)
  */
 export type SettingsTab =
-    | 'brand' | 'themes' | 'layout'
-    | 'prayer' | 'audio' | 'state'
+    | 'brand' | 'masjidQr' | 'onlineFinance' | 'themes' | 'layout' | 'clock'
+    | 'prayer' | 'audio' | 'customAudio' | 'state'
     | 'overlayText' | 'info' | 'slides' | 'media'
     | 'jumat' | 'ramadhan' | 'idulFitri' | 'idulAdha'
-    | 'switches' | 'network' | 'remote_help' | 'backup'
+    | 'live' | 'switches' | 'network' | 'remote_help' | 'backup' | 'logs'
     | 'standbySlideshow'
     | 'userManagement';
 

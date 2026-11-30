@@ -5,6 +5,8 @@ import {
 } from 'lucide-react';
 import { useAppState } from '../../contexts/AppStateContext';
 import { useToast } from '../../contexts/ToastContext';
+import { convertFileSrc } from '@tauri-apps/api/core';
+import { appDataDir, join } from '@tauri-apps/api/path';
 import { saveFileAsset, deleteAsset, getAssetFileUrl, loadFallbackBlobUrl, validateMediaFile, getVideoDuration } from '../../utils/assetManager';
 
 // ==================== COMPACT STEPPER ====================
@@ -137,14 +139,44 @@ const ImageCard = ({ title, description, image, onUpload, onRemove, isSaving, ba
         }
     };
 
+    // Resolve relative jws-assets/... paths to playable asset:// URLs for thumbnails
+    const [resolvedImgSrc, setResolvedImgSrc] = useState<string | undefined>(image);
+    useEffect(() => {
+        let active = true;
+        if (!image) {
+            setResolvedImgSrc(undefined);
+            return;
+        }
+        if (
+            image.startsWith('data:') ||
+            image.startsWith('http://') ||
+            image.startsWith('https://') ||
+            image.startsWith('asset:') ||
+            image.startsWith('blob:')
+        ) {
+            setResolvedImgSrc(image);
+            return;
+        }
+        (async () => {
+            try {
+                const base = await appDataDir();
+                const full = await join(base, image);
+                if (active) setResolvedImgSrc(convertFileSrc(full));
+            } catch {
+                if (active) setResolvedImgSrc(image);
+            }
+        })();
+        return () => { active = false; };
+    }, [image]);
+
     return (
         <div className="bg-[var(--color-bg-secondary)] rounded-2xl p-6 border border-[var(--color-border)] shadow-sm hover:border-[var(--color-border-hover)] transition-all">
             <div className="flex flex-col sm:flex-row items-start gap-6">
                 {/* Preview */}
                 <div className="w-full sm:w-48 h-28 bg-[var(--color-bg-primary)] border border-[var(--color-border)] rounded-xl flex items-center justify-center overflow-hidden relative group shrink-0 shadow-inner">
-                    {image ? (
+                    {resolvedImgSrc ? (
                         <img
-                            src={image}
+                            src={resolvedImgSrc}
                             alt={`${title} Preview`}
                             className="w-full h-full object-cover"
                         />
@@ -861,17 +893,19 @@ const MediaSettingsForm = () => {
 
                         {/* Controls: Duration & Toggle */}
                         <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
-                            {/* Duration Stepper */}
-                            <CompactStepper
-                                icon={<Clock className="w-4 h-4 text-[var(--color-accent)] shrink-0" />}
-                                label="Durasi"
-                                value={doaAdzanDuration}
-                                onChange={(val) => updateMedia({ doaAdzanDuration: val })}
-                                min={15}
-                                max={120}
-                                step={5}
-                                unit="detik"
-                            />
+                            {/* Duration Stepper (only shown when active) */}
+                            {doaAdzanEnabled && (
+                                <CompactStepper
+                                    icon={<Clock className="w-4 h-4 text-[var(--color-accent)] shrink-0" />}
+                                    label="Durasi"
+                                    value={doaAdzanDuration}
+                                    onChange={(val) => updateMedia({ doaAdzanDuration: val })}
+                                    min={15}
+                                    max={120}
+                                    step={5}
+                                    unit="detik"
+                                />
+                            )}
 
                             {/* Enable Toggle */}
                             <button
@@ -895,29 +929,31 @@ const MediaSettingsForm = () => {
                         </div>
                     </div>
 
-                    {/* Image Card for Do'a Setelah Adzan */}
-                    <ImageCard
-                        title="Gambar Do'a Setelah Adzan (Opsional)"
-                        description={settings.media?.doaAdzanImage 
-                            ? "Gambar kustom sedang digunakan untuk tampilan Do'a Setelah Adzan." 
-                            : "Saat ini menggunakan desain Teks Arab + Artinya bawaan sistem yang sangat elegan. Anda dapat mengunggah gambar kustom jika ingin menggantinya."
-                        }
-                        image={settings.media?.doaAdzanImage}
-                        onUpload={handleUpload('doaAdzanImage')}
-                        onRemove={handleRemove('doaAdzanImage')}
-                        isSaving={isSaving}
-                        badge={!settings.media?.doaAdzanImage ? (
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                                <CheckCircle2 className="w-3.5 h-3.5" />
-                                Teks Arab Bawaan Aktif
-                            </span>
-                        ) : (
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-500/15 text-blue-400 border border-blue-500/30">
-                                <ImageIcon className="w-3.5 h-3.5" />
-                                Gambar Kustom Aktif
-                            </span>
-                        )}
-                    />
+                    {/* Image Card for Do'a Setelah Adzan (hidden when disabled) */}
+                    {doaAdzanEnabled && (
+                        <ImageCard
+                            title="Gambar Do'a Setelah Adzan (Opsional)"
+                            description={settings.media?.doaAdzanImage 
+                                ? "Gambar kustom sedang digunakan untuk tampilan Do'a Setelah Adzan." 
+                                : "Saat ini menggunakan desain Teks Arab + Artinya bawaan sistem yang sangat elegan. Anda dapat mengunggah gambar kustom jika ingin menggantinya."
+                            }
+                            image={settings.media?.doaAdzanImage}
+                            onUpload={handleUpload('doaAdzanImage')}
+                            onRemove={handleRemove('doaAdzanImage')}
+                            isSaving={isSaving}
+                            badge={!settings.media?.doaAdzanImage ? (
+                                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                                    <CheckCircle2 className="w-3.5 h-3.5" />
+                                    Teks Arab Bawaan Aktif
+                                </span>
+                            ) : (
+                                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-500/15 text-blue-400 border border-blue-500/30">
+                                    <ImageIcon className="w-3.5 h-3.5" />
+                                    Gambar Kustom Aktif
+                                </span>
+                            )}
+                        />
+                    )}
                 </div>
 
                 {/* --- 1.2 Tartil Media Section (Switch between Slide Gambar and Video) --- */}

@@ -5,7 +5,8 @@ import InfoRotator from './InfoRotator';
 import PrayerTimesList from '../PrayerTimes/PrayerTimesList';
 import MasjidQr from '../../Utils/MasjidQr';
 import { useLayout } from '../../../contexts/LayoutContext';
-import { useRuntimeState } from '../../../contexts/AppStateContext';
+import { useRuntimeState, useSettings } from '../../../contexts/AppStateContext';
+import { getOppositeHorizontalCorner, resolveActiveSlideshowGroup } from '../../../types/appState';
 import { usePrayerTimeData } from '../../../contexts/PrayerTimeContext';
 import { AnimatePresence, motion } from 'framer-motion';
 
@@ -17,6 +18,28 @@ const MainContent = () => {
     const { prayerItems, nextPrayer } = usePrayerTimeData();
     const { currentLayout } = useLayout();
     const { currentState, activeSlideType } = useRuntimeState();
+    const { settings } = useSettings();
+
+    // Resolve active Standby SlideshowGroup HUD settings (Mode 1: Area Slideshow)
+    const activeStandbyGroup = resolveActiveSlideshowGroup(settings.slideshowGroups, currentState);
+    const standbyExtras = activeStandbyGroup?.standbyExtras;
+    const allowFloatingQr = activeStandbyGroup && standbyExtras
+        ? (standbyExtras.qrContentIds?.length || 0) > 0
+        : true;
+
+    const overlayPos = standbyExtras?.overlayPosition || settings.overlayPosition || 'bottom-left';
+    const resolvedQrPos =
+        standbyExtras?.qrPositionMode && standbyExtras.qrPositionMode !== 'auto_opposite'
+            ? standbyExtras.qrPositionMode
+            : getOppositeHorizontalCorner(overlayPos);
+    const qrPositionClass =
+        resolvedQrPos === 'top-left'
+            ? 'top-6 left-8'
+            : resolvedQrPos === 'top-right'
+            ? 'top-6 right-8'
+            : resolvedQrPos === 'bottom-left'
+            ? 'bottom-6 left-8'
+            : 'bottom-6 right-8';
     
     const isLive = currentState === 'live' || activeSlideType === 'live';
     const isQrSlide = ['qr_infaq', 'qr_finance', 'qr_jumat', 'online_finance'].includes(activeSlideType || '');
@@ -42,8 +65,8 @@ const MainContent = () => {
                             className="flex-[3] bg-[var(--color-panel-bg)] flex items-center justify-center text-white backdrop-blur-[12px] border border-[var(--color-border)] rounded-3xl p-0 h-full overflow-hidden relative shadow-2xl"
                         >
                             <Slide />
-                            {(currentState !== 'tartil' && currentState !== 'tarhim' && !isLive && !isQrSlide) && (
-                                <div className="absolute z-50 transition-all duration-700 bottom-6 right-12">
+                            {(allowFloatingQr && currentState !== 'tartil' && currentState !== 'tarhim' && !isLive && !isQrSlide) && (
+                                <div className={`absolute z-50 transition-all duration-700 ${qrPositionClass}`}>
                                     <MasjidQr />
                                 </div>
                             )}
@@ -113,8 +136,8 @@ const MainContent = () => {
                                 className="w-full bg-[var(--color-panel-bg)] flex items-center justify-center text-white backdrop-blur-[12px] border border-[var(--color-border)] rounded-3xl p-0 h-full overflow-hidden relative shadow-2xl"
                             >
                                 <Slide />
-                                {(currentState !== 'tartil' && currentState !== 'tarhim' && !isLive && !isQrSlide) && (
-                                    <div className="absolute z-50 transition-all duration-700 bottom-6 right-12">
+                                {(allowFloatingQr && currentState !== 'tartil' && currentState !== 'tarhim' && !isLive && !isQrSlide) && (
+                                    <div className={`absolute z-50 transition-all duration-700 ${qrPositionClass}`}>
                                         <MasjidQr />
                                     </div>
                                 )}

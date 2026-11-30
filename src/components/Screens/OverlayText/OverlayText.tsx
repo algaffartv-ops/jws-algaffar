@@ -1,5 +1,6 @@
 import { useState, useEffect, memo } from 'react';
 import { useSettings, useRuntimeState } from '../../../contexts/AppStateContext';
+import { resolveActiveSlideshowGroup } from '../../../types/appState';
 
 interface OverlayTextProps {
     variant?: 'footer' | 'overlay';
@@ -8,8 +9,21 @@ interface OverlayTextProps {
 const OverlayText = ({ variant = 'footer' }: OverlayTextProps) => {
     const { settings } = useSettings();
     const { currentState, activeSlideType } = useRuntimeState();
-    // Use overlayTextList for the overlay variant, fallback to overlayText for footer/compatibility
-    const overlayTextList = settings.overlayTextList || [];
+    const activeStandbyGroup = resolveActiveSlideshowGroup(settings.slideshowGroups, currentState);
+    const groupStandbyExtras = activeStandbyGroup?.standbyExtras;
+
+    // If a SlideshowGroup is active for standby, respect its standbyExtras.overlayIds
+    const overlayTextList = (() => {
+        const all = settings.overlayTextList || [];
+        if (activeStandbyGroup && groupStandbyExtras) {
+            if (!groupStandbyExtras.overlayIds || groupStandbyExtras.overlayIds.length === 0) {
+                return [];
+            }
+            const allowed = new Set(groupStandbyExtras.overlayIds);
+            return all.filter((item) => allowed.has(item.id));
+        }
+        return all;
+    })();
     const text = settings.overlayText; // Keep for backward compatibility or footer variant
 
     const [currentIndex, setCurrentIndex] = useState(0);
@@ -97,15 +111,23 @@ const OverlayText = ({ variant = 'footer' }: OverlayTextProps) => {
     }
 
     if (variant === 'overlay') {
+        const pos = groupStandbyExtras?.overlayPosition || settings.overlayPosition || 'bottom-left';
+        const isRight = pos === 'bottom-right' || pos === 'top-right';
+        const isTop = pos === 'top-left' || pos === 'top-right';
+        const posClasses = `${isTop ? 'top-4' : 'bottom-4'} ${isRight ? 'right-0' : 'left-0'}`;
+        const pillClasses = isRight
+            ? 'rounded-l-full border-y border-l pl-8 pr-6 flex-row-reverse'
+            : 'rounded-r-full border-y border-r pl-6 pr-8 flex-row';
+
         return (
-            <div className="absolute bottom-0 left-0 z-[60] pointer-events-none">
-                {/* Key forces re-render for animation trigger */}
-                <div key={currentIndex} className="animate-roll-in max-w-[80%]">
-                    <div className="bg-[var(--color-accent)]/100 border-y border-r border-[var(--color-accent)]/30 pl-6 pr-10 py-3 rounded-r-full shadow-2xl flex items-center gap-4">
-                        <p className="text-2xl md:text-3xl font-semibold text-[var(--color-accent-content)] tracking-wide text-left leading-none drop-shadow-md font-poppins uppercase tracking-widest">
+            <div className={`absolute ${posClasses} z-[60] pointer-events-none max-w-[72%]`}>
+                {/* Key forces re-render for smooth slide transition matching alGaffar_tv StaticFloatingOverlayBanner */}
+                <div key={currentIndex} className="animate-roll-in">
+                    <div className={`bg-[var(--color-accent)] border-[var(--color-accent)]/40 py-3 shadow-2xl flex items-center gap-4 ${pillClasses}`}>
+                        <p className={`text-2xl md:text-3xl font-extrabold text-[var(--color-accent-content)] tracking-wider leading-tight drop-shadow-sm font-poppins uppercase ${isRight ? 'text-right' : 'text-left'}`}>
                             {currentDisplayMessage}
                         </p>
-                        <div className="w-4.5 h-4.5 rounded-full bg-[var(--color-accent-content)] animate-pulse shadow-[0_0_10px_var(--color-accent-content)] shrink-0" />
+                        <div className="w-4 h-4 rounded-full bg-[var(--color-accent-content)] animate-pulse shadow-[0_0_10px_var(--color-accent-content)] shrink-0" />
                     </div>
                 </div>
             </div>

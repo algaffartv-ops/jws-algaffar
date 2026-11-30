@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-download-pack-asset"
+description = "Enables the download_pack_asset command to save CDN audio/image pack assets into app data."
+commands.allow = ["download_pack_asset"]

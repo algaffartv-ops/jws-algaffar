@@ -47,7 +47,7 @@ const TimeSlotEditor = ({ slot, onChange }: {
 
     return (
         <div className={`p-4 rounded-xl border-2 transition-all ${slot.enabled ? 'bg-emerald-500/10 border-emerald-500/30' : 'bg-[var(--color-bg-primary)] border-[var(--color-border)]'}`}>
-            <div className="flex items-center gap-3 mb-4">
+            <div className="flex items-center gap-3">
                 <div className={`p-2 rounded-lg ${slot.enabled ? 'bg-emerald-500/20' : 'bg-[var(--color-bg-secondary)]'}`}>
                     <Clock className={`w-5 h-5 ${slot.enabled ? 'text-emerald-400' : 'text-[var(--color-text-secondary)]'}`} />
                 </div>
@@ -60,7 +60,8 @@ const TimeSlotEditor = ({ slot, onChange }: {
                     {slot.enabled ? 'AKTIF' : 'NONAKTIF'}
                 </button>
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            {slot.enabled && (
+                <div className="grid grid-cols-2 gap-4 mt-4">
                 <div className="space-y-2">
                     <label className="text-xs text-[var(--color-text-secondary)] uppercase">Jam Mulai</label>
                     <div className="flex gap-2">
@@ -95,7 +96,8 @@ const TimeSlotEditor = ({ slot, onChange }: {
                         </select>
                     </div>
                 </div>
-            </div>
+                </div>
+            )}
         </div>
     );
 };
@@ -127,33 +129,39 @@ const IdulFitriSettingsForm = () => {
 
     return (
         <div className="h-full flex flex-col">
-            <div className="flex gap-2 mb-6 p-1 bg-[var(--color-bg-secondary)] rounded-xl w-fit flex-wrap">
-                {tabs.map(tab => {
-                    const Icon = tab.icon;
-                    return (
-                        <button key={tab.id} onClick={() => setSubTab(tab.id)}
-                            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold transition-all ${subTab === tab.id
-                                ? 'bg-[var(--color-accent)] text-[var(--color-accent-content)] shadow-md'
-                                : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
-                                }`}>
-                            <Icon className="w-4 h-4" />
-                            {tab.label}
-                        </button>
-                    );
-                })}
-            </div>
+            {idulFitri.enabled && (
+                <div className="flex gap-2 mb-6 p-1 bg-[var(--color-bg-secondary)] rounded-xl w-fit flex-wrap">
+                    {tabs.map(tab => {
+                        const Icon = tab.icon;
+                        return (
+                            <button key={tab.id} onClick={() => setSubTab(tab.id)}
+                                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold transition-all ${subTab === tab.id
+                                    ? 'bg-[var(--color-accent)] text-[var(--color-accent-content)] shadow-md'
+                                    : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
+                                    }`}>
+                                <Icon className="w-4 h-4" />
+                                {tab.label}
+                            </button>
+                        );
+                    })}
+                </div>
+            )}
 
             <div className="flex-1 overflow-y-auto pr-2">
-                {subTab === 'toggle' && (
+                {(!idulFitri.enabled || subTab === 'toggle') && (
                     <div className="space-y-4">
                         <h3 className="text-xl font-bold text-[var(--color-text-primary)]">Mode Idul Fitri</h3>
                         <div className="bg-[var(--color-bg-secondary)] p-6 rounded-2xl border border-[var(--color-border)] space-y-6">
                             <Toggle
                                 enabled={idulFitri.enabled}
-                                onChange={(v) => updateIdulFitri({ enabled: v })}
+                                onChange={(v) => {
+                                    updateIdulFitri({ enabled: v });
+                                    if (!v) setSubTab('toggle');
+                                }}
                                 label={idulFitri.enabled ? 'Idul Fitri Mode AKTIF' : 'Idul Fitri Mode NONAKTIF'}
                             />
 
+                            {idulFitri.enabled && (
                             <div className="pt-4 border-t border-[var(--color-border)] space-y-4">
                                 <h4 className="text-sm font-bold text-[var(--color-text-secondary)] uppercase tracking-wider">Jadwal Tampil</h4>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -193,11 +201,12 @@ const IdulFitriSettingsForm = () => {
                                     )}
                                 </div>
                             </div>
+                            )}
                         </div>
                     </div>
                 )}
 
-                {subTab === 'petugas' && (
+                {idulFitri.enabled && subTab === 'petugas' && (
                     <div className="space-y-4">
                         <div className="bg-[var(--color-bg-secondary)] p-6 rounded-2xl border border-[var(--color-border)] space-y-4">
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

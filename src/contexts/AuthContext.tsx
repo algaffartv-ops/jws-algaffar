@@ -3,8 +3,14 @@
  * Manages user accounts and session state via localStorage
  */
 
-import { createContext, useContext, useState, useCallback, useEffect, ReactNode } from 'react';
+import { createContext, useContext, useState, useCallback, useEffect, useRef, ReactNode } from 'react';
 import { UserAccount, UserRole, DEFAULT_USERS, hashPin, hasTabAccess, SettingsTab } from '../types/authTypes';
+import {
+    PinLockoutTracker,
+    getOrCreateDeviceCode,
+    generateChallengeCode,
+    verifyRecoveryCode,
+} from '../utils/authRecovery';
 
 // ==================== STORAGE KEYS ====================
 
@@ -18,10 +24,21 @@ interface AuthContextValue {
     currentUser: UserAccount | null;
     users: UserAccount[];
     isAuthenticated: boolean;
+    lockoutRemainingSeconds: number;
+    failedAttempts: number;
+    deviceCode: string;
 
     // Auth actions
     login: (username: string, pin: string) => Promise<boolean>;
     logout: () => void;
+
+    // Offline PIN Recovery (compatible with tools/pin_recovery_generator.html)
+    generateRecoveryChallenge: () => string;
+    recoverSuperadminPin: (
+        challengeCode: string,
+        recoveryCode: string,
+        newPin: string
+    ) => Promise<{ success: boolean; error?: string }>;
 
     // Permission check
     hasAccess: (tab: SettingsTab) => boolean;
@@ -74,6 +91,23 @@ const loadSession = (users: UserAccount[]): UserAccount | null => {
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const [users, setUsers] = useState<UserAccount[]>(loadUsers);
     const [currentUser, setCurrentUser] = useState<UserAccount | null>(() => loadSession(loadUsers()));
+    const lockoutRef = useRef(new PinLockoutTracker(5, 60_000));
+    const [lockoutRemainingSeconds, setLockoutRemainingSeconds] = useState(0);
+    const [failedAttempts, setFailedAttempts] = useState(0);
+    const [deviceCode] = useState<string>(() => getOrCreateDeviceCode());
+
+    // Tick lockout countdown every second while locked
+    useEffect(() => {
+        if (lockoutRemainingSeconds <= 0) return;
+        const timer = setInterval(() => {
+            const rem = lockoutRef.current.remainingLockoutSeconds();
+            setLockoutRemainingSeconds(rem);
+            if (rem <= 0) {
+                setFailedAttempts(lockoutRef.current.currentFailedAttempts());
+            }
+        }, 1000);
+        return () => clearInterval(timer);
+    }, [lockoutRemainingSeconds]);
 
     // Sync users to localStorage whenever they change
     useEffect(() => {
@@ -81,16 +115,59 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }, [users]);
 
     const login = useCallback(async (username: string, pin: string): Promise<boolean> => {
+        const rem = lockoutRef.current.remainingLockoutSeconds();
+        if (rem > 0) {
+            setLockoutRemainingSeconds(rem);
+            return false;
+        }
+
         const user = users.find(u => u.username.toLowerCase() === username.toLowerCase());
-        if (!user) return false;
+        if (!user) {
+            lockoutRef.current.recordFailure();
+            setFailedAttempts(lockoutRef.current.currentFailedAttempts());
+            setLockoutRemainingSeconds(lockoutRef.current.remainingLockoutSeconds());
+            return false;
+        }
 
         const pinHashed = await hashPin(pin);
-        if (pinHashed !== user.pinHash) return false;
+        if (pinHashed !== user.pinHash) {
+            lockoutRef.current.recordFailure();
+            setFailedAttempts(lockoutRef.current.currentFailedAttempts());
+            setLockoutRemainingSeconds(lockoutRef.current.remainingLockoutSeconds());
+            return false;
+        }
 
+        lockoutRef.current.recordSuccess();
+        setFailedAttempts(0);
+        setLockoutRemainingSeconds(0);
         setCurrentUser(user);
         localStorage.setItem(STORAGE_KEY_SESSION, user.id);
         return true;
     }, [users]);
+
+    const generateRecoveryChallenge = useCallback(() => generateChallengeCode(6), []);
+
+    const recoverSuperadminPin = useCallback(async (
+        challengeCode: string,
+        recoveryCode: string,
+        newPin: string
+    ): Promise<{ success: boolean; error?: string }> => {
+        if (newPin.trim().length < 4) {
+            return { success: false, error: 'PIN baru minimal 4 digit.' };
+        }
+        const valid = await verifyRecoveryCode(deviceCode, challengeCode, recoveryCode);
+        if (!valid) {
+            return { success: false, error: 'Kode pemulihan tidak valid atau sudah kedaluwarsa.' };
+        }
+        const newHash = await hashPin(newPin.trim());
+        setUsers((prev) =>
+            prev.map((u) => (u.role === 'superadmin' ? { ...u, pinHash: newHash } : u))
+        );
+        lockoutRef.current.recordSuccess();
+        setFailedAttempts(0);
+        setLockoutRemainingSeconds(0);
+        return { success: true };
+    }, [deviceCode]);
 
     const logout = useCallback(() => {
         setCurrentUser(null);
@@ -184,8 +261,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             currentUser,
             users,
             isAuthenticated: !!currentUser,
+            lockoutRemainingSeconds,
+            failedAttempts,
+            deviceCode,
             login,
             logout,
+            generateRecoveryChallenge,
+            recoverSuperadminPin,
             hasAccess,
             addUser,
             updateUser,

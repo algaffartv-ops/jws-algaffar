@@ -233,6 +233,278 @@ fn get_system_info() -> serde_json::Value {
     result
 }
 
+/// Handle CORS preflight OPTIONS requests
+pub fn handle_cors_preflight(request: tiny_http::Request) {
+    let mut response = Response::empty(204);
+    if let Ok(h) = Header::from_bytes(&b"Access-Control-Allow-Origin"[..], &b"*"[..]) {
+        response = response.with_header(h);
+    }
+    if let Ok(h) = Header::from_bytes(&b"Access-Control-Allow-Methods"[..], &b"GET, POST, OPTIONS"[..]) {
+        response = response.with_header(h);
+    }
+    if let Ok(h) = Header::from_bytes(&b"Access-Control-Allow-Headers"[..], &b"Authorization, Content-Type"[..]) {
+        response = response.with_header(h);
+    }
+    let _ = request.respond(response);
+}
+
+/// Handle GET /api/backup — export current settings snapshot JSON
+pub fn handle_api_backup(request: tiny_http::Request) {
+    let status_val = if let Ok(status) = super::get_status_storage().read() {
+        status.clone()
+    } else {
+        serde_json::json!({"error":"Failed to read settings snapshot"})
+    };
+    let pretty = serde_json::to_string_pretty(&status_val).unwrap_or_else(|_| status_val.to_string());
+    let mut response = Response::from_string(pretty)
+        .with_status_code(StatusCode(status::OK))
+        .with_header(json_header());
+    if let Ok(h) = Header::from_bytes(
+        &b"Content-Disposition"[..],
+        &b"attachment; filename=\"jws-algaffar-desktop-backup.json\""[..],
+    ) {
+        response = response.with_header(h);
+    }
+    let _ = request.respond(response);
+}
+
+/// Handle POST /api/sync_time — accept phone epochMs and notify frontend
+pub fn handle_api_sync_time(
+    request: tiny_http::Request,
+    logger: &mut SecurityLogger,
+    app_handle: &AppHandle,
+) {
+    let (request, content) = match read_request_body(request, logger) {
+        Ok(r) => r,
+        Err(_) => return,
+    };
+    let parsed: serde_json::Value = match serde_json::from_str(&content) {
+        Ok(v) => v,
+        Err(_) => {
+            let _ = request.respond(error_response(status::BAD_REQUEST, "Invalid JSON payload"));
+            return;
+        }
+    };
+    let epoch_ms = parsed.get("epochMs").and_then(|v| v.as_i64()).unwrap_or(0);
+    if epoch_ms < 1_704_067_200_000 {
+        let _ = request.respond(error_response(status::BAD_REQUEST, "Invalid epochMs timestamp"));
+        return;
+    }
+
+    let _ = app_handle.emit("remote-sync-time", serde_json::json!({ "epochMs": epoch_ms }));
+    let response = Response::from_string("{\"status\":\"ok\",\"message\":\"Waktu perangkat berhasil disinkronkan\"}")
+        .with_status_code(StatusCode(status::OK))
+        .with_header(json_header());
+    let _ = request.respond(response);
+}
+
+/// Extract simple query parameter from URL
+fn extract_query_param(url: &str, key: &str) -> Option<String> {
+    let query = url.split('?').nth(1)?;
+    for pair in query.split('&') {
+        let mut parts = pair.splitn(2, '=');
+        if parts.next()? == key {
+            let raw = parts.next().unwrap_or("");
+            return Some(raw.replace("%20", " ").replace("%2F", "_").replace("..", ""));
+        }
+    }
+    None
+}
+
+/// Sanitize a single path segment (no slashes or path traversal)
+fn sanitize_segment(raw: &str, fallback: &str) -> String {
+    let cleaned: String = raw
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-' | ' '))
+        .take(100)
+        .collect();
+    let trimmed = cleaned.trim().trim_matches('.');
+    if trimmed.is_empty() {
+        fallback.to_string()
+    } else {
+        trimmed.to_string()
+    }
+}
+
+/// Handle POST /api/upload?category=...&slot=...&filename=...
+pub fn handle_api_upload(
+    mut request: tiny_http::Request,
+    logger: &mut SecurityLogger,
+    app_handle: &AppHandle,
+) {
+    use std::io::Read;
+    use tauri::Manager;
+
+    const MAX_UPLOAD_BYTES: usize = 25 * 1024 * 1024; // 25 MB
+    let url = request.url().to_string();
+    let category = sanitize_segment(
+        &extract_query_param(&url, "category").unwrap_or_default(),
+        "misc",
+    )
+    .to_lowercase();
+    let slot = sanitize_segment(
+        &extract_query_param(&url, "slot").unwrap_or_default(),
+        "",
+    )
+    .to_lowercase();
+    let filename = sanitize_segment(
+        &extract_query_param(&url, "filename").unwrap_or_else(|| "upload.bin".to_string()),
+        "upload.bin",
+    );
+
+    let app_dir = match app_handle.path().app_data_dir() {
+        Ok(d) => d,
+        Err(e) => {
+            let _ = request.respond(error_response(status::INTERNAL_ERROR, &format!("AppData error: {}", e)));
+            return;
+        }
+    };
+
+    let mut target_dir = app_dir.join("jws-assets").join(&category);
+    if !slot.is_empty() {
+        target_dir = target_dir.join(&slot);
+    }
+    if let Err(e) = std::fs::create_dir_all(&target_dir) {
+        let _ = request.respond(error_response(status::INTERNAL_ERROR, &format!("Mkdir error: {}", e)));
+        return;
+    }
+
+    let mut bytes = Vec::new();
+    let mut limited = request.as_reader().take((MAX_UPLOAD_BYTES + 1) as u64);
+    if limited.read_to_end(&mut bytes).is_err() {
+        let _ = request.respond(error_response(status::BAD_REQUEST, "Failed to read upload stream"));
+        return;
+    }
+    if bytes.is_empty() || bytes.len() > MAX_UPLOAD_BYTES {
+        let _ = request.respond(error_response(status::PAYLOAD_TOO_LARGE, "Ukuran file tidak valid (maks 25 MB)"));
+        return;
+    }
+
+    let dest_path = target_dir.join(&filename);
+    if let Err(e) = std::fs::write(&dest_path, &bytes) {
+        logger.log_system("Upload write failed", &format!("{}", e));
+        let _ = request.respond(error_response(status::INTERNAL_ERROR, &format!("Write error: {}", e)));
+        return;
+    }
+
+    let rel_path = if slot.is_empty() {
+        format!("jws-assets/{}/{}", category, filename)
+    } else {
+        format!("jws-assets/{}/{}/{}", category, slot, filename)
+    };
+    let _ = app_handle.emit("remote-media-updated", serde_json::json!({ "path": rel_path }));
+
+    let resp = serde_json::json!({
+        "status": "ok",
+        "path": rel_path,
+        "size": bytes.len()
+    });
+    let response = Response::from_string(resp.to_string())
+        .with_status_code(StatusCode(status::OK))
+        .with_header(json_header());
+    let _ = request.respond(response);
+}
+
+/// Handle GET /api/media/list — list all media files inside jws-assets/
+pub fn handle_api_media_list(request: tiny_http::Request, app_handle: &AppHandle) {
+    use tauri::Manager;
+
+    let mut files = Vec::new();
+    let mut total_bytes: u64 = 0;
+
+    if let Ok(app_dir) = app_handle.path().app_data_dir() {
+        let assets_root = app_dir.join("jws-assets");
+        if assets_root.exists() {
+            for entry in walkdir::WalkDir::new(&assets_root)
+                .into_iter()
+                .filter_map(|e| e.ok())
+            {
+                let path = entry.path();
+                if path.is_file() {
+                    if let Ok(rel) = path.strip_prefix(&app_dir) {
+                        let rel_str = rel.to_string_lossy().replace('\\', "/");
+                        let size = entry.metadata().map(|m| m.len()).unwrap_or(0);
+                        total_bytes += size;
+                        let name = path
+                            .file_name()
+                            .map(|n| n.to_string_lossy().to_string())
+                            .unwrap_or_default();
+                        files.push(serde_json::json!({
+                            "path": rel_str,
+                            "name": name,
+                            "size": size
+                        }));
+                    }
+                }
+            }
+        }
+    }
+
+    let payload = serde_json::json!({
+        "status": "ok",
+        "totalBytes": total_bytes,
+        "count": files.len(),
+        "files": files
+    });
+    let response = Response::from_string(payload.to_string())
+        .with_status_code(StatusCode(status::OK))
+        .with_header(json_header());
+    let _ = request.respond(response);
+}
+
+/// Handle POST /api/media/delete — delete a file inside jws-assets/ safely
+pub fn handle_api_media_delete(
+    request: tiny_http::Request,
+    logger: &mut SecurityLogger,
+    app_handle: &AppHandle,
+) {
+    use tauri::Manager;
+
+    let (request, content) = match read_request_body(request, logger) {
+        Ok(r) => r,
+        Err(_) => return,
+    };
+    let parsed: serde_json::Value = match serde_json::from_str(&content) {
+        Ok(v) => v,
+        Err(_) => {
+            let _ = request.respond(error_response(status::BAD_REQUEST, "Invalid JSON payload"));
+            return;
+        }
+    };
+    let rel_path = parsed
+        .get("path")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .replace('\\', "/");
+
+    if !rel_path.starts_with("jws-assets/") || rel_path.contains("..") {
+        let _ = request.respond(error_response(status::BAD_REQUEST, "Path media tidak valid"));
+        return;
+    }
+
+    let app_dir = match app_handle.path().app_data_dir() {
+        Ok(d) => d,
+        Err(_) => {
+            let _ = request.respond(error_response(status::INTERNAL_ERROR, "AppData unavailable"));
+            return;
+        }
+    };
+
+    let target = app_dir.join(&rel_path);
+    if target.is_file() {
+        if let Err(e) = std::fs::remove_file(&target) {
+            let _ = request.respond(error_response(status::INTERNAL_ERROR, &format!("Delete failed: {}", e)));
+            return;
+        }
+        let _ = app_handle.emit("remote-media-updated", serde_json::json!({ "deleted": rel_path }));
+    }
+
+    let response = Response::from_string("{\"status\":\"ok\"}")
+        .with_status_code(StatusCode(status::OK))
+        .with_header(json_header());
+    let _ = request.respond(response);
+}
+
 /// Handle not found route
 pub fn handle_not_found(request: tiny_http::Request) {
     let response = Response::from_string("Not Found").with_status_code(StatusCode(404));

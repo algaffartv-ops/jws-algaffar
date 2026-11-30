@@ -1,4 +1,4 @@
-//! HTTP Server module for JWS React TV remote control
+//! HTTP Server module for JWS Al-Gaffar Desktop remote control
 //! 
 //! This module handles the HTTP server for remote control functionality.
 //! 
@@ -168,23 +168,70 @@ fn handle_request(
         return;
     }
 
+    // Strip query string for path matching while preserving full URL for handlers
+    let path = url.split('?').next().unwrap_or(&url);
+
+    // Handle CORS preflight OPTIONS
+    if request.method() == &tiny_http::Method::Options {
+        handlers::handle_cors_preflight(request);
+        return;
+    }
+
     // Route request
-    match url.as_str() {
+    match path {
         "/" | "/remote" | "/remote/" => handle_index(request, &mut config.logger),
         "/manifest.json" => handlers::handle_manifest(request),
         "/sw.js" => handlers::handle_sw(request),
-        "/alGaffar.png" => handlers::handle_icon(request),
+        "/alGaffar.png" | "/app-icon.png" => handlers::handle_icon(request),
         "/api/status" => {
-            // Validate authentication
             if !validate_auth(&request, &config.auth_token) {
                 let response = error_response(status::UNAUTHORIZED, "Unauthorized");
                 let _ = request.respond(response);
                 return;
             }
             handlers::handle_api_status(request);
-        },
+        }
+        "/api/backup" => {
+            if !validate_auth(&request, &config.auth_token) {
+                let response = error_response(status::UNAUTHORIZED, "Unauthorized");
+                let _ = request.respond(response);
+                return;
+            }
+            handlers::handle_api_backup(request);
+        }
+        "/api/sync_time" => {
+            if !validate_auth(&request, &config.auth_token) {
+                let response = error_response(status::UNAUTHORIZED, "Unauthorized");
+                let _ = request.respond(response);
+                return;
+            }
+            handlers::handle_api_sync_time(request, &mut config.logger, app_handle);
+        }
+        "/api/upload" => {
+            if !validate_auth(&request, &config.auth_token) {
+                let response = error_response(status::UNAUTHORIZED, "Unauthorized");
+                let _ = request.respond(response);
+                return;
+            }
+            handlers::handle_api_upload(request, &mut config.logger, app_handle);
+        }
+        "/api/media/list" => {
+            if !validate_auth(&request, &config.auth_token) {
+                let response = error_response(status::UNAUTHORIZED, "Unauthorized");
+                let _ = request.respond(response);
+                return;
+            }
+            handlers::handle_api_media_list(request, app_handle);
+        }
+        "/api/media/delete" => {
+            if !validate_auth(&request, &config.auth_token) {
+                let response = error_response(status::UNAUTHORIZED, "Unauthorized");
+                let _ = request.respond(response);
+                return;
+            }
+            handlers::handle_api_media_delete(request, &mut config.logger, app_handle);
+        }
         "/api/command" => {
-            // Validate authentication
             if !validate_auth(&request, &config.auth_token) {
                 config.logger.log_auth_failure(&client_ip, "Invalid or missing token");
                 let response = error_response(status::UNAUTHORIZED, "Unauthorized");
@@ -194,7 +241,7 @@ fn handle_request(
 
             config.logger.log_auth_success(&client_ip);
             handle_api_command(request, &mut config.logger, app_handle);
-        },
+        }
         _ => handle_not_found(request),
     }
 }

@@ -1,6 +1,6 @@
-//! JWS React TV - Tauri Application
+//! JWS Al-Gaffar Desktop - Tauri Application (Linux, Windows, macOS)
 //!
-//! A smart TV display system for prayer schedules with remote control capabilities.
+//! A desktop digital signage & prayer schedule display system with remote control capabilities.
 //!
 //! # Modules
 //! - `audio` - Audio playback management
@@ -231,7 +231,7 @@ async fn optimize_and_save_image(
     .map_err(|e| format!("Task join error: {}", e))?
 }
 
-/// Control relay (WiFi or Serial)
+/// Control relay (WiFi or USB Serial on Desktop: Linux, Windows, macOS)
 #[tauri::command]
 async fn control_relay(
     pin: u8,
@@ -241,47 +241,35 @@ async fn control_relay(
     port: String,
     baud: u32,
 ) -> Result<(), String> {
-    // Android: Always use WiFi
-    #[cfg(target_os = "android")]
-    {
-        let _ = (mode, port, baud);
+    if mode == "wifi" {
         return send_wifi_relay(ip, pin, status).await;
     }
 
-    // Desktop: WiFi or Serial
-    #[cfg(not(target_os = "android"))]
-    {
-        if mode == "wifi" {
-            return send_wifi_relay(ip, pin, status).await;
-        }
-
-        // Serial mode
-        if pin == 0 || pin > 8 {
-            return Err(format!("Invalid pin: {}. Must be 1-8", pin));
-        }
-
-        #[cfg(not(target_os = "android"))]
-        use std::io::Write;
-
-        let mut serial_port = serialport::new(&port, baud)
-            .timeout(std::time::Duration::from_millis(100))
-            .open()
-            .map_err(|e| format!("Failed to open port {}: {}", port, e))?;
-
-        let cmd = format!("{}:{}\n", pin, if status { 1 } else { 0 });
-        serial_port
-            .write_all(cmd.as_bytes())
-            .map_err(|e| format!("Failed to write to serial port: {}", e))?;
-
-        Ok(())
+    // USB Serial mode
+    if pin == 0 || pin > 8 {
+        return Err(format!("Invalid pin: {}. Must be 1-8", pin));
     }
+
+    use std::io::Write;
+
+    let mut serial_port = serialport::new(&port, baud)
+        .timeout(std::time::Duration::from_millis(100))
+        .open()
+        .map_err(|e| format!("Failed to open port {}: {}", port, e))?;
+
+    let cmd = format!("{}:{}\n", pin, if status { 1 } else { 0 });
+    serial_port
+        .write_all(cmd.as_bytes())
+        .map_err(|e| format!("Failed to write to serial port: {}", e))?;
+
+    Ok(())
 }
 
 #[tauri::command]
 async fn fetch_online_csv(url: String) -> Result<String, String> {
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(15))
-        .user_agent("Mozilla/5.0 (Linux; Android 11) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/110.0.0.0 Safari/537.36")
+        .user_agent("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36")
         .build()
         .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
 
@@ -301,6 +289,64 @@ async fn fetch_online_csv(url: String) -> Result<String, String> {
         .text()
         .await
         .map_err(|e| format!("Failed to read response text: {}", e))
+}
+
+/// Download a binary asset (audio/image pack file) via Rust reqwest (bypasses WebView CORS)
+/// and save directly into `app_data_dir/<rel_path>`.
+#[tauri::command]
+async fn download_pack_asset(
+    app: tauri::AppHandle,
+    url: String,
+    rel_path: String,
+) -> Result<u64, String> {
+    if !url.starts_with("https://") {
+        return Err("URL aset wajib menggunakan HTTPS".to_string());
+    }
+    let clean_rel = rel_path.replace('\\', "/").trim_start_matches('/').to_string();
+    if clean_rel.contains("..") || !clean_rel.starts_with("jws-assets/") {
+        return Err(format!("Path target tidak valid: {}", rel_path));
+    }
+
+    let app_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Failed to get app_data_dir: {}", e))?;
+    let dest_path = app_dir.join(&clean_rel);
+
+    if let Some(parent) = dest_path.parent() {
+        std::fs::create_dir_all(parent)
+            .map_err(|e| format!("Failed to create directory {:?}: {}", parent, e))?;
+    }
+
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(90))
+        .user_agent("JWS-AlGaffar-Desktop/1.0")
+        .build()
+        .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
+
+    let resp = client
+        .get(&url)
+        .send()
+        .await
+        .map_err(|e| format!("Gagal mengunduh {}: {}", url, e))?;
+
+    if !resp.status().is_success() {
+        return Err(format!("HTTP {} saat mengunduh {}", resp.status(), url));
+    }
+
+    let bytes = resp
+        .bytes()
+        .await
+        .map_err(|e| format!("Gagal membaca data unduhan: {}", e))?;
+
+    if bytes.is_empty() {
+        return Err("File unduhan kosong (0 byte)".to_string());
+    }
+
+    std::fs::write(&dest_path, &bytes)
+        .map_err(|e| format!("Gagal menyimpan ke {:?}: {}", dest_path, e))?;
+
+    Ok(bytes.len() as u64)
 }
 
 #[tauri::command]
@@ -326,7 +372,15 @@ fn system_reboot() -> Result<(), String> {
             .map_err(|e| format!("Failed to reboot: {}", e))?;
         return Ok(());
     }
-    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("osascript")
+            .args(["-e", "tell app \"System Events\" to restart"])
+            .spawn()
+            .map_err(|e| format!("Failed to reboot: {}", e))?;
+        return Ok(());
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
     {
         Err("System reboot is not supported on this platform".to_string())
     }
@@ -350,7 +404,15 @@ fn system_shutdown() -> Result<(), String> {
             .map_err(|e| format!("Failed to shutdown: {}", e))?;
         return Ok(());
     }
-    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("osascript")
+            .args(["-e", "tell app \"System Events\" to shut down"])
+            .spawn()
+            .map_err(|e| format!("Failed to shutdown: {}", e))?;
+        return Ok(());
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
     {
         Err("System shutdown is not supported on this platform".to_string())
     }
@@ -360,8 +422,7 @@ fn system_shutdown() -> Result<(), String> {
 // APPLICATION SETUP
 // ============================================================================
 
-/// Main application entry point
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
+/// Main application entry point (Desktop: Linux, Windows, macOS)
 pub fn run() {
     // Muat variabel environment dari .env jika ada
     dotenvy::dotenv().ok();
@@ -392,10 +453,14 @@ pub fn run() {
 
     builder
         .setup(move |app| {
-            // Navigate main window to localhost URL (fixes YouTube Error 153 on Linux)
-            // Only in production - in dev mode, Vite dev server (port 1420) is used instead
-            if cfg!(not(debug_assertions)) {
-                if let Some(window) = app.get_webview_window("main") {
+            // Ensure main window is visible and focused on Desktop (Windows/Linux/macOS)
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.show();
+                let _ = window.set_focus();
+
+                // Navigate main window to localhost URL in production (fixes YouTube Error 153)
+                if cfg!(not(debug_assertions)) {
                     let url_str = format!("http://localhost:{}", LOCALHOST_PORT);
                     if let Ok(url) = url_str.parse() {
                         let _ = window.navigate(url);
@@ -446,7 +511,8 @@ pub fn run() {
             usb::scan_usb_audio,
             usb::import_usb_audio,
             usb::save_asset_chunk,
-            fetch_online_csv
+            fetch_online_csv,
+            download_pack_asset
         ])
         .run(tauri::generate_context!())
         .map_err(|e| {

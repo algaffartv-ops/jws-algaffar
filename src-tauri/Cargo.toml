@@ -1,12 +1,12 @@
 [package]
-name = "jws-react-tv"
-version = "0.1.0"
-description = "A Tauri App"
-authors = ["you"]
+name = "jws-algaffar"
+version = "1.0.0"
+description = "JWS Al-Gaffar - Sistem Informasi Masjid Digital & Jadwal Waktu Sholat Desktop (Linux, Windows, macOS)"
+authors = ["Al-Gaffar Tech"]
 edition = "2021"
 
 [lib]
-name = "jws_react_tv_lib"
+name = "jws_algaffar_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
@@ -39,9 +39,6 @@ tokio-stream = "0.1.18"
 futures-util = "0.3.32"
 tokio = { version = "1.50.0", features = ["time", "sync", "rt", "macros"] }
 image = { version = "0.25", default-features = false, features = ["jpeg"] }
-
-
-[target.'cfg(not(target_os = "android"))'.dependencies]
 tauri-plugin-global-shortcut = "2.3"
 serialport = "4.6"
 rodio = "0.19.0"

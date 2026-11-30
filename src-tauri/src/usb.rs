@@ -35,191 +35,14 @@ fn add_drive_unique(drives: &mut Vec<UsbDeviceInfo>, name: String, path: String)
     }
 }
 
-/// Unescape octal sequences like `\040` (space) in `/proc/mounts`
-fn unescape_mount_path(raw: &str) -> String {
-    raw.replace("\\040", " ")
-        .replace("\\011", "\t")
-        .replace("\\012", "\n")
-        .replace("\\134", "\\")
-}
-
-/// Detect mounted USB drives AND internal storage volumes
+/// Detect mounted USB drives AND local storage volumes (Linux, Windows, macOS)
 #[tauri::command]
 pub fn get_usb_drives(app: tauri::AppHandle) -> Vec<UsbDeviceInfo> {
     let mut usb_drives = Vec::new();
     let mut internal_drives = Vec::new();
 
-    // 1. Read storage_volumes.json written by MainActivity.kt (if available on Android)
-    if let Ok(app_data) = app.path().app_data_dir() {
-        let volumes_file = app_data.join("storage_volumes.json");
-        if let Ok(content) = fs::read_to_string(&volumes_file) {
-            if let Ok(parsed) = serde_json::from_str::<Vec<UsbDeviceInfo>>(&content) {
-                for vol in parsed {
-                    if vol.path.contains("emulated") || vol.path == "/sdcard" {
-                        add_drive_unique(&mut internal_drives, vol.name, vol.path);
-                    } else {
-                        add_drive_unique(&mut usb_drives, vol.name, vol.path);
-                    }
-                }
-            }
-        }
-    }
-
-    // 2. Parse /proc/self/mounts and /proc/mounts to discover USB/external mounts
-    // This works on all Android versions even when /storage is mode 0711 (drwx--x--x)!
-    for mounts_file in &["/proc/self/mounts", "/proc/mounts"] {
-        if let Ok(content) = fs::read_to_string(mounts_file) {
-            for line in content.lines() {
-                let parts: Vec<&str> = line.split_whitespace().collect();
-                if parts.len() < 2 {
-                    continue;
-                }
-                let mount_point = unescape_mount_path(parts[1]);
-
-                if let Some(rest) = mount_point.strip_prefix("/storage/") {
-                    let seg = rest.split('/').next().unwrap_or("");
-                    if !seg.is_empty()
-                        && seg != "emulated"
-                        && seg != "self"
-                        && !seg.contains("emulated")
-                        && !seg.starts_with('.')
-                    {
-                        let candidate = format!("/storage/{}", seg);
-                        add_drive_unique(
-                            &mut usb_drives,
-                            format!("Flashdisk USB ({})", seg),
-                            candidate,
-                        );
-                    }
-                } else if let Some(rest) = mount_point.strip_prefix("/mnt/media_rw/") {
-                    let seg = rest.split('/').next().unwrap_or("");
-                    if !seg.is_empty() && !seg.starts_with('.') {
-                        // Prefer /storage/<seg> if it exists (Android FUSE view for apps),
-                        // and also include /mnt/media_rw/<seg> if accessible
-                        let storage_candidate = format!("/storage/{}", seg);
-                        if Path::new(&storage_candidate).exists()
-                            || fs::read_dir(&storage_candidate).is_ok()
-                        {
-                            add_drive_unique(
-                                &mut usb_drives,
-                                format!("Flashdisk USB ({})", seg),
-                                storage_candidate,
-                            );
-                        }
-                        let mnt_candidate = format!("/mnt/media_rw/{}", seg);
-                        if fs::read_dir(&mnt_candidate).is_ok() {
-                            add_drive_unique(
-                                &mut usb_drives,
-                                format!("USB Drive ({})", seg),
-                                mnt_candidate,
-                            );
-                        }
-                    }
-                } else if mount_point.starts_with("/mnt/usb")
-                    || mount_point.starts_with("/mnt/udisk")
-                    || mount_point.starts_with("/mnt/sd")
-                    || mount_point.starts_with("/mnt/external")
-                {
-                    if Path::new(&mount_point).exists() {
-                        let label = mount_point
-                            .rsplit('/')
-                            .next()
-                            .unwrap_or("USB")
-                            .to_string();
-                        add_drive_unique(
-                            &mut usb_drives,
-                            format!("Flashdisk ({})", label),
-                            mount_point,
-                        );
-                    }
-                }
-            }
-            break;
-        }
-    }
-
-    // 3. Check /storage directory directly (fallback if readable)
-    if let Ok(entries) = fs::read_dir("/storage") {
-        for entry in entries.flatten() {
-            if let Ok(file_type) = entry.file_type() {
-                if file_type.is_dir() {
-                    let file_name = entry.file_name().to_string_lossy().to_string();
-                    if file_name != "emulated"
-                        && file_name != "self"
-                        && !file_name.starts_with('.')
-                    {
-                        let path = entry.path().to_string_lossy().to_string();
-                        add_drive_unique(
-                            &mut usb_drives,
-                            format!("Flashdisk USB ({})", file_name),
-                            path,
-                        );
-                    }
-                }
-            }
-        }
-    }
-
-    // 4. Check /mnt/media_rw and common Android TV / STB USB mount points
-    if let Ok(entries) = fs::read_dir("/mnt/media_rw") {
-        for entry in entries.flatten() {
-            if let Ok(file_type) = entry.file_type() {
-                if file_type.is_dir() {
-                    let file_name = entry.file_name().to_string_lossy().to_string();
-                    if !file_name.starts_with('.') {
-                        let path = entry.path().to_string_lossy().to_string();
-                        add_drive_unique(
-                            &mut usb_drives,
-                            format!("USB Drive ({})", file_name),
-                            path,
-                        );
-                    }
-                }
-            }
-        }
-    }
-
-    for common_usb in &[
-        "/storage/udisk0",
-        "/storage/udisk1",
-        "/storage/usb0",
-        "/storage/usb1",
-        "/storage/sda1",
-        "/storage/sdb1",
-        "/mnt/usb_storage",
-        "/mnt/usb_storage/USB_DISK0",
-        "/mnt/usb_storage/USB_DISK1",
-        "/mnt/external_sd",
-    ] {
-        if fs::read_dir(common_usb).is_ok() {
-            let label = common_usb.rsplit('/').next().unwrap_or("USB");
-            add_drive_unique(
-                &mut usb_drives,
-                format!("Flashdisk ({})", label),
-                common_usb.to_string(),
-            );
-        }
-    }
-
-    // 5. Check Android Internal Storage (/storage/emulated/0 or /sdcard)
-    for internal_candidate in &["/storage/emulated/0", "/sdcard"] {
-        let p = Path::new(internal_candidate);
-        if p.exists()
-            || p.join("Download").exists()
-            || p.join("Music").exists()
-            || fs::read_dir(p).is_ok()
-        {
-            add_drive_unique(
-                &mut internal_drives,
-                "Memori Internal TV".to_string(),
-                "/storage/emulated/0".to_string(),
-            );
-            break;
-        }
-    }
-
-    // 6. For Linux / Desktop (checking /media, /run/media, and user folders)
-    #[cfg(not(target_os = "android"))]
+    // 1. Linux: /media/<user>/*, /run/media/<user>/*, and /mnt/*
+    #[cfg(target_os = "linux")]
     {
         for base in &["/media", "/run/media"] {
             if let Ok(users) = fs::read_dir(base) {
@@ -243,31 +66,83 @@ pub fn get_usb_drives(app: tauri::AppHandle) -> Vec<UsbDeviceInfo> {
             }
         }
 
-        if let Ok(download_dir) = app.path().download_dir() {
-            if download_dir.exists() {
-                add_drive_unique(
-                    &mut internal_drives,
-                    "Folder Downloads".to_string(),
-                    download_dir.to_string_lossy().to_string(),
-                );
+        if let Ok(entries) = fs::read_dir("/mnt") {
+            for entry in entries.flatten() {
+                if let Ok(ft) = entry.file_type() {
+                    if ft.is_dir() {
+                        let name = entry.file_name().to_string_lossy().to_string();
+                        if !name.starts_with('.') {
+                            let path = entry.path().to_string_lossy().to_string();
+                            add_drive_unique(
+                                &mut usb_drives,
+                                format!("Drive ({})", name),
+                                path,
+                            );
+                        }
+                    }
+                }
             }
         }
-        if let Ok(audio_dir) = app.path().audio_dir() {
-            if audio_dir.exists() {
+    }
+
+    // 2. macOS: /Volumes/* (skip primary Macintosh HD)
+    #[cfg(target_os = "macos")]
+    {
+        if let Ok(entries) = fs::read_dir("/Volumes") {
+            for entry in entries.flatten() {
+                let name = entry.file_name().to_string_lossy().to_string();
+                if name != "Macintosh HD" && !name.starts_with('.') {
+                    let path = entry.path().to_string_lossy().to_string();
+                    add_drive_unique(
+                        &mut usb_drives,
+                        format!("Flashdisk USB ({})", name),
+                        path,
+                    );
+                }
+            }
+        }
+    }
+
+    // 3. Windows: Scan available drive letters D:\ through Z:\
+    #[cfg(target_os = "windows")]
+    {
+        for letter in b'D'..=b'Z' {
+            let drive = format!("{}:\\", letter as char);
+            if Path::new(&drive).exists() {
                 add_drive_unique(
-                    &mut internal_drives,
-                    "Folder Musik".to_string(),
-                    audio_dir.to_string_lossy().to_string(),
+                    &mut usb_drives,
+                    format!("Drive ({}:)", letter as char),
+                    drive,
                 );
             }
         }
     }
 
-    // Combine: put connected USB flashdisks first (if any), followed by Internal Storage
+    // 4. Local user folders (Downloads & Music) across all Desktop OSes
+    if let Ok(download_dir) = app.path().download_dir() {
+        if download_dir.exists() {
+            add_drive_unique(
+                &mut internal_drives,
+                "Folder Downloads".to_string(),
+                download_dir.to_string_lossy().to_string(),
+            );
+        }
+    }
+    if let Ok(audio_dir) = app.path().audio_dir() {
+        if audio_dir.exists() {
+            add_drive_unique(
+                &mut internal_drives,
+                "Folder Musik".to_string(),
+                audio_dir.to_string_lossy().to_string(),
+            );
+        }
+    }
+
+    // Combine: put connected USB/external drives first, followed by local user folders
     let mut all_drives = Vec::new();
     if !usb_drives.is_empty() && !internal_drives.is_empty() {
         all_drives.push(UsbDeviceInfo {
-            name: "Semua Penyimpanan (USB & Internal)".to_string(),
+            name: "Semua Penyimpanan (USB & Lokal)".to_string(),
             path: "ALL".to_string(),
         });
     }

@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "alGaffar",
-  "version": "0.1.23",
-  "identifier": "com.algaffar.react.tv",
+  "productName": "JWS Al-Gaffar",
+  "version": "1.0.0",
+  "identifier": "id.algaffar.jwsdesktop",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://127.0.0.1:5173",
@@ -12,17 +12,20 @@
   "app": {
     "windows": [
       {
-        "title": "alGaffar",
+        "label": "main",
+        "title": "JWS Al-Gaffar",
         "width": 1280,
         "height": 720,
+        "center": true,
+        "visible": true,
+        "focus": true,
         "fullscreen": true,
         "decorations": false,
-        "maximized": true,
-        "resizable": false
+        "resizable": true
       }
     ],
     "security": {
-      "csp": "default-src 'self' ipc: http://ipc.localhost asset: http://asset.localhost http://localhost:* http://127.0.0.1:*; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: http://asset.localhost http://localhost:* http://127.0.0.1:* data: blob: https:; media-src 'self' asset: http://asset.localhost http://localhost:* http://127.0.0.1:* data: blob: https:; connect-src 'self' ipc: http://ipc.localhost asset: http://asset.localhost http://localhost:* http://127.0.0.1:* http://192.168.* https://*.googleapis.com https://*.google.com https://*.googleusercontent.com https:; frame-src 'self' https://www.youtube.com https://youtube.com;",
+      "csp": "default-src 'self' ipc: http://ipc.localhost asset: http://asset.localhost http://localhost:* http://127.0.0.1:*; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' asset: http://asset.localhost http://localhost:* http://127.0.0.1:* data: blob: https:; media-src 'self' asset: http://asset.localhost http://localhost:* http://127.0.0.1:* data: blob: https:; connect-src 'self' ipc: http://ipc.localhost asset: http://asset.localhost http://localhost:* http://127.0.0.1:* http://192.168.* https://*.googleapis.com https://*.google.com https://*.googleusercontent.com https:; frame-src 'self' https://www.youtube.com https://youtube.com;",
       "assetProtocol": {
         "enable": true,
         "scope": {
@@ -30,8 +33,10 @@
             "$APPDATA/**",
             "$AUDIO/**",
             "$DOWNLOAD/**",
-            "/storage/**",
             "/mnt/**",
+            "/media/**",
+            "/run/media/**",
+            "/Volumes/**",
             "**"
           ],
           "requireLiteralLeadingDot": false

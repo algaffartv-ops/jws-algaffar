@@ -28,6 +28,8 @@ import FinanceQrSlide from './shared/FinanceQrSlide';
 import JumatQrSlide from './shared/JumatQrSlide';
 import BigAnalogClock from '../Shared/BigAnalogClock';
 import WelcomeMasjidSlide from '../Shared/WelcomeMasjidSlide';
+import FullscreenGroupHudOverlay from '../Shared/FullscreenGroupHudOverlay';
+import { resolveActiveSlideshowGroup } from '../../../types/appState';
 
 // Shared Shell & Logic
 import FullscreenShell, { FullscreenTheme } from './shared/FullscreenShell';
@@ -62,7 +64,7 @@ const getThemeForSlide = (type: string): FullscreenTheme => {
     if (type === 'qr_infaq' || type === 'qr_finance' || type === 'qr_jumat') return THEMES.jumat;
     if (type === 'analog_clock' || type === 'welcome') {
         return {
-            gradient: 'bg-black',
+            gradient: 'bg-gradient-to-b from-[#010a07] via-[#031710] to-[#010a07]',
             blurColors: [],
             accentColor: 'amber'
         };
@@ -72,7 +74,11 @@ const getThemeForSlide = (type: string): FullscreenTheme => {
 
 // ==================== MAIN COMPONENT ====================
 
-const StandbySlideshowContent = () => {
+interface StandbySlideshowContentProps {
+    onOpenSettings?: () => void;
+}
+
+const StandbySlideshowContent = ({ onOpenSettings }: StandbySlideshowContentProps) => {
     const { settings } = useSettings();
     const { setCurrentState, setActiveSlideType } = useRuntimeState();
 
@@ -84,11 +90,21 @@ const StandbySlideshowContent = () => {
         return findEffectivePetugasJumatDate(settings.jumat.petugas.records, new Date());
     }, [settings.jumat.petugas.records]);
 
-    // 1. Expand slides (handling Qurban groups)
+    const activeGroup = useMemo(
+        () => resolveActiveSlideshowGroup(settings.slideshowGroups, 'standby_slideshow'),
+        [settings.slideshowGroups]
+    );
+
+    // 1. Expand slides (handling Qurban groups & active SlideshowGroup filter)
     const activeSlides = useMemo(() => {
         const rawSlides = settings.slides.slides.filter(s => {
             // Master toggle for enabled
             if (!s.enabled) return false;
+
+            // If a SlideshowGroup is active for standby_slideshow with selected slideIds, filter by it
+            if (activeGroup && activeGroup.slideIds.length > 0 && !activeGroup.slideIds.includes(s.id)) {
+                return false;
+            }
 
             // Fullscreen check
             if (s.showInFullscreen === false) return false;
@@ -134,7 +150,7 @@ const StandbySlideshowContent = () => {
             }
             return [{ ...s, duration: s.duration || settings.slides.defaultDuration || 10 }];
         });
-    }, [settings.slides.slides, settings.idulAdha.groups, settings.slides.defaultDuration, settings.jumat.keuangan.selectedDate, settings.onlineFinance?.enabled, effectiveJumatDate, effectivePetugasDate]);
+    }, [settings.slides.slides, settings.idulAdha.groups, settings.slides.defaultDuration, settings.jumat.keuangan.selectedDate, settings.onlineFinance?.enabled, effectiveJumatDate, effectivePetugasDate, activeGroup]);
 
     // 2. Handle Cycle Completion
     const handleCycleComplete = useCallback((totalCycles: number) => {
@@ -213,6 +229,9 @@ const StandbySlideshowContent = () => {
 
     const theme = getThemeForSlide((currentSlide as any)?.type || '');
 
+    const currentSlideType = (currentSlide as any)?.type || '';
+    const isEdgeToEdgeSlide = ['image', 'video', 'live', 'cctv', 'text', 'qurban_group', 'analog_clock', 'welcome'].includes(currentSlideType);
+
     return (
         <FullscreenShell
             theme={theme}
@@ -221,21 +240,26 @@ const StandbySlideshowContent = () => {
             currentSlideIndex={currentIndex}
             countdownIcon={Info}
         >
-            <div className={`w-full h-full flex items-center justify-center relative overflow-hidden ${['image', 'video', 'live', 'cctv', 'text', 'qurban_group', 'analog_clock', 'welcome'].includes((currentSlide as any)?.type || '') ? '' : 'p-4'
-                }`}>
-                <AnimatePresence initial={false}>
-                    <motion.div
-                        key={currentIndex}
-                        initial={{ opacity: 0, scale: 1.02 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        exit={{ opacity: 0, scale: 0.99 }}
-                        transition={{ duration: 1.2, ease: [0.22, 1, 0.36, 1] }}
-                        className="absolute inset-0 w-full h-full flex items-center justify-center"
-                    >
-                        {renderSlideContent()}
-                    </motion.div>
-                </AnimatePresence>
-            </div>
+            <FullscreenGroupHudOverlay
+                group={activeGroup}
+                activeSlideType={currentSlideType}
+                onOpenSettings={onOpenSettings}
+            >
+                <div className={`w-full h-full flex items-center justify-center relative overflow-hidden ${isEdgeToEdgeSlide ? '' : 'p-4'}`}>
+                    <AnimatePresence initial={false}>
+                        <motion.div
+                            key={currentIndex}
+                            initial={{ opacity: 0, scale: 1.02 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            exit={{ opacity: 0, scale: 0.99 }}
+                            transition={{ duration: 1.2, ease: [0.22, 1, 0.36, 1] }}
+                            className="absolute inset-0 w-full h-full flex items-center justify-center"
+                        >
+                            {renderSlideContent()}
+                        </motion.div>
+                    </AnimatePresence>
+                </div>
+            </FullscreenGroupHudOverlay>
         </FullscreenShell>
     );
 };

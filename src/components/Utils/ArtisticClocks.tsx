@@ -309,7 +309,112 @@ const MonochromeClock = memo(({ now, variant = 'header' }: ClockStyleProps) => {
     );
 });
 
-export type ClockStyle = 'classic' | 'golden' | 'glass' | 'wood' | 'neon' | 'segmented' | 'emerald' | 'monochrome';
+/**
+ * Big Analog Mosque Clock (SVG Presisi Tinggi)
+ * Mirrors BigAnalogClock in alGaffar_tv
+ */
+const BigAnalogClock = memo(({ now, variant = 'header' }: ClockStyleProps) => {
+    const hours = now.getHours() % 12;
+    const minutes = now.getMinutes();
+    const seconds = now.getSeconds();
+
+    const hourAngle = hours * 30 + minutes * 0.5;
+    const minuteAngle = minutes * 6 + seconds * 0.1;
+    const secondAngle = seconds * 6;
+    const size = variant === 'main' ? 320 : 196;
+
+    return (
+        <div className={`flex items-center gap-4 ${variant === 'main' ? 'flex-col' : 'flex-row px-4 py-1'}`}>
+            <div className="relative flex items-center justify-center rounded-full shadow-[0_12px_36px_rgba(0,0,0,0.55)]">
+                <svg
+                    width={size}
+                    height={size}
+                    viewBox="0 0 200 200"
+                    className="drop-shadow-[0_4px_12px_rgba(0,0,0,0.45)]"
+                >
+                    <defs>
+                        <radialGradient id="jwsClockDial" cx="50%" cy="45%" r="55%">
+                            <stop offset="0%" stopColor="#1e293b" />
+                            <stop offset="100%" stopColor="#090d16" />
+                        </radialGradient>
+                    </defs>
+                    <circle cx="100" cy="100" r="95" fill="url(#jwsClockDial)" stroke="var(--color-accent)" strokeWidth="4" />
+                    <circle cx="100" cy="100" r="88" fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="1" />
+
+                    {Array.from({ length: 60 }).map((_, idx) => {
+                        const isMajor = idx % 5 === 0;
+                        const angle = (idx * 6 * Math.PI) / 180;
+                        const rOuter = 84;
+                        const rInner = isMajor ? 72 : 79;
+                        const x1 = 100 + rInner * Math.sin(angle);
+                        const y1 = 100 - rInner * Math.cos(angle);
+                        const x2 = 100 + rOuter * Math.sin(angle);
+                        const y2 = 100 - rOuter * Math.cos(angle);
+                        return (
+                            <line
+                                key={idx}
+                                x1={x1}
+                                y1={y1}
+                                x2={x2}
+                                y2={y2}
+                                stroke={isMajor ? 'var(--color-accent)' : 'rgba(255,255,255,0.35)'}
+                                strokeWidth={isMajor ? 3 : 1}
+                                strokeLinecap="round"
+                            />
+                        );
+                    })}
+
+                    {/* Hour Hand */}
+                    <line
+                        x1="100"
+                        y1="106"
+                        x2="100"
+                        y2="52"
+                        stroke="#ffffff"
+                        strokeWidth="6"
+                        strokeLinecap="round"
+                        transform={`rotate(${hourAngle} 100 100)`}
+                    />
+
+                    {/* Minute Hand */}
+                    <line
+                        x1="100"
+                        y1="110"
+                        x2="100"
+                        y2="32"
+                        stroke="#e2e8f0"
+                        strokeWidth="4"
+                        strokeLinecap="round"
+                        transform={`rotate(${minuteAngle} 100 100)`}
+                    />
+
+                    {/* Second Hand */}
+                    <line
+                        x1="100"
+                        y1="116"
+                        x2="100"
+                        y2="24"
+                        stroke="var(--color-accent)"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        transform={`rotate(${secondAngle} 100 100)`}
+                    />
+                    <circle cx="100" cy="100" r="6" fill="var(--color-accent)" stroke="#0f172a" strokeWidth="2" />
+                </svg>
+            </div>
+            <div className={`${variant === 'main' ? 'text-center mt-2' : 'flex flex-col justify-center'}`}>
+                <span className={`${variant === 'main' ? 'text-5xl' : 'text-5xl'} font-mono font-black text-white tracking-wider drop-shadow`}>
+                    {format(now, 'HH:mm')}
+                </span>
+                <span className="text-xl font-mono font-bold text-[var(--color-accent)] tracking-widest">
+                    :{format(now, 'ss')} WIB/LOKAL
+                </span>
+            </div>
+        </div>
+    );
+});
+
+export type ClockStyle = 'classic' | 'golden' | 'glass' | 'wood' | 'neon' | 'segmented' | 'emerald' | 'monochrome' | 'analog';
 
 export const ArtisticClock = memo(({ now, style, variant = 'header' }: {
     now: Date,
@@ -324,6 +429,7 @@ export const ArtisticClock = memo(({ now, style, variant = 'header' }: {
         case 'segmented': return <SegmentedClock now={now} variant={variant} />;
         case 'emerald': return <EmeraldClock now={now} variant={variant} />;
         case 'monochrome': return <MonochromeClock now={now} variant={variant} />;
+        case 'analog': return <BigAnalogClock now={now} variant={variant} />;
         case 'classic': default: return <ClassicClock now={now} variant={variant} />;
     }
 });
@@ -337,3 +443,4 @@ WoodClock.displayName = 'WoodClock';
 SegmentedClock.displayName = 'SegmentedClock';
 EmeraldClock.displayName = 'EmeraldClock';
 MonochromeClock.displayName = 'MonochromeClock';
+BigAnalogClock.displayName = 'BigAnalogClock';

@@ -1,7 +1,7 @@
 {
-    "name": "JWS Remote Control",
-    "short_name": "JWS Remote",
-    "description": "Premium Control Center for JWS Al-Gaffar",
+    "name": "JWS Al-Gaffar Remote",
+    "short_name": "JWS Al-Gaffar",
+    "description": "Remote Control Center for JWS Al-Gaffar Desktop",
     "start_url": "/remote",
     "display": "standalone",
     "background_color": "#0a0a0c",

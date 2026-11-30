@@ -2334,8 +2334,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "jws-react-tv"
-version = "0.1.0"
+name = "jws-algaffar"
+version = "1.0.0"
 dependencies = [
  "base64 0.22.1",
  "chrono",

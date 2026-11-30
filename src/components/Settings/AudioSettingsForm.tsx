@@ -56,7 +56,15 @@ const AudioSettingsForm = () => {
 
     useEffect(() => {
         initializeAssetsDirectory().then(() => checkFiles());
+        const onPackUpdated = () => {
+            clearCategoryCache('tartil');
+            clearCategoryCache('tarhim');
+            clearCategoryCache('adzan');
+            checkFiles();
+        };
+        window.addEventListener('jws-audio-pack-updated', onPackUpdated);
         return () => {
+            window.removeEventListener('jws-audio-pack-updated', onPackUpdated);
             if (playingUrl) {
                 invoke('stop_audio').catch(console.error);
                 setPlayingUrl(null);
@@ -69,11 +77,19 @@ const AudioSettingsForm = () => {
         const durations: Record<string, string> = {};
         await Promise.all(AUDIO_TYPES.map(async (type) => {
             try {
-                const path = await getAssetPath('audio', type.id, `${selectedPrayer}.mp3`);
-                const isExists = await exists(path);
+                const prayerPath = await getAssetPath('audio', type.id, `${selectedPrayer}.mp3`);
+                let isExists = await exists(prayerPath);
+                let resolvedPath = prayerPath;
+                if (!isExists) {
+                    const defaultPath = await getAssetPath('audio', type.id, 'default.mp3');
+                    if (await exists(defaultPath)) {
+                        isExists = true;
+                        resolvedPath = defaultPath;
+                    }
+                }
                 status[type.id] = isExists;
                 if (isExists) {
-                    const sec = await getAudioDuration(path);
+                    const sec = await getAudioDuration(resolvedPath);
                     durations[type.id] = formatDuration(sec);
                 }
             } catch (e) {
@@ -160,7 +176,13 @@ const AudioSettingsForm = () => {
         }
 
         try {
-            const path = await getAssetPath('audio', type, filename);
+            let path = await getAssetPath('audio', type, filename);
+            if (!customFilename && !(await exists(path))) {
+                const defaultPath = await getAssetPath('audio', type, 'default.mp3');
+                if (await exists(defaultPath)) {
+                    path = defaultPath;
+                }
+            }
             if (isBrowserEngine) {
                 // Blob URL: hindari pemotongan ±30 detik oleh asset protocol di Android
                 const { url } = await resolvePlayableAudioUrl(path);

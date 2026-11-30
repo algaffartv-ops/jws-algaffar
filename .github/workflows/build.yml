@@ -1,4 +1,4 @@
-name: "Build & Release JWS TV"
+name: "Build & Release JWS Al-Gaffar Desktop"
 
 on:
   push:
@@ -48,7 +48,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: v__VERSION__ # tauri-action memproses ini otomatis dari package.json
-          releaseName: "alGaffar v__VERSION__"
-          releaseBody: "Otomatis dibuat oleh GitHub Actions"
+          releaseName: "JWS Al-Gaffar Desktop v__VERSION__"
+          releaseBody: "Otomatis dibuat oleh GitHub Actions (Linux, Windows, macOS)"
           releaseDraft: true
           prerelease: false

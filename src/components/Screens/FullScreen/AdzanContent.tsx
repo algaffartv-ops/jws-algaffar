@@ -3,7 +3,7 @@
  */
 
 import { useMemo } from 'react';
-import { Volume2 } from 'lucide-react';
+import { Volume2, User } from 'lucide-react';
 import { useSettings } from '../../../contexts/AppStateContext';
 import { PrayerId } from '../../../types/appState';
 import FullscreenShell, { FullscreenTheme } from './shared/FullscreenShell';
@@ -167,6 +167,8 @@ const AdzanContent = ({ countdown, prayerName, formatCountdown }: AdzanContentPr
     const prayerSettings = settings.prayerSettings[prayerId];
     const displayTagline = prayerSettings?.adzanTagline || 'Panggilan Suci';
     const displayMessage = prayerSettings?.adzanMessage || theme.desc;
+    const muadzinName = (prayerSettings?.muadzinName || prayerSettings?.muadzin || '').trim();
+    const showMuadzinCard = Boolean(muadzinName && !prayerSettings?.isAdzan);
 
     // 2. Memoize random particles per theme so they are not regenerated on every countdown tick
     const particles = useMemo(() => {
@@ -256,6 +258,23 @@ const AdzanContent = ({ countdown, prayerName, formatCountdown }: AdzanContentPr
                     <div className="h-[2px] w-72 md:w-96 bg-gradient-to-r from-transparent via-white/40 to-transparent" />
                 </div>
             </div>
+
+            {/* Bottom-Left Muadzin Card (matching alGaffar_tv: shown only when muadzinName is filled & manual adzan) */}
+            {showMuadzinCard && (
+                <div className="absolute bottom-8 left-8 z-20 flex items-center gap-4 px-7 py-4 rounded-3xl bg-slate-900/80 backdrop-blur-xl border border-white/15 shadow-2xl animate-fade-in">
+                    <div className="p-3 rounded-2xl bg-white/10 border border-white/10">
+                        <User className={`w-7 h-7 ${theme.textColor}`} />
+                    </div>
+                    <div className="flex flex-col">
+                        <span className={`text-xs font-extrabold uppercase tracking-[0.25em] ${theme.tagline}`}>
+                            MUADZIN
+                        </span>
+                        <span className="text-2xl md:text-3xl font-black text-white tracking-tight leading-tight">
+                            {muadzinName}
+                        </span>
+                    </div>
+                </div>
+            )}
 
             <MosqueSilhouette color={theme.silhouette} />
 

@@ -6,6 +6,8 @@
 
 import { lazy, Suspense, useMemo } from 'react';
 import { useSettings, useRuntimeStatus } from '../../../contexts/AppStateContext';
+import { resolveActiveSlideshowGroup } from '../../../types/appState';
+import { resolveGlobalFullscreenHudPolicy } from '../../../utils/fullscreenHudPriority';
 import { getPrayerLabel } from '../../../types/prayerSettings';
 import Brand from '../Header/Brand';
 import { usePrayerTimeData, usePrayerTimeTicker } from '../../../contexts/PrayerTimeContext';
@@ -123,6 +125,17 @@ const FullScreen = ({ onOpenSettings }: { onOpenSettings: () => void }) => {
 
     const isFullScreen = FULLSCREEN_STATES.includes(currentState as any);
 
+    const activeStandbyGroup = useMemo(
+        () => (currentState === 'standby_slideshow'
+            ? resolveActiveSlideshowGroup(settings.slideshowGroups, 'standby_slideshow')
+            : null),
+        [currentState, settings.slideshowGroups]
+    );
+    const globalHudPolicy = useMemo(
+        () => resolveGlobalFullscreenHudPolicy(currentState, activeStandbyGroup, activeSlideType),
+        [currentState, activeStandbyGroup, activeSlideType]
+    );
+
     const prayerName = useMemo(() => {
         if (currentPrayer) {
             return getPrayerLabel(currentPrayer, new Date(), settings.jumat?.enabled ?? true);
@@ -171,7 +184,7 @@ const FullScreen = ({ onOpenSettings }: { onOpenSettings: () => void }) => {
                 return <IdulAdhaContent {...contentProps} />;
 
             case 'standby_slideshow':
-                return <StandbySlideshowContent />;
+                return <StandbySlideshowContent onOpenSettings={onOpenSettings} />;
             case 'live':
                 return (
                     <div className="relative w-full h-full">
@@ -221,15 +234,17 @@ const FullScreen = ({ onOpenSettings }: { onOpenSettings: () => void }) => {
                             }}
                             className="absolute inset-0 overflow-hidden"
                         >
-                            {/* Brand & UI elements */}
-                            <motion.div
-                                initial={{ y: -20, opacity: 0 }}
-                                animate={{ y: 0, opacity: 1 }}
-                                transition={{ delay: 0.3, duration: 0.6 }}
-                                className="absolute top-4 left-4 z-20"
-                            >
-                                <Brand onOpenSettings={onOpenSettings} variant="fullscreen" />
-                            </motion.div>
+                            {/* Brand & UI elements (suppressed by priority when Group HUD manages Identity/Header) */}
+                            {globalHudPolicy.showLegacyBrand && (
+                                <motion.div
+                                    initial={{ y: -20, opacity: 0 }}
+                                    animate={{ y: 0, opacity: 1 }}
+                                    transition={{ delay: 0.3, duration: 0.6 }}
+                                    className="absolute top-4 left-4 z-20"
+                                >
+                                    <Brand onOpenSettings={onOpenSettings} variant="fullscreen" />
+                                </motion.div>
+                            )}
 
                             <Suspense fallback={
                                 <div className="w-full h-full flex items-center justify-center bg-slate-950/60" />
@@ -239,8 +254,8 @@ const FullScreen = ({ onOpenSettings }: { onOpenSettings: () => void }) => {
                                 </div>
                             </Suspense>
 
-                            {/* Small Fullscreen Clock on top right - Hide during tartil/tarhim as they have CompactNextPrayer there */}
-                            {!['tartil', 'tarhim', 'doa_adzan', 'waktu_jumat', 'khutbah', 'pelaksanaan_jumat', 'tarawih', 'ceramah_tarawih', 'sholat_tarawih', 'idul_fitri', 'sholat_idul_fitri', 'khutbah_idul_fitri', 'idul_adha', 'sholat_idul_adha', 'khutbah_idul_adha', 'info_qurban'].includes(currentState) && (
+                            {/* Small Fullscreen Clock on top right (suppressed by priority when Group HUD manages Clock/Date) */}
+                            {globalHudPolicy.showLegacySmallClock && (
                                 <motion.div
                                     initial={{ x: 20, opacity: 0 }}
                                     animate={{ x: 0, opacity: 1 }}
@@ -250,9 +265,8 @@ const FullScreen = ({ onOpenSettings }: { onOpenSettings: () => void }) => {
                                 </motion.div>
                             )}
 
-                            {/* QR Code Overlay - Bottom Left (Hidden on all QR screens, prayer states, and slides) */}
-                            {!['tartil', 'tarhim', 'masjid_qr', 'finance_qr', 'jumat_qr', 'online_finance', 'adzan', 'doa_adzan', 'menunggu_iqomah', 'pelaksanaan_sholat', 'khutbah', 'pelaksanaan_jumat', 'ceramah_tarawih', 'sholat_tarawih', 'sholat_idul_fitri', 'khutbah_idul_fitri', 'sholat_idul_adha', 'khutbah_idul_adha', 'waktu_jumat', 'live'].includes(currentState) && 
-                             !['qr_infaq', 'qr_finance', 'qr_jumat', 'online_finance', 'live'].includes(activeSlideType || '') && (
+                            {/* QR Code Overlay - Bottom Left (suppressed by priority when Group HUD or QR/Prayer state owns it) */}
+                            {globalHudPolicy.showLegacyMasjidQr && (
                                 <motion.div
                                     initial={{ opacity: 0, scale: 0.8 }}
                                     animate={{ opacity: 1, scale: 1 }}
@@ -263,8 +277,8 @@ const FullScreen = ({ onOpenSettings }: { onOpenSettings: () => void }) => {
                                 </motion.div>
                             )}
 
-                            {/* Card Next Prayer for Standby Fullscreen - Bottom Right */}
-                            {currentState === 'standby_slideshow' && <StandbyNextPrayerCard />}
+                            {/* Card Next Prayer for Standby Fullscreen (suppressed by priority when Group HUD manages Next Prayer) */}
+                            {globalHudPolicy.showLegacyNextPrayer && <StandbyNextPrayerCard />}
                         </motion.div>
                     </AnimatePresence>
                 </motion.div>

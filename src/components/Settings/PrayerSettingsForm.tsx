@@ -1,4 +1,5 @@
-import { ChevronUp, ChevronDown, MapPin, Timer } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { ChevronUp, ChevronDown, MapPin, Timer, Search, Compass, CheckCircle2 } from 'lucide-react';
 import { useAppState } from '../../contexts/AppStateContext';
 import {
     PrayerId,
@@ -12,6 +13,13 @@ import {
     TIMEZONE_LIST,
     PRAYER_LABELS,
 } from '../../types/prayerSettings';
+import {
+    INDONESIA_PROVINCES,
+    IndonesiaCity,
+    findNearestIndonesiaCity,
+    getCitiesByProvince,
+    searchIndonesiaCities,
+} from '../../utils/indonesiaCities';
 import DebouncedTextInput from './Shared/DebouncedTextInput';
 
 interface PrayerSettingsFormProps {
@@ -19,6 +27,7 @@ interface PrayerSettingsFormProps {
     corrections: PrayerCorrections;
     onSettingsChange: (settings: PrayerSettings) => void;
     onCorrectionsChange: (corrections: PrayerCorrections) => void;
+    mode?: 'all' | 'location' | 'stages';
 }
 
 // Reusable number stepper component with +/- buttons
@@ -200,13 +209,15 @@ const PrayerCard = ({ prayerId, settings, onChange }: PrayerCardProps) => {
             </div>
 
             <div className="space-y-2">
-                <NumberStepper
-                    label="Tartil"
-                    value={settings.tartilDuration}
-                    onChange={(v) => onChange({ ...settings, tartilDuration: v })}
-                    min={5}
-                    max={60}
-                />
+                {settings.isTartil && (
+                    <NumberStepper
+                        label="Tartil"
+                        value={settings.tartilDuration}
+                        onChange={(v) => onChange({ ...settings, tartilDuration: v })}
+                        min={5}
+                        max={60}
+                    />
+                )}
                 <NumberStepper
                     label="Iqomah"
                     value={settings.iqomahDuration}
@@ -222,17 +233,18 @@ const PrayerCard = ({ prayerId, settings, onChange }: PrayerCardProps) => {
                     max={30}
                 />
 
-                {/* Manual Adzan Duration (only effective if isAdzan is false) */}
-                <NumberStepper
-                    label="Adzan"
-                    value={settings.adzanDuration}
-                    onChange={(v) => onChange({ ...settings, adzanDuration: v })}
-                    min={1}
-                    max={15}
-                    disabled={settings.isAdzan}
-                />
+                {/* Manual Adzan Duration (hidden when Audio Adzan is enabled) */}
+                {!settings.isAdzan && (
+                    <NumberStepper
+                        label="Adzan (Manual)"
+                        value={settings.adzanDuration}
+                        onChange={(v) => onChange({ ...settings, adzanDuration: v })}
+                        min={1}
+                        max={15}
+                    />
+                )}
 
-                {/* Imam Name & Message */}
+                {/* Imam, Muadzin & Message */}
                 <div className="space-y-3">
                     <DebouncedTextInput
                         label="👤 Nama Imam"
@@ -240,6 +252,14 @@ const PrayerCard = ({ prayerId, settings, onChange }: PrayerCardProps) => {
                         onChange={(v) => onChange({ ...settings, imamName: v })}
                         placeholder="Contoh: Ust. Fulan"
                     />
+                    {!settings.isAdzan && (
+                        <DebouncedTextInput
+                            label="🎙️ Nama Muadzin (Adzan Manual)"
+                            value={settings.muadzinName ?? settings.muadzin ?? ''}
+                            onChange={(v) => onChange({ ...settings, muadzinName: v, muadzin: v })}
+                            placeholder="Tampil di layar Adzan saat Audio Adzan OFF"
+                        />
+                    )}
                     <DebouncedTextInput
                         label="💬 Pesan Sholat"
                         value={settings.sholatMessage || ''}
@@ -271,8 +291,41 @@ const PrayerSettingsForm = ({
     corrections,
     onSettingsChange,
     onCorrectionsChange,
+    mode = 'all',
 }: PrayerSettingsFormProps) => {
     const { settings: appStateSettings, setSettings: setAppStateSettings } = useAppState();
+    const nearestCity = useMemo(
+        () => findNearestIndonesiaCity(settings.latitude, settings.longitude),
+        [settings.latitude, settings.longitude]
+    );
+    const [selectedProvince, setSelectedProvince] = useState<string>(nearestCity?.province || '');
+    const [citySearch, setCitySearch] = useState<string>('');
+    const [appliedCityLabel, setAppliedCityLabel] = useState<string | null>(null);
+
+    const citiesInProvince = useMemo(
+        () => getCitiesByProvince(selectedProvince),
+        [selectedProvince]
+    );
+
+    const searchResults = useMemo(
+        () => (citySearch.trim().length >= 2 ? searchIndonesiaCities(citySearch, 12) : []),
+        [citySearch]
+    );
+
+    const applyCityPreset = (city: IndonesiaCity) => {
+        onSettingsChange({
+            ...settings,
+            latitude: city.lat,
+            longitude: city.lng,
+            timezone: city.timezone,
+        });
+        setSelectedProvince(city.province);
+        setAppliedCityLabel(`${city.city}, ${city.province}`);
+        setCitySearch('');
+    };
+
+    const showLocation = mode === 'all' || mode === 'location';
+    const showStages = mode === 'all' || mode === 'stages';
 
     const updatePrayerSettings = (prayerId: PrayerId, prayerSettings: PrayerStateSettings) => {
         setAppStateSettings({
@@ -313,10 +366,101 @@ const PrayerSettingsForm = ({
 
     return (
         <div className="space-y-8">
-            {/* Location Settings */}
-            <section>
-                <h3 className="text-xl font-bold text-[var(--color-text-primary)] mb-4">📍 Lokasi</h3>
-                <div className="space-y-3">
+            {showLocation && (
+                <>
+                    {/* Offline 514-City Indonesia Picker */}
+                    <section>
+                        <div className="flex items-center justify-between gap-2 mb-4">
+                            <h3 className="text-xl font-bold text-[var(--color-text-primary)] flex items-center gap-2">
+                                <Compass className="w-5 h-5 text-[var(--color-accent)]" />
+                                Pilih Kota/Kabupaten Indonesia (Offline)
+                            </h3>
+                            {(appliedCityLabel || nearestCity) && (
+                                <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                                    <CheckCircle2 className="w-3.5 h-3.5" />
+                                    {appliedCityLabel || `${nearestCity?.city}, ${nearestCity?.province}`}
+                                </span>
+                            )}
+                        </div>
+                        <div className="bg-[var(--color-bg-secondary)] rounded-xl p-4 border border-[var(--color-border)] space-y-4">
+                            {/* Quick search */}
+                            <div className="relative">
+                                <Search className="w-4 h-4 text-[var(--color-text-secondary)] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                                <input
+                                    type="text"
+                                    value={citySearch}
+                                    onChange={(e) => setCitySearch(e.target.value)}
+                                    placeholder="Cari nama kota, kabupaten, atau provinsi (contoh: Makassar, Kolaka, Bandung)..."
+                                    className="w-full pl-10 pr-4 py-2.5 rounded-lg bg-[var(--color-bg-primary)] border border-[var(--color-border)] text-sm text-[var(--color-text-primary)] focus:border-[var(--color-accent)] outline-none"
+                                />
+                            </div>
+
+                            {searchResults.length > 0 && (
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1">
+                                    {searchResults.map((city) => (
+                                        <button
+                                            key={`${city.province}-${city.city}`}
+                                            type="button"
+                                            onClick={() => applyCityPreset(city)}
+                                            className="text-left p-2.5 rounded-lg bg-[var(--color-bg-primary)] hover:bg-[var(--color-accent)]/15 border border-[var(--color-border)] hover:border-[var(--color-accent)] transition-all"
+                                        >
+                                            <div className="text-sm font-bold text-[var(--color-text-primary)]">{city.city}</div>
+                                            <div className="text-xs text-[var(--color-text-secondary)]">
+                                                {city.province} • {city.timezone.replace('Asia/', '')}
+                                            </div>
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
+
+                            {/* Province + City Dropdowns */}
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                <div>
+                                    <label className="text-xs font-semibold text-[var(--color-text-secondary)] mb-1.5 block">
+                                        Provinsi
+                                    </label>
+                                    <select
+                                        value={selectedProvince}
+                                        onChange={(e) => setSelectedProvince(e.target.value)}
+                                        className="w-full bg-[var(--color-bg-primary)] border border-[var(--color-border)] rounded-lg px-3 py-2.5 text-sm text-[var(--color-text-primary)] focus:border-[var(--color-accent)] outline-none"
+                                    >
+                                        <option value="">-- Pilih Provinsi --</option>
+                                        {INDONESIA_PROVINCES.map((prov) => (
+                                            <option key={prov} value={prov}>{prov}</option>
+                                        ))}
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="text-xs font-semibold text-[var(--color-text-secondary)] mb-1.5 block">
+                                        Kota / Kabupaten
+                                    </label>
+                                    <select
+                                        value=""
+                                        onChange={(e) => {
+                                            const found = citiesInProvince.find((c) => c.city === e.target.value);
+                                            if (found) applyCityPreset(found);
+                                        }}
+                                        disabled={!selectedProvince}
+                                        className="w-full bg-[var(--color-bg-primary)] border border-[var(--color-border)] rounded-lg px-3 py-2.5 text-sm text-[var(--color-text-primary)] focus:border-[var(--color-accent)] outline-none disabled:opacity-50"
+                                    >
+                                        <option value="">
+                                            {selectedProvince ? `-- Pilih Kota/Kab di ${selectedProvince} --` : '-- Pilih Provinsi Dulu --'}
+                                        </option>
+                                        {citiesInProvince.map((c) => (
+                                            <option key={c.city} value={c.city}>
+                                                {c.city} ({c.lat.toFixed(2)}, {c.lng.toFixed(2)})
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    {/* Location Settings */}
+                    <section>
+                        <h3 className="text-xl font-bold text-[var(--color-text-primary)] mb-4">📍 Koordinat Presisi (Manual)</h3>
+                        <div className="space-y-3">
                     {settings.latitude === 0 && settings.longitude === 0 && (
                         <div className="p-4 bg-amber-500/10 border border-amber-500/30 rounded-xl flex gap-3 mb-2">
                             <span className="text-xl">⚠️</span>
@@ -434,49 +578,53 @@ const PrayerSettingsForm = ({
                             max={10}
                         />
                     ))}
-                </div>
-            </section>
+                        </div>
+                    </section>
+                </>
+            )}
 
             {/* Per-Prayer Durations (from AppState) */}
-            <section>
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-                    <div className="flex items-center gap-2">
-                        <Timer className="w-5 h-5 text-[var(--color-accent)]" />
-                        <h3 className="text-xl font-bold text-[var(--color-text-primary)]">Durasi & Konfigurasi Sholat</h3>
+            {showStages && (
+                <section>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                        <div className="flex items-center gap-2">
+                            <Timer className="w-5 h-5 text-[var(--color-accent)]" />
+                            <h3 className="text-xl font-bold text-[var(--color-text-primary)]">Durasi & Konfigurasi Sholat</h3>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <button
+                                type="button"
+                                onClick={() => setAllToggles(false)}
+                                className="text-xs px-3 py-1.5 rounded-lg bg-[var(--color-bg-secondary)] hover:bg-rose-500/10 hover:text-rose-400 border border-[var(--color-border)] text-[var(--color-text-secondary)] font-bold transition-all"
+                                title="Matikan semua toggle Tartil, Tarhim, dan Adzan di seluruh waktu sholat"
+                            >
+                                Nonaktifkan Semua
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setAllToggles(true)}
+                                className="text-xs px-3 py-1.5 rounded-lg bg-[var(--color-bg-secondary)] hover:bg-emerald-500/10 hover:text-emerald-400 border border-[var(--color-border)] text-[var(--color-text-secondary)] font-bold transition-all"
+                                title="Aktifkan semua toggle Tartil, Tarhim, dan Adzan di seluruh waktu sholat"
+                            >
+                                Aktifkan Semua
+                            </button>
+                        </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                        <button
-                            type="button"
-                            onClick={() => setAllToggles(false)}
-                            className="text-xs px-3 py-1.5 rounded-lg bg-[var(--color-bg-secondary)] hover:bg-rose-500/10 hover:text-rose-400 border border-[var(--color-border)] text-[var(--color-text-secondary)] font-bold transition-all"
-                            title="Matikan semua toggle Tartil, Tarhim, dan Adzan di seluruh waktu sholat"
-                        >
-                            Nonaktifkan Semua
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => setAllToggles(true)}
-                            className="text-xs px-3 py-1.5 rounded-lg bg-[var(--color-bg-secondary)] hover:bg-emerald-500/10 hover:text-emerald-400 border border-[var(--color-border)] text-[var(--color-text-secondary)] font-bold transition-all"
-                            title="Aktifkan semua toggle Tartil, Tarhim, dan Adzan di seluruh waktu sholat"
-                        >
-                            Aktifkan Semua
-                        </button>
+                    <p className="text-sm text-[var(--color-text-secondary)] mb-4">
+                        Atur durasi tartil, iqomah, sholat, dan status adzan untuk setiap waktu sholat.
+                    </p>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {(Object.keys(PRAYER_LABELS) as PrayerId[]).map((prayerId) => (
+                            <PrayerCard
+                                key={prayerId}
+                                prayerId={prayerId}
+                                settings={appStateSettings.prayerSettings[prayerId]}
+                                onChange={(s) => updatePrayerSettings(prayerId, s)}
+                            />
+                        ))}
                     </div>
-                </div>
-                <p className="text-sm text-[var(--color-text-secondary)] mb-4">
-                    Atur durasi tartil, iqomah, sholat, dan status adzan untuk setiap waktu sholat.
-                </p>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {(Object.keys(PRAYER_LABELS) as PrayerId[]).map((prayerId) => (
-                        <PrayerCard
-                            key={prayerId}
-                            prayerId={prayerId}
-                            settings={appStateSettings.prayerSettings[prayerId]}
-                            onChange={(s) => updatePrayerSettings(prayerId, s)}
-                        />
-                    ))}
-                </div>
-            </section>
+                </section>
+            )}
         </div>
     );
 };

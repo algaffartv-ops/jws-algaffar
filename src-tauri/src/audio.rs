@@ -1,12 +1,8 @@
-#[cfg(not(target_os = "android"))]
 use rodio::{Decoder, OutputStream, Sink};
-#[cfg(not(target_os = "android"))]
 use std::fs::File;
-#[cfg(not(target_os = "android"))]
 use std::io::BufReader;
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::thread;
-#[cfg(not(target_os = "android"))]
 use std::time::Duration;
 use tauri::{AppHandle, Emitter};
 
@@ -32,35 +28,12 @@ pub fn init(app: AppHandle) -> AudioState {
     AudioState { tx }
 }
 
-#[cfg(target_os = "android")]
-fn audio_thread(rx: Receiver<AudioCmd>, app: AppHandle) {
-    println!("Audio: Android dummy audio thread started (using browser audio player instead)");
-    loop {
-        match rx.recv() {
-            Ok(cmd) => {
-                match cmd {
-                    AudioCmd::Play { .. } => {
-                        let _ = app.emit("audio-ended", ());
-                    },
-                    AudioCmd::PlayBeep => {
-                        // On Android, we emit an event so the frontend (Browser Engine) 
-                        // can play the beep sound using Web Audio API.
-                        let _ = app.emit("play-beep-event", ());
-                    },
-                    _ => {}
-                }
-            }
-            Err(_) => break,
-        }
-    }
-}
-
 // ============================================================================
-// PipeWire-compatible HDMI beep helpers (Desktop only)
+// PipeWire-compatible HDMI beep helpers (Linux Desktop)
 // ============================================================================
 
 /// Find HDMI sink name via PipeWire/PulseAudio (`pactl list sinks short`)
-#[cfg(not(target_os = "android"))]
+#[cfg(target_os = "linux")]
 fn find_pipewire_hdmi_sink() -> Option<String> {
     // Try to find sink by running pactl list sinks and looking for HDMI in name or description
     let output = std::process::Command::new("pactl")
@@ -122,9 +95,8 @@ fn find_pipewire_hdmi_sink() -> Option<String> {
     None
 }
 
-/// Generate a WAV beep file (1000Hz sine wave, 600ms, with fade-in/out)
-/// Volume amplitude = 1.0 (maximum) for consistent loudness
-#[cfg(not(target_os = "android"))]
+/// Generate a WAV beep file (1000Hz sine wave, 300ms, with fade-in/out)
+/// Volume amplitude = 0.95 (maximum without clipping) for consistent loudness
 fn generate_beep_wav(path: &str) -> bool {
     use std::io::Write;
 
@@ -193,7 +165,6 @@ fn generate_beep_wav(path: &str) -> bool {
     }
 }
 
-#[cfg(not(target_os = "android"))]
 fn play_beep_via_rodio(main_handle: &rodio::OutputStreamHandle, beep_wav_path: &str) {
     if let Ok(beep_sink) = Sink::try_new(main_handle) {
         if let Ok(file) = File::open(beep_wav_path) {
@@ -207,7 +178,6 @@ fn play_beep_via_rodio(main_handle: &rodio::OutputStreamHandle, beep_wav_path: &
     }
 }
 
-#[cfg(not(target_os = "android"))]
 fn audio_thread(rx: Receiver<AudioCmd>, app: AppHandle) {
     // 0. Set volume system level automatically on Linux (Fire and forget, wait 1 sec to ensure Pulse/PipeWire is ready)
     #[cfg(target_os = "linux")]
@@ -226,7 +196,7 @@ fn audio_thread(rx: Receiver<AudioCmd>, app: AppHandle) {
     ).spawn();
 
     // 1. Initialize Main Default Output (for Tartil, Tarhim, Adzan)
-    let (_main_stream, main_handle) = match OutputStream::try_default() {
+    let (mut _main_stream, mut main_handle) = match OutputStream::try_default() {
         Ok(s) => s,
         Err(e) => {
             eprintln!("Failed to get main output stream: {}", e);
@@ -243,12 +213,11 @@ fn audio_thread(rx: Receiver<AudioCmd>, app: AppHandle) {
     };
 
     // 2. Setup HDMI beep — Strictly non-locking
-    // Detect HDMI sink name. DO NOT open streams here to avoid locking hardware.
-    let pipewire_hdmi_sink = if cfg!(target_os = "linux") {
-        find_pipewire_hdmi_sink()
-    } else {
-        None
-    };
+    // Detect HDMI sink name on Linux. DO NOT open streams here to avoid locking hardware.
+    #[cfg(target_os = "linux")]
+    let pipewire_hdmi_sink = find_pipewire_hdmi_sink();
+    #[cfg(not(target_os = "linux"))]
+    let pipewire_hdmi_sink: Option<String> = None;
 
     // Always generate the beep WAV file on startup in cross-platform temp dir
     let beep_wav_path = std::env::temp_dir()
@@ -273,7 +242,13 @@ fn audio_thread(rx: Receiver<AudioCmd>, app: AppHandle) {
                 AudioCmd::Play { path, volume } => {
                     // Explicitly stop existing sink before replacement
                     main_sink.stop();
-                    
+
+                    // Re-bind to current OS default output device (fixes headset/Bluetooth hot-plug on Windows/macOS)
+                    if let Ok((fresh_stream, fresh_handle)) = OutputStream::try_default() {
+                        _main_stream = fresh_stream;
+                        main_handle = fresh_handle;
+                    }
+
                     // Re-create main sink to ensure clean slate
                     match Sink::try_new(&main_handle) {
                         Ok(new_sink) => {

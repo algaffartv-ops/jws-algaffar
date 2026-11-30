@@ -43,6 +43,7 @@
     "allow-import-usb-audio",
     "allow-save-asset-chunk",
     "allow-fetch-online-csv",
+    "allow-download-pack-asset",
     "fs:allow-create",
     "fs:allow-write-file",
     "fs:allow-read-file",
@@ -55,8 +56,10 @@
         "$APP_DATA/**",
         "$AUDIO/**",
         "$DOWNLOAD/**",
-        "/storage/**",
-        "/mnt/**"
+        "/mnt/**",
+        "/media/**",
+        "/run/media/**",
+        "/Volumes/**"
       ]
     }
   ]

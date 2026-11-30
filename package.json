@@ -1,7 +1,8 @@
 {
-  "name": "al-gaffar",
+  "name": "jws-algaffar",
+  "description": "JWS Al-Gaffar - Sistem Informasi Masjid Digital & Jadwal Waktu Sholat Desktop (Linux, Windows, macOS)",
   "private": true,
-  "version": "0.1.23",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",

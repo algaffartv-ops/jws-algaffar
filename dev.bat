@@ -1,0 +1,3 @@
+@echo off
+echo Memulai JWS TV Al-Gaffar Development Mode...
+npm run tauri dev

@@ -60,6 +60,8 @@ export interface PrayerStateSettings {
     iqomahDuration: number; // minutes after adzaniqomah countdown
     sholatDuration: number;     // Minutes for sholat duration countdown
     imamName?: string;          // Imam name for this specific prayer
+    muadzinName?: string;       // Muadzin name shown on Adzan screen when manual adzan (!isAdzan)
+    muadzin?: string;           // Alias for alGaffar_tv Android backup compatibility
     sholatMessage?: string;     // Message for this specific prayer
     adzanTagline?: string;      // Tagline on Adzan Screen (e.g., Panggilan Suci)
     adzanMessage?: string;      // Quote/Message on Adzan Screen
@@ -471,8 +473,10 @@ export const DEFAULT_STANDBY_SLIDESHOW_SETTINGS: StandbySlideshowSettings = {
  * Customizable Presets for Makkah and Madinah Live YouTube stream IDs
  */
 export interface LivePresets {
-    makkahId: string;    // YouTube Video ID or URL (e.g. Cm1v4bteXbI)
-    madinahId: string;   // YouTube Video ID or URL (e.g. 9A1S0xAPVIs)
+    makkahId: string;       // YouTube Video ID or URL (e.g. Cm1v4bteXbI)
+    madinahId: string;      // YouTube Video ID or URL (e.g. 9A1S0xAPVIs)
+    makkahHlsUrl?: string;  // Optional HLS (.m3u8) live stream URL for Makkah
+    madinahHlsUrl?: string; // Optional HLS (.m3u8) live stream URL for Madinah
 }
 
 /**
@@ -482,6 +486,7 @@ export interface DirectLiveSettings {
     enabled: boolean;
     channelType: 'makkah' | 'madinah' | 'custom';
     customId: string;
+    customHlsUrl?: string;  // Optional HLS (.m3u8) live stream URL for Custom
     duration: number; // in minutes (0 = manual stop / indefinite)
     startTime?: number; // epoch ms when started
 }
@@ -493,7 +498,8 @@ export interface LiveModeSlot {
     id: string;
     enabled: boolean;
     channelType?: 'makkah' | 'madinah' | 'custom';
-    channelId: string;    // YouTube Video ID or URL
+    channelId: string;    // YouTube Video ID, URL, or HLS .m3u8 URL
+    hlsUrl?: string;      // Optional dedicated HLS (.m3u8) URL
     channelName: string;  // Display name (e.g., Makkah Live)
     triggerState: 'tartil' | 'sholat'; // Reference state for both start/stop
     targetPrayers: PrayerId[]; // Prayers that trigger this slot
@@ -636,6 +642,7 @@ export const DEFAULT_TEXT_STYLE: TextStyle = {
 export interface Slide {
     id: string;
     type: SlideType;
+    title?: string;           // Optional display title (compatible with alGaffar_tv SlideItem)
     content: string;          // text content or file path/name
     duration: number;         // seconds
     enabled: boolean;
@@ -778,6 +785,80 @@ export const DEFAULT_INFO_SETTINGS: InfoSettings = {
     lookaheadDays: 60,
 };
 
+// ==================== GROUPED SLIDESHOW & HUD (alGaffar_tv Parity) ====================
+
+export type CornerPosition = 'top-left' | 'bottom-left' | 'top-right' | 'bottom-right';
+export type QrPositionMode = 'auto_opposite' | CornerPosition;
+export type QrContentId = 'qr_infaq' | 'qr_finance';
+
+export interface SlideshowOverlaySettings {
+    overlayIds: string[];
+    overlayPosition: CornerPosition;
+    qrContentIds: QrContentId[];
+    qrPositionMode: QrPositionMode;
+}
+
+export const DEFAULT_SLIDESHOW_OVERLAY_SETTINGS: SlideshowOverlaySettings = {
+    overlayIds: [],
+    overlayPosition: 'bottom-left',
+    qrContentIds: ['qr_infaq', 'qr_finance'],
+    qrPositionMode: 'auto_opposite',
+};
+
+export const SLIDESHOW_TARGET_STATES = [
+    { key: 'standby', label: 'Standby (Layar Utama)', isFullscreen: false },
+    { key: 'standby_slideshow', label: 'Slideshow Fullscreen', isFullscreen: true },
+    { key: 'tartil', label: 'Tartil', isFullscreen: true },
+    { key: 'tarhim', label: 'Tarhim', isFullscreen: true },
+    { key: 'waktu_jumat', label: "Waktu Jum'at", isFullscreen: true },
+    { key: 'tarawih', label: 'Tarawih', isFullscreen: true },
+    { key: 'idul_fitri', label: 'Idul Fitri', isFullscreen: true },
+    { key: 'idul_fitri_standby', label: 'Idul Fitri Standby', isFullscreen: false },
+    { key: 'idul_adha', label: 'Idul Adha', isFullscreen: true },
+    { key: 'idul_adha_standby', label: 'Idul Adha Standby', isFullscreen: false },
+    { key: 'info_qurban', label: 'Info Qurban', isFullscreen: true },
+] as const;
+
+export interface SlideshowGroup {
+    id: string;
+    name: string;
+    enabled: boolean;
+    slideIds: string[];
+    targetStates: string[];
+    standbyExtras?: SlideshowOverlaySettings;
+    fullscreenExtras?: SlideshowOverlaySettings;
+    // Modular HUD toggles (Tambahan Tampil)
+    showIdentitySimple: boolean;
+    showDateCard: boolean;
+    showClockCard: boolean;
+    hudHeaderPosition?: 'top' | 'top-reversed';
+    showPrayerCarousel: boolean;
+    showNextPrayerCard: boolean;
+    nextPrayerPosition?: CornerPosition;
+}
+
+export function getOppositeHorizontalCorner(pos: CornerPosition): CornerPosition {
+    switch (pos) {
+        case 'top-left': return 'top-right';
+        case 'top-right': return 'top-left';
+        case 'bottom-right': return 'bottom-left';
+        case 'bottom-left':
+        default:
+            return 'bottom-right';
+    }
+}
+
+export function resolveActiveSlideshowGroup(
+    groups: SlideshowGroup[] | undefined,
+    stateKey: string
+): SlideshowGroup | null {
+    if (!groups || groups.length === 0) return null;
+    return (
+        groups.find((g) => g.enabled && g.targetStates.includes(stateKey)) ||
+        null
+    );
+}
+
 // ==================== MAIN APP STATE ====================
 
 /**
@@ -802,6 +883,7 @@ export interface AppStateSettings {
     brand: BrandSettings;
     overlayText: string;
     overlayTextList?: OverlayTextItem[];
+    overlayPosition?: 'bottom-left' | 'bottom-right' | 'top-left' | 'top-right';
     overlayTextSpeed: number;
     overlayVisibleDuration: number;
     overlayHiddenDuration: number;
@@ -809,6 +891,7 @@ export interface AppStateSettings {
     audioEngine: 'backend' | 'browser';
     scaleMode?: 'contain' | 'stretch' | 'cover';
     slides: SlideSettings;
+    slideshowGroups?: SlideshowGroup[];
     info: InfoSettings;
     media: {
         tartilMediaType?: 'image' | 'video';
@@ -853,7 +936,7 @@ export interface AppStateSettings {
         schedules: CustomAudioSchedule[];
     };
     masjidQr: MasjidQrSettings;
-    clockStyle: 'classic' | 'golden' | 'glass' | 'wood' | 'neon' | 'segmented' | 'emerald' | 'monochrome';
+    clockStyle: 'classic' | 'golden' | 'glass' | 'wood' | 'neon' | 'segmented' | 'emerald' | 'monochrome' | 'analog';
     onlineFinance: OnlineFinanceSettings;
     performanceMode?: boolean; // When true, disables heavy blurs, particle loops, and backdrop filters
     prayerTogglesDefaultDisabled?: boolean; // One-time flag ensuring prayer audio toggles are migrated to false
