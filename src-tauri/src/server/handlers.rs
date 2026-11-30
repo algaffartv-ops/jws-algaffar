@@ -233,17 +233,51 @@ fn get_system_info() -> serde_json::Value {
     result
 }
 
-/// Handle CORS preflight OPTIONS requests
+/// Returns true if the Origin header refers to localhost or a private/LAN host.
+fn is_trusted_origin(origin: &str) -> bool {
+    let rest = origin
+        .strip_prefix("http://")
+        .or_else(|| origin.strip_prefix("https://"));
+    let Some(rest) = rest else { return false };
+    let host = rest.split('/').next().unwrap_or("");
+    let host = if host.starts_with('[') {
+        host.trim_start_matches('[').split(']').next().unwrap_or("")
+    } else {
+        host.rsplit_once(':').map(|(h, _)| h).unwrap_or(host)
+    };
+    if host == "localhost" {
+        return true;
+    }
+    match host.parse::<std::net::IpAddr>() {
+        Ok(std::net::IpAddr::V4(a)) => a.is_private() || a.is_loopback() || a.is_link_local(),
+        Ok(std::net::IpAddr::V6(a)) => a.is_loopback() || a.is_unique_local(),
+        Err(_) => false,
+    }
+}
+
+/// Handle CORS preflight OPTIONS requests.
+/// The remote PWA is same-origin, so cross-origin access is only echoed for
+/// localhost / private-network origins (never wildcard `*`).
 pub fn handle_cors_preflight(request: tiny_http::Request) {
+    let origin = request
+        .headers()
+        .iter()
+        .find(|h| h.field.equiv("Origin"))
+        .map(|h| h.value.as_str().to_string());
     let mut response = Response::empty(204);
-    if let Ok(h) = Header::from_bytes(&b"Access-Control-Allow-Origin"[..], &b"*"[..]) {
-        response = response.with_header(h);
-    }
-    if let Ok(h) = Header::from_bytes(&b"Access-Control-Allow-Methods"[..], &b"GET, POST, OPTIONS"[..]) {
-        response = response.with_header(h);
-    }
-    if let Ok(h) = Header::from_bytes(&b"Access-Control-Allow-Headers"[..], &b"Authorization, Content-Type"[..]) {
-        response = response.with_header(h);
+    if let Some(origin) = origin.filter(|o| is_trusted_origin(o)) {
+        if let Ok(h) = Header::from_bytes(&b"Access-Control-Allow-Origin"[..], origin.as_bytes()) {
+            response = response.with_header(h);
+        }
+        if let Ok(h) = Header::from_bytes(&b"Vary"[..], &b"Origin"[..]) {
+            response = response.with_header(h);
+        }
+        if let Ok(h) = Header::from_bytes(&b"Access-Control-Allow-Methods"[..], &b"GET, POST, OPTIONS"[..]) {
+            response = response.with_header(h);
+        }
+        if let Ok(h) = Header::from_bytes(&b"Access-Control-Allow-Headers"[..], &b"Authorization, Content-Type"[..]) {
+            response = response.with_header(h);
+        }
     }
     let _ = request.respond(response);
 }
@@ -366,6 +400,21 @@ pub fn handle_api_upload(
     }
     if let Err(e) = std::fs::create_dir_all(&target_dir) {
         let _ = request.respond(error_response(status::INTERNAL_ERROR, &format!("Mkdir error: {}", e)));
+        return;
+    }
+
+    const ALLOWED_UPLOAD_EXT: &[&str] = &[
+        "jpg", "jpeg", "png", "webp", "gif", "mp3", "m4a", "aac", "wav", "ogg", "flac", "mp4", "webm",
+    ];
+    let ext = filename
+        .rsplit_once('.')
+        .map(|(_, e)| e.to_lowercase())
+        .unwrap_or_default();
+    if !ALLOWED_UPLOAD_EXT.contains(&ext.as_str()) {
+        let _ = request.respond(error_response(
+            status::BAD_REQUEST,
+            "Tipe file tidak diizinkan (hanya gambar/audio/video)",
+        ));
         return;
     }
 
@@ -616,4 +665,20 @@ pub fn error_response(status: u16, message: &str) -> Response<std::io::Cursor<Ve
     Response::from_string(format!("{{\"error\":\"{}\"}}", message))
         .with_status_code(StatusCode(status))
         .with_header(json_header())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_trusted_origin;
+
+    #[test]
+    fn trusted_origin_only_local_or_private() {
+        assert!(is_trusted_origin("http://localhost:5173"));
+        assert!(is_trusted_origin("http://192.168.1.20:1421"));
+        assert!(is_trusted_origin("http://10.0.0.5"));
+        assert!(is_trusted_origin("http://[::1]:1421"));
+        assert!(!is_trusted_origin("https://evil.example.com"));
+        assert!(!is_trusted_origin("http://8.8.8.8:1421"));
+        assert!(!is_trusted_origin("null"));
+    }
 }

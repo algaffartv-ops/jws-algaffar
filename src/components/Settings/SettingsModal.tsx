@@ -39,6 +39,7 @@ import BackupSettingsForm from './BackupSettingsForm';
 import LogViewer from './LogViewer';
 import UserManagementForm from './UserManagementForm';
 import { useAuth } from '../../contexts/AuthContext';
+import { DEFAULT_SUPERADMIN_PIN_HASH } from '../../types/authTypes';
 import { useAppState } from '../../contexts/AppStateContext';
 import { ROLE_LABELS, ROLE_COLORS } from '../../types/authTypes';
 import { LayoutPosition } from '../../types/layout';
@@ -309,6 +310,25 @@ const SettingsModal = ({
 
                     {/* Scrollable Detail Content */}
                     <div className="flex-1 overflow-y-auto p-6 md:p-8 space-y-8 custom-scrollbar">
+                        {currentUser?.pinHash === DEFAULT_SUPERADMIN_PIN_HASH && activeTab !== 'accessInput' && (
+                            <div role="alert" className="p-4 rounded-2xl border border-amber-500/50 bg-amber-500/10 text-amber-300 flex items-center justify-between gap-4">
+                                <span className="text-sm font-semibold">
+                                    ⚠️ PIN Anda masih PIN bawaan yang umum diketahui. Segera ganti demi keamanan.
+                                </span>
+                                {hasAccess('userManagement') && (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setActiveCategoryId('sistem');
+                                            setActiveTab('accessInput');
+                                        }}
+                                        className="px-4 py-2 rounded-xl bg-amber-500 text-black text-xs font-bold whitespace-nowrap"
+                                    >
+                                        Ganti PIN
+                                    </button>
+                                )}
+                            </div>
+                        )}
                         {activeTab === 'brand' && <BrandSettingsForm />}
                         {activeTab === 'masjidQr' && (
                             <MasjidQrSettingsForm

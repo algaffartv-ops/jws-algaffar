@@ -39,6 +39,35 @@ pub fn get_remote_token() -> String {
     }).clone()
 }
 
+/// Initialize the remote token once at startup with persistence.
+/// Priority: env `JWS_REMOTE_TOKEN` > `<app_data_dir>/remote_token` > newly generated (and saved).
+pub fn init_remote_token(app_data_dir: &std::path::Path) {
+    REMOTE_TOKEN.get_or_init(|| {
+        if let Ok(t) = env::var(config::env_vars::REMOTE_TOKEN) {
+            if !t.trim().is_empty() {
+                return t.trim().to_string();
+            }
+        }
+        let file = app_data_dir.join("remote_token");
+        if let Ok(existing) = std::fs::read_to_string(&file) {
+            let existing = existing.trim().to_string();
+            if existing.len() >= 32 {
+                return existing;
+            }
+        }
+        let token = generate_secure_token();
+        let _ = std::fs::create_dir_all(app_data_dir);
+        if std::fs::write(&file, &token).is_ok() {
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                let _ = std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o600));
+            }
+        }
+        token
+    });
+}
+
 /// Get the remote status storage
 pub fn get_status_storage() -> std::sync::Arc<std::sync::RwLock<serde_json::Value>> {
     REMOTE_STATUS.get_or_init(|| {
@@ -126,7 +155,7 @@ pub fn start(app_handle: AppHandle) {
                 // Print to console clearly as well
                 println!("\n🚀 REMOTE CONTROL READY!");
                 println!("🔗 Network: http://{}:{}/remote", local_ip, config::DEFAULT_PORT);
-                println!("🔑 Token:   {}\n", config.auth_token);
+                println!("🔑 Token: lihat Pengaturan > Jaringan/Remote (tidak dicetak demi keamanan)\n");
                 
                 s
             },

@@ -101,7 +101,7 @@ export const hashPin = async (pin: string): Promise<string> => {
  * Pre-hashed PIN for "732911" using SHA-256
  * Computed once to avoid async init issues
  */
-const DEFAULT_SUPERADMIN_PIN_HASH = '21ed82c6b4b99e7cc87887827495474963e28742fd212bebf3c01d49b0e2f12a';
+export const DEFAULT_SUPERADMIN_PIN_HASH = '21ed82c6b4b99e7cc87887827495474963e28742fd212bebf3c01d49b0e2f12a';
 
 export const DEFAULT_USERS: UserAccount[] = [
     {

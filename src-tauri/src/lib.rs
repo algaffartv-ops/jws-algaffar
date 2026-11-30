@@ -473,6 +473,11 @@ pub fn run() {
                 }
             }
 
+            // Load/create persistent remote token before server & UI use it
+            if let Ok(dir) = app.path().app_data_dir() {
+                server::init_remote_token(&dir);
+            }
+
             // Start HTTP server
             let handle = app.handle().clone();
             server::start(handle);
