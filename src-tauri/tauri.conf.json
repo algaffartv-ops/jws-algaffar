@@ -46,6 +46,7 @@
   },
   "bundle": {
     "active": true,
+    "createUpdaterArtifacts": true,
     "targets": "all",
     "icon": [
       "icons/32x32.png",
@@ -56,5 +57,13 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEMxRjE4RDIxOERDNzM5NTYKUldSV09jZU5JWTN4d1hqTjI2Rks3bDk3ZS9WOUswZTZScUNuWWhzbDgwUndxbmM5NmJIOXRJYW0K",
+      "endpoints": [
+        "https://raw.githubusercontent.com/algaffartv-ops/releases/main/desktop-latest.json"
+      ]
+    }
   }
 }

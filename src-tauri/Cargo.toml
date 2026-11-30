@@ -40,5 +40,7 @@ futures-util = "0.3.32"
 tokio = { version = "1.50.0", features = ["time", "sync", "rt", "macros"] }
 image = { version = "0.25", default-features = false, features = ["jpeg"] }
 tauri-plugin-global-shortcut = "2.3"
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"
 serialport = "4.6"
 rodio = "0.19.0"

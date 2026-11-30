@@ -46,9 +46,11 @@ jobs:
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          tagName: v__VERSION__ # tauri-action memproses ini otomatis dari package.json
+          tagName: desktop-v__VERSION__ # Terpisah dari tag Android (v2.x) pada 1 repo releases yang sama
           releaseName: "JWS Al-Gaffar Desktop v__VERSION__"
-          releaseBody: "Otomatis dibuat oleh GitHub Actions (Linux, Windows, macOS)"
+          releaseBody: "Rilis otomatis Desktop (Windows, Linux, macOS) beserta artefak OTA updater (latest.json)."
           releaseDraft: true
           prerelease: false

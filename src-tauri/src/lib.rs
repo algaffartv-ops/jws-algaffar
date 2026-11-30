@@ -432,24 +432,27 @@ pub fn run() {
         .plugin(tauri_plugin_store::Builder::new().build())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_fs::init());
+        .plugin(tauri_plugin_fs::init())
+        .plugin(tauri_plugin_process::init());
 
     // Desktop-only plugins
     #[cfg(desktop)]
-    let builder = builder.plugin(
-        tauri_plugin_global_shortcut::Builder::new()
-            .with_handler(|app, shortcut, event| {
-                if event.state == tauri_plugin_global_shortcut::ShortcutState::Pressed {
-                    if shortcut.matches(
-                        tauri_plugin_global_shortcut::Modifiers::CONTROL,
-                        tauri_plugin_global_shortcut::Code::KeyG,
-                    ) {
-                        handle_fullscreen_toggle(app);
+    let builder = builder
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, shortcut, event| {
+                    if event.state == tauri_plugin_global_shortcut::ShortcutState::Pressed {
+                        if shortcut.matches(
+                            tauri_plugin_global_shortcut::Modifiers::CONTROL,
+                            tauri_plugin_global_shortcut::Code::KeyG,
+                        ) {
+                            handle_fullscreen_toggle(app);
+                        }
                     }
-                }
-            })
-            .build(),
-    );
+                })
+                .build(),
+        );
 
     builder
         .setup(move |app| {

@@ -57,9 +57,9 @@ const AudioSettingsForm = () => {
     useEffect(() => {
         initializeAssetsDirectory().then(() => checkFiles());
         const onPackUpdated = () => {
-            clearCategoryCache('tartil');
-            clearCategoryCache('tarhim');
-            clearCategoryCache('adzan');
+            clearCategoryCache('audio', 'tartil');
+            clearCategoryCache('audio', 'tarhim');
+            clearCategoryCache('audio', 'adzan');
             checkFiles();
         };
         window.addEventListener('jws-audio-pack-updated', onPackUpdated);
