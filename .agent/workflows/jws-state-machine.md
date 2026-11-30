@@ -1,11 +1,13 @@
 ---
-description: Workflow untuk implementasi state machine JWS (7 states)
+description: Workflow untuk implementasi state machine JWS (30 states)
 ---
 
 # JWS State Machine Workflow
 
+> Catatan: dokumen historis. Implementasi aktual ada di `src/contexts/appState/` (30 state, fungsi murni `processStateMachine`). Lihat skill `jws-algaffar`.
+
 ## Prerequisites
-- Project sudah berjalan dengan `npm run tauri android dev`
+- Project sudah berjalan dengan `bun run tauri dev`
 - Prayer times sudah tersedia di `PrayerTimeContext`
 - Tauri Store sudah berfungsi untuk persistence
 
@@ -16,7 +18,7 @@ description: Workflow untuk implementasi state machine JWS (7 states)
 # File: src/types/appState.ts
 ```
 Definisikan:
-- `AppState` union type (7 states)
+- `AppState` union type (30 states)
 - `PrayerId` type (fajr, dhuhr, asr, maghrib, isha)
 - `AppStateConfig` interface (durasi, settings)
 

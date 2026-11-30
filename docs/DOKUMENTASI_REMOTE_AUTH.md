@@ -1,3 +1,6 @@
+> [!NOTE]
+> **Diperbarui:** token default hardcode (`jws-remote-2024-secure-token`) dan token PIN `732911` sudah **dihapus**. Token kini: env `JWS_REMOTE_TOKEN` > file `<app_data_dir>/remote_token` (dibuat otomatis, 64 hex, permission 600, tetap sama antar-restart) > generate baru. Perbandingan token constant-time. Token tidak dicetak ke stdout; lihat di Pengaturan > Jaringan/Remote. Kode contoh di bawah bersifat historis.
+
 # Dokumentasi Remote Server Authentication
 
 ## 📋 Ringkasan
