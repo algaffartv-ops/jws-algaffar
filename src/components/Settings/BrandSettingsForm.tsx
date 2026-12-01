@@ -1,10 +1,16 @@
 import { useRef } from 'react';
-import { Type, MapPin, Image as ImageIcon, Upload, Trash2 } from 'lucide-react';
+import { Type, MapPin, Image as ImageIcon, Upload, Trash2, Minus, Plus, RotateCcw } from 'lucide-react';
 import { useAppState } from '../../contexts/AppStateContext';
+
+const DEFAULT_TITLE_FONT_SIZE = 44;
+const DEFAULT_ADDRESS_FONT_SIZE = 24;
 
 const BrandSettingsForm = () => {
     const { settings, setSettings } = useAppState();
     const fileInputRef = useRef<HTMLInputElement>(null);
+
+    const titleFontSize = settings.brand.titleFontSize ?? DEFAULT_TITLE_FONT_SIZE;
+    const addressFontSize = settings.brand.addressFontSize ?? DEFAULT_ADDRESS_FONT_SIZE;
 
     const updateBrand = (updates: Partial<typeof settings.brand>) => {
         setSettings({
@@ -35,10 +41,44 @@ const BrandSettingsForm = () => {
                     <h3 className="text-xl font-bold text-[var(--color-text-primary)]">Identitas Masjid</h3>
                 </div>
 
-                <div className="bg-[var(--color-bg-secondary)] rounded-xl p-4 border border-[var(--color-border)] space-y-4">
-                    {/* Name */}
-                    <div>
-                        <label className="block text-sm text-[var(--color-text-secondary)] mb-1">Nama Masjid</label>
+                <div className="bg-[var(--color-bg-secondary)] rounded-xl p-4 border border-[var(--color-border)] space-y-5">
+                    {/* Name + Font Size */}
+                    <div className="space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                            <label className="block text-sm font-semibold text-[var(--color-text-secondary)]">Nama Masjid</label>
+                            <div className="flex items-center gap-2">
+                                <span className="text-[11px] font-bold text-[var(--color-text-secondary)] uppercase tracking-wider">Ukuran Font:</span>
+                                <button
+                                    type="button"
+                                    onClick={() => updateBrand({ titleFontSize: Math.max(24, titleFontSize - 2) })}
+                                    className="w-7 h-7 rounded-lg bg-[var(--color-bg-primary)] border border-[var(--color-border)] hover:border-[var(--color-accent)] flex items-center justify-center text-[var(--color-text-primary)]"
+                                    title="Perkecil Ukuran Nama Masjid"
+                                >
+                                    <Minus className="w-3.5 h-3.5" />
+                                </button>
+                                <span className="min-w-[46px] text-center font-mono text-xs font-black text-[var(--color-accent)] bg-[var(--color-bg-primary)] px-2 py-1 rounded-lg border border-[var(--color-border)]">
+                                    {titleFontSize}px
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={() => updateBrand({ titleFontSize: Math.min(72, titleFontSize + 2) })}
+                                    className="w-7 h-7 rounded-lg bg-[var(--color-bg-primary)] border border-[var(--color-border)] hover:border-[var(--color-accent)] flex items-center justify-center text-[var(--color-text-primary)]"
+                                    title="Perbesar Ukuran Nama Masjid"
+                                >
+                                    <Plus className="w-3.5 h-3.5" />
+                                </button>
+                                {titleFontSize !== DEFAULT_TITLE_FONT_SIZE && (
+                                    <button
+                                        type="button"
+                                        onClick={() => updateBrand({ titleFontSize: DEFAULT_TITLE_FONT_SIZE })}
+                                        className="p-1.5 rounded-lg bg-[var(--color-bg-primary)] border border-[var(--color-border)] text-[var(--color-text-secondary)] hover:text-[var(--color-accent)]"
+                                        title={`Reset ke default (${DEFAULT_TITLE_FONT_SIZE}px)`}
+                                    >
+                                        <RotateCcw className="w-3.5 h-3.5" />
+                                    </button>
+                                )}
+                            </div>
+                        </div>
                         <input
                             type="text"
                             value={settings.brand.name}
@@ -46,11 +86,54 @@ const BrandSettingsForm = () => {
                             className="w-full bg-[var(--color-bg-primary)] border border-[var(--color-border)] rounded-lg px-4 py-2 text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-accent)]"
                             placeholder="Contoh: Masjid Babul Gaffar"
                         />
+                        <input
+                            type="range"
+                            min={24}
+                            max={72}
+                            step={2}
+                            value={titleFontSize}
+                            onChange={(e) => updateBrand({ titleFontSize: parseInt(e.target.value, 10) })}
+                            className="w-full accent-[var(--color-accent)] cursor-pointer"
+                        />
                     </div>
 
-                    {/* Address */}
-                    <div>
-                        <label className="block text-sm text-[var(--color-text-secondary)] mb-1">Alamat</label>
+                    {/* Address + Font Size */}
+                    <div className="space-y-2.5 pt-2 border-t border-[var(--color-border)]">
+                        <div className="flex items-center justify-between gap-2">
+                            <label className="block text-sm font-semibold text-[var(--color-text-secondary)]">Alamat</label>
+                            <div className="flex items-center gap-2">
+                                <span className="text-[11px] font-bold text-[var(--color-text-secondary)] uppercase tracking-wider">Ukuran Font:</span>
+                                <button
+                                    type="button"
+                                    onClick={() => updateBrand({ addressFontSize: Math.max(14, addressFontSize - 2) })}
+                                    className="w-7 h-7 rounded-lg bg-[var(--color-bg-primary)] border border-[var(--color-border)] hover:border-[var(--color-accent)] flex items-center justify-center text-[var(--color-text-primary)]"
+                                    title="Perkecil Ukuran Alamat"
+                                >
+                                    <Minus className="w-3.5 h-3.5" />
+                                </button>
+                                <span className="min-w-[46px] text-center font-mono text-xs font-black text-[var(--color-accent)] bg-[var(--color-bg-primary)] px-2 py-1 rounded-lg border border-[var(--color-border)]">
+                                    {addressFontSize}px
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={() => updateBrand({ addressFontSize: Math.min(44, addressFontSize + 2) })}
+                                    className="w-7 h-7 rounded-lg bg-[var(--color-bg-primary)] border border-[var(--color-border)] hover:border-[var(--color-accent)] flex items-center justify-center text-[var(--color-text-primary)]"
+                                    title="Perbesar Ukuran Alamat"
+                                >
+                                    <Plus className="w-3.5 h-3.5" />
+                                </button>
+                                {addressFontSize !== DEFAULT_ADDRESS_FONT_SIZE && (
+                                    <button
+                                        type="button"
+                                        onClick={() => updateBrand({ addressFontSize: DEFAULT_ADDRESS_FONT_SIZE })}
+                                        className="p-1.5 rounded-lg bg-[var(--color-bg-primary)] border border-[var(--color-border)] text-[var(--color-text-secondary)] hover:text-[var(--color-accent)]"
+                                        title={`Reset ke default (${DEFAULT_ADDRESS_FONT_SIZE}px)`}
+                                    >
+                                        <RotateCcw className="w-3.5 h-3.5" />
+                                    </button>
+                                )}
+                            </div>
+                        </div>
                         <div className="relative">
                             <MapPin className="absolute left-3 top-2.5 w-5 h-5 text-[var(--color-text-secondary)]" />
                             <input
@@ -61,6 +144,15 @@ const BrandSettingsForm = () => {
                                 placeholder="Contoh: Jl. Tamalaki Toumbu, Kolaka"
                             />
                         </div>
+                        <input
+                            type="range"
+                            min={14}
+                            max={44}
+                            step={2}
+                            value={addressFontSize}
+                            onChange={(e) => updateBrand({ addressFontSize: parseInt(e.target.value, 10) })}
+                            className="w-full accent-[var(--color-accent)] cursor-pointer"
+                        />
                     </div>
                 </div>
             </section>

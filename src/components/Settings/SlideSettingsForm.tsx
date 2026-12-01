@@ -283,7 +283,7 @@ const SlideEditor = ({ slide, onUpdate, onDelete, onMoveUp, onMoveDown, isFirst,
             {/* Expanded Content Editor */}
             {isExpanded && (
                 <div className="p-4 border-t border-[var(--color-border)] space-y-4 animate-slide-down">
-                    {/* Basic Controls */}
+                    {/* Basic Controls (pemilihan State tampil diatur melalui tab State Slideshow & HUD) */}
                     <div className="flex flex-wrap items-center gap-4">
                         <label className="flex items-center gap-2 cursor-pointer">
                             <input
@@ -293,26 +293,6 @@ const SlideEditor = ({ slide, onUpdate, onDelete, onMoveUp, onMoveDown, isFirst,
                                 className="w-4 h-4 rounded accent-[var(--color-accent)]"
                             />
                             <span className="text-sm font-medium">Aktifkan Slide</span>
-                        </label>
-                        <div className="w-px h-4 bg-[var(--color-border)] lg:block hidden" />
-                        <label className="flex items-center gap-2 cursor-pointer">
-                            <input
-                                type="checkbox"
-                                checked={slide.showInFullscreen !== false}
-                                onChange={e => onUpdate({ ...slide, showInFullscreen: e.target.checked })}
-                                className="w-4 h-4 rounded accent-purple-500"
-                            />
-                            <span className="text-sm">Fullscreen Slide</span>
-                        </label>
-                        <div className="w-px h-4 bg-[var(--color-border)] lg:block hidden" />
-                        <label className="flex items-center gap-2 cursor-pointer">
-                            <input
-                                type="checkbox"
-                                checked={slide.showInArea !== false}
-                                onChange={e => onUpdate({ ...slide, showInArea: e.target.checked })}
-                                className="w-4 h-4 rounded accent-blue-500"
-                            />
-                            <span className="text-sm">Layar Utama (Area)</span>
                         </label>
                         <div className="w-px h-4 bg-[var(--color-border)] lg:block hidden" />
                         <div className="flex items-center gap-2">
@@ -327,57 +307,6 @@ const SlideEditor = ({ slide, onUpdate, onDelete, onMoveUp, onMoveDown, isFirst,
                                 />
                                 <span className="text-xs text-[var(--color-text-secondary)]">dtk</span>
                             </div>
-                        </div>
-                    </div>
-
-                    {/* Mode Display Selection */}
-                    <div className="pt-4 border-t border-[var(--color-border)]/50">
-                        <span className="text-[10px] font-bold text-[var(--color-text-secondary)] uppercase tracking-[0.2em] block mb-3">Tampilkan di Mode:</span>
-                        <div className="flex flex-wrap gap-4">
-                            {(['text', 'image', 'video', 'welcome', 'analog_clock'].includes(slide.type) || slide.type.startsWith('ramadhan_') || ['online_finance', 'qr_infaq', 'qr_finance', 'qr_jumat'].includes(slide.type)) && (
-                                <label className="flex items-center gap-2 cursor-pointer group">
-                                    <input
-                                        type="checkbox"
-                                        checked={slide.showInRamadhan}
-                                        onChange={e => onUpdate({ ...slide, showInRamadhan: e.target.checked })}
-                                        className="w-4 h-4 rounded accent-emerald-500"
-                                    />
-                                    <span className="text-sm group-hover:text-emerald-400 transition-colors">Ramadhan</span>
-                                </label>
-                            )}
-                            {(['text', 'image', 'video', 'idulfitri_petugas', 'welcome', 'analog_clock'].includes(slide.type) || slide.type === 'ramadhan_laporan_akhir' || ['online_finance', 'qr_infaq', 'qr_finance', 'qr_jumat'].includes(slide.type)) && (
-                                <label className="flex items-center gap-2 cursor-pointer group">
-                                    <input
-                                        type="checkbox"
-                                        checked={slide.showInIdulFitri}
-                                        onChange={e => onUpdate({ ...slide, showInIdulFitri: e.target.checked })}
-                                        className="w-4 h-4 rounded accent-indigo-500"
-                                    />
-                                    <span className="text-sm group-hover:text-indigo-400 transition-colors">Idul Fitri</span>
-                                </label>
-                            )}
-                            {(['text', 'image', 'video', 'iduladha_petugas', 'iduladha_qurban', 'welcome', 'analog_clock'].includes(slide.type) || ['online_finance', 'qr_infaq', 'qr_finance', 'qr_jumat'].includes(slide.type)) && (
-                                <label className="flex items-center gap-2 cursor-pointer group">
-                                    <input
-                                        type="checkbox"
-                                        checked={slide.showInIdulAdha}
-                                        onChange={e => onUpdate({ ...slide, showInIdulAdha: e.target.checked })}
-                                        className="w-4 h-4 rounded accent-amber-500"
-                                    />
-                                    <span className="text-sm group-hover:text-amber-400 transition-colors">Idul Adha</span>
-                                </label>
-                            )}
-                            {(['text', 'image', 'video', 'jumat_petugas', 'jumat_keuangan', 'qr_jumat', 'welcome', 'analog_clock'].includes(slide.type) || ['online_finance', 'qr_infaq', 'qr_finance'].includes(slide.type)) && (
-                                <label className="flex items-center gap-2 cursor-pointer group">
-                                    <input
-                                        type="checkbox"
-                                        checked={slide.showInJumat}
-                                        onChange={e => onUpdate({ ...slide, showInJumat: e.target.checked })}
-                                        className="w-4 h-4 rounded accent-cyan-500"
-                                    />
-                                    <span className="text-sm group-hover:text-cyan-400 transition-colors">Jum'at</span>
-                                </label>
-                            )}
                         </div>
                     </div>
 

@@ -11,6 +11,8 @@ import {
     KeyRound,
     CheckCircle2,
     AlertTriangle,
+    Keyboard,
+    FolderOpen,
 } from 'lucide-react';
 import { invoke } from '@tauri-apps/api/core';
 import QRCode from 'react-qr-code';
@@ -30,7 +32,6 @@ import SwitchSettingsForm from './SwitchSettingsForm';
 import RamadhanSettingsForm from './RamadhanSettingsForm';
 import IdulFitriSettingsForm from './IdulFitriSettingsForm';
 import IdulAdhaSettingsForm from './IdulAdhaSettingsForm';
-import StandbySettingsForm from './StandbySettingsForm';
 import LiveSettingsForm from './LiveSettingsForm';
 import MasjidQrSettingsForm from './MasjidQrSettingsForm';
 import ClockSettingsForm from './ClockSettingsForm';
@@ -41,7 +42,7 @@ import UserManagementForm from './UserManagementForm';
 import { useAuth } from '../../contexts/AuthContext';
 import { DEFAULT_SUPERADMIN_PIN_HASH } from '../../types/authTypes';
 import { useAppState } from '../../contexts/AppStateContext';
-import { ROLE_LABELS, ROLE_COLORS } from '../../types/authTypes';
+import { ROLE_LABELS, ROLE_COLORS, DEFAULT_SUPERADMIN_PIN_HASH } from '../../types/authTypes';
 import { LayoutPosition } from '../../types/layout';
 import { PrayerSettings, PrayerCorrections } from '../../types/prayerSettings';
 import {
@@ -49,6 +50,7 @@ import {
     UnifiedSubTabId,
 } from './settingsNavigationModel';
 import MediaPackCatalogPanel from './MediaPackCatalogPanel';
+import VirtualKeyboardOverlay from './VirtualKeyboardOverlay';
 
 interface SettingsModalProps {
     isOpen: boolean;
@@ -77,12 +79,17 @@ const SettingsModal = ({
 }: SettingsModalProps) => {
     const {
         currentUser,
+        users,
         hasAccess,
         logout,
         deviceCode,
         generateRecoveryChallenge,
         recoverSuperadminPin,
     } = useAuth();
+    const isUsingDefaultDevPin = useMemo(
+        () => users.some((u) => u.role === 'superadmin' && u.pinHash === DEFAULT_SUPERADMIN_PIN_HASH),
+        [users]
+    );
     const { settings: appStateSettings, setSettings: setAppStateSettings } = useAppState();
 
     const [activeCategoryId, setActiveCategoryId] = useState<string>('masjid');
@@ -95,6 +102,13 @@ const SettingsModal = ({
     const [recoveryInput, setRecoveryInput] = useState('');
     const [recoveryNewPin, setRecoveryNewPin] = useState('');
     const [recoveryFeedback, setRecoveryFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
+    const [isDevPinBannerDismissed, setIsDevPinBannerDismissed] = useState(false);
+
+    useEffect(() => {
+        if (isOpen) {
+            setIsDevPinBannerDismissed(false);
+        }
+    }, [isOpen]);
 
     const contentAreaRef = useRef<HTMLDivElement>(null);
 
@@ -185,6 +199,41 @@ const SettingsModal = ({
             onKeyDown={handleKeyDown}
         >
             <div className="w-full max-w-[1760px] h-[94vh] bg-[var(--color-bg-primary)] rounded-3xl border border-[var(--color-border)] shadow-2xl flex overflow-hidden relative">
+                {/* Floating top overlay warning if still using default developer PIN 732911 */}
+                {isUsingDefaultDevPin && !isDevPinBannerDismissed && activeTab !== 'accessInput' && hasAccess('userManagement') && (
+                    <div
+                        role="alert"
+                        className="absolute top-3 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-2rem)] max-w-3xl px-4 py-3 rounded-2xl bg-red-950/95 border border-red-500/70 shadow-2xl shadow-red-950/60 backdrop-blur-md flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                        <div className="flex items-center gap-2.5 text-xs text-red-300">
+                            <AlertTriangle className="w-4 h-4 text-red-400 shrink-0" />
+                            <span>
+                                <strong className="text-red-400">Warning &gt;</strong> Aplikasi masih menggunakan <strong className="text-red-200">password developer/default (<code className="text-red-200">732911</code>)</strong>. Harap segera buat user &amp; password pengelola melalui <strong className="text-red-200">Menu User</strong>.
+                            </span>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setActiveCategoryId('sistem');
+                                    setActiveTab('accessInput');
+                                }}
+                                className="px-3.5 py-1.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-black text-xs transition-colors shadow-sm"
+                            >
+                                Buka Menu User
+                            </button>
+                            <button
+                                type="button"
+                                aria-label="Tutup peringatan"
+                                onClick={() => setIsDevPinBannerDismissed(true)}
+                                className="p-1.5 rounded-xl text-red-300/80 hover:text-white hover:bg-red-500/20 transition-colors"
+                            >
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
+                    </div>
+                )}
+
                 {/* LEFT PANE: 7 Main Categories (Master Pane ~26%) */}
                 <aside className="w-64 lg:w-72 bg-[var(--color-bg-secondary)] border-r border-[var(--color-border)] flex flex-col shrink-0">
                     <div className="p-5 border-b border-[var(--color-border)]">
@@ -385,8 +434,6 @@ const SettingsModal = ({
                         {activeTab === 'mediaStandby' && (
                             <div className="space-y-8">
                                 <MediaPackCatalogPanel kind="image" />
-                                <StandbySettingsForm />
-                                <hr className="border-[var(--color-border)]" />
                                 <MediaSettingsForm />
                             </div>
                         )}
@@ -479,6 +526,84 @@ const SettingsModal = ({
 
                         {activeTab === 'accessInput' && (
                             <div className="space-y-8">
+                                {/* Keyboard Virtual (On-Screen) — parity with alGaffar_tv */}
+                                <div className="p-6 rounded-2xl bg-[var(--color-bg-secondary)] border border-[var(--color-border)] space-y-4">
+                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                        <div className="flex items-center gap-3">
+                                            <div className="p-2.5 rounded-xl bg-[var(--color-accent)]/15 text-[var(--color-accent)]">
+                                                <Keyboard className="w-5 h-5" />
+                                            </div>
+                                            <div>
+                                                <h4 className="text-lg font-bold text-[var(--color-text-primary)]">
+                                                    Keyboard Virtual (On-Screen)
+                                                </h4>
+                                                <p className="text-xs text-[var(--color-text-secondary)]">
+                                                    Atur apakah keyboard layar sentuh/virtual muncul otomatis saat mengetik di kolom input pengaturan.
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <span className={`px-2.5 py-1 rounded-lg text-[11px] font-black uppercase tracking-wider self-start sm:self-auto ${
+                                            (appStateSettings.virtualKeyboardMode || 'auto') === 'enabled'
+                                                ? 'bg-emerald-500/20 text-emerald-400'
+                                                : (appStateSettings.virtualKeyboardMode || 'auto') === 'disabled'
+                                                    ? 'bg-rose-500/20 text-rose-400'
+                                                    : 'bg-sky-500/20 text-sky-400'
+                                        }`}>
+                                            {(appStateSettings.virtualKeyboardMode || 'auto') === 'enabled'
+                                                ? 'SELALU AKTIF'
+                                                : (appStateSettings.virtualKeyboardMode || 'auto') === 'disabled'
+                                                    ? 'NON-AKTIF'
+                                                    : 'OTOMATIS'}
+                                        </span>
+                                    </div>
+
+                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                        {([
+                                            {
+                                                id: 'enabled',
+                                                title: 'Aktif (Selalu Tampil)',
+                                                desc: 'Selalu tampilkan keyboard virtual QWERTY saat klik kolom input.',
+                                            },
+                                            {
+                                                id: 'auto',
+                                                title: 'Otomatis (Default)',
+                                                desc: 'Hanya muncul otomatis di perangkat layar sentuh / tanpa keyboard fisik.',
+                                            },
+                                            {
+                                                id: 'disabled',
+                                                title: 'Non-Aktif',
+                                                desc: 'Matikan keyboard virtual sepenuhnya (gunakan keyboard fisik PC).',
+                                            },
+                                        ] as const).map((opt) => {
+                                            const active = (appStateSettings.virtualKeyboardMode || 'auto') === opt.id;
+                                            return (
+                                                <button
+                                                    key={opt.id}
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setAppStateSettings((prev) => ({
+                                                            ...prev,
+                                                            virtualKeyboardMode: opt.id,
+                                                        }))
+                                                    }
+                                                    className={`p-4 rounded-xl border-2 text-left transition-all ${
+                                                        active
+                                                            ? 'bg-[var(--color-accent)]/15 border-[var(--color-accent)] text-[var(--color-text-primary)] shadow-md'
+                                                            : 'bg-[var(--color-bg-primary)] border-[var(--color-border)] text-[var(--color-text-secondary)] hover:border-[var(--color-accent)]/40'
+                                                    }`}
+                                                >
+                                                    <div className="text-sm font-bold text-[var(--color-text-primary)]">
+                                                        {opt.title}
+                                                    </div>
+                                                    <div className="text-[11px] text-[var(--color-text-secondary)] mt-1 leading-relaxed">
+                                                        {opt.desc}
+                                                    </div>
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+
                                 <UserManagementForm />
                                 <div className="p-6 rounded-2xl bg-[var(--color-bg-secondary)] border border-[var(--color-border)] space-y-4">
                                     <div className="flex items-center justify-between">
@@ -554,6 +679,25 @@ const SettingsModal = ({
 
                         {activeTab === 'logsDevice' && (
                             <div className="space-y-8">
+                                {/* Info Folder Audio (dipindahkan dari Perangkat → State & Screensaver) */}
+                                <div className="p-6 rounded-2xl bg-[var(--color-bg-secondary)] border border-[var(--color-border)] space-y-3">
+                                    <div className="flex items-center gap-2.5">
+                                        <FolderOpen className="w-5 h-5 text-[var(--color-accent)]" />
+                                        <h4 className="text-lg font-bold text-[var(--color-text-primary)]">
+                                            Info Folder Audio &amp; Aset Lokal
+                                        </h4>
+                                    </div>
+                                    <p className="text-sm text-[var(--color-text-secondary)]">
+                                        File audio lokal disimpan di direktori data aplikasi:
+                                    </p>
+                                    <code className="block p-3 bg-[var(--color-bg-primary)] border border-[var(--color-border)] rounded-xl text-xs text-[var(--color-accent)] font-mono">
+                                        appDataDir/jws-assets/audio/
+                                    </code>
+                                    <p className="text-xs text-[var(--color-text-secondary)]">
+                                        Struktur folder: <code>tartil/</code>, <code>tarhim/</code>, <code>adzan/</code>, <code>custom/</code>
+                                    </p>
+                                </div>
+
                                 <LogViewer />
                                 <div className="p-6 rounded-2xl bg-[var(--color-bg-secondary)] border border-[var(--color-border)] space-y-4">
                                     <h4 className="text-lg font-bold text-[var(--color-text-primary)]">
@@ -587,6 +731,7 @@ const SettingsModal = ({
                     </div>
                 </div>
             </div>
+            <VirtualKeyboardOverlay mode={appStateSettings.virtualKeyboardMode || 'auto'} />
         </div>
     );
 };

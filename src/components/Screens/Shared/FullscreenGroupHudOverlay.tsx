@@ -4,63 +4,80 @@ import { id as idLocale } from 'date-fns/locale';
 import QRCode from 'react-qr-code';
 import {
     CornerPosition,
-    DEFAULT_SLIDESHOW_OVERLAY_SETTINGS,
+    HudItemId,
     SlideshowGroup,
-    getOppositeHorizontalCorner,
+    resolveStateHudConfig,
 } from '../../../types/appState';
 import { useSettings } from '../../../contexts/AppStateContext';
 import { usePrayerTimeData, usePrayerTimeTicker } from '../../../contexts/PrayerTimeContext';
 import { getPrayerLabelWithFriday } from '../../../constants';
 import { toHijri } from '../../../utils/hijri';
-import {
-    QR_SUPPRESSED_SLIDE_TYPES,
-    overlayPillPositionClass,
-    resolveGroupCornerHudLayout,
-    resolveIdentityHudWinner,
-    stageCornerPositionClass,
-} from '../../../utils/fullscreenHudPriority';
-import Brand from '../Header/Brand';
+import { QR_SUPPRESSED_SLIDE_TYPES } from '../../../utils/fullscreenHudPriority';
+import { ArtisticClock } from '../../Utils/ArtisticClocks';
 import PrayerTimesList from '../PrayerTimes/PrayerTimesList';
 
 interface FullscreenGroupHudOverlayProps {
     group: SlideshowGroup | null;
     activeSlideType?: string | null;
     onOpenSettings?: () => void;
-    /** Priority 1: Brand Fullscreen (default true). Set false to fall back to Priority 2 (Card Identitas Simple). */
+    /** Kept for backward compatibility; Brand Simple is controlled directly by hudItems.brand_simple */
     preferBrandFullscreen?: boolean;
+    /** When true (e.g. standby area slideshow), uses compact sizing for HUD elements inside the slide panel */
+    isArea?: boolean;
     children?: ReactNode;
 }
 
+const CORNER_HUD_IDS: HudItemId[] = [
+    'brand_simple',
+    'date_card',
+    'clock_mini',
+    'clock_card',
+    'next_prayer',
+    'qr_infaq',
+    'qr_finance',
+    'overlay_list',
+];
+
+const ALL_CORNERS: CornerPosition[] = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
+
 /**
- * Modular Fullscreen Layout & HUD Shell mirroring alGaffar_tv's FullscreenGroupHudOverlay.
- * Uses a 3-row safe-area flex structure (Top HUD Bar -> Flex Slide Stage -> Bottom Prayer Carousel)
- * so slides (such as BigAnalogClock, Welcome, Finance, Images) and corner overlays NEVER overlap
- * the header bar or bottom prayer carousel.
+ * Modular State Slideshow HUD Overlay.
+ * Renders all 9 configurable HUD elements with per-HUD Show/Hide, 4-Corner Position,
+ * Priority ordering, and automatic anti-collision shifting (side-by-side or stacked).
  */
 const FullscreenGroupHudOverlay = ({
     group,
     activeSlideType,
     onOpenSettings,
-    preferBrandFullscreen = true,
+    isArea = false,
     children,
 }: FullscreenGroupHudOverlayProps) => {
     const { settings } = useSettings();
     const { prayerItems, nextPrayer, prayerSettings } = usePrayerTimeData();
     const { now, countdown } = usePrayerTimeTicker();
     const [overlayIndex, setOverlayIndex] = useState(0);
-    const [qrIndex, setQrIndex] = useState(0);
 
-    const extras = group?.fullscreenExtras || DEFAULT_SLIDESHOW_OVERLAY_SETTINGS;
+    const hud = useMemo(
+        () => resolveStateHudConfig(group, !isArea),
+        [group, isArea]
+    );
 
     // Resolve selected Text Overlay messages
     const activeOverlayMessages = useMemo(() => {
         const list = settings.overlayTextList || [];
-        if (!extras.overlayIds || extras.overlayIds.length === 0) return [];
-        const byId = new Map(list.map((i) => [i.id, i]));
-        return extras.overlayIds
-            .map((id) => byId.get(id))
-            .filter((item): item is NonNullable<typeof item> => Boolean(item && item.content.trim()));
-    }, [settings.overlayTextList, extras.overlayIds]);
+        const selectedIds =
+            group?.overlayIds ??
+            group?.fullscreenExtras?.overlayIds ??
+            group?.standbyExtras?.overlayIds;
+
+        if (selectedIds && selectedIds.length > 0) {
+            const byId = new Map(list.map((i) => [i.id, i]));
+            return selectedIds
+                .map((id) => byId.get(id))
+                .filter((item): item is NonNullable<typeof item> => Boolean(item && item.content.trim()));
+        }
+        return list.filter((i) => i.enabled && i.content.trim());
+    }, [settings.overlayTextList, group]);
 
     useEffect(() => {
         if (activeOverlayMessages.length <= 1) {
@@ -72,308 +89,302 @@ const FullscreenGroupHudOverlay = ({
         return () => clearTimeout(t);
     }, [activeOverlayMessages, overlayIndex]);
 
-    // Resolve rotating QR cards (QR Infaq & QR Keuangan)
-    const qrCards = useMemo(() => {
-        const cards: Array<{ id: string; badge: string; label: string; link: string; accent: string }> = [];
-        const wanted = extras.qrContentIds || [];
-        if (wanted.includes('qr_infaq') && settings.masjidQr?.enabled) {
-            cards.push({
-                id: 'qr_infaq',
-                badge: 'QR INFAQ MASJID',
-                label: settings.masjidQr.label || 'Infaq & Sedekah Digital',
-                link: settings.masjidQr.link || 'https://masjidalgaffar.id/infaq',
-                accent: 'border-emerald-400/60 text-emerald-300',
-            });
-        }
-        if (wanted.includes('qr_finance') && settings.onlineFinance?.enabled) {
-            const financeAny = settings.onlineFinance as { qrLabel?: string; label?: string; title?: string };
-            cards.push({
-                id: 'qr_finance',
-                badge: 'QR KAS ONLINE',
-                label: financeAny.qrLabel || financeAny.label || financeAny.title || 'Laporan Keuangan Online',
-                link: settings.onlineFinance.reportUrl || settings.onlineFinance.url || 'https://masjidalgaffar.id/keuangan',
-                accent: 'border-sky-400/60 text-sky-300',
-            });
-        }
-        return cards;
-    }, [extras.qrContentIds, settings.masjidQr, settings.onlineFinance]);
-
-    useEffect(() => {
-        if (qrCards.length <= 1) {
-            setQrIndex(0);
-            return;
-        }
-        const t = setInterval(() => setQrIndex((prev) => (prev + 1) % qrCards.length), 8000);
-        return () => clearInterval(t);
-    }, [qrCards.length]);
-
-    // No active SlideshowGroup: just render children directly
     if (!group) {
         return <div className="w-full h-full relative overflow-hidden">{children}</div>;
     }
 
-    const identityWinner = resolveIdentityHudWinner(
-        preferBrandFullscreen,
-        Boolean(group.showIdentitySimple)
-    );
-    const hasHeaderHud = Boolean(identityWinner) || group.showDateCard || group.showClockCard;
-    const isHeaderReversed = group.hudHeaderPosition === 'top-reversed';
     const isJumatEnabled = settings.jumat?.enabled ?? true;
-
     const hijri = toHijri(now, prayerSettings?.hijriAdjustment || 0);
     const masehiText = format(now, 'EEEE, dd MMMM yyyy', { locale: idLocale });
     const hijriText = `${hijri.day} ${hijri.monthName} ${hijri.year} H`;
     const hhmm = format(now, 'HH:mm');
     const ss = format(now, 'ss');
 
-    const preferredOverlayPos: CornerPosition = extras.overlayPosition || 'bottom-left';
-    const preferredQrPos: CornerPosition =
-        extras.qrPositionMode === 'auto_opposite' || !extras.qrPositionMode
-            ? getOppositeHorizontalCorner(preferredOverlayPos)
-            : extras.qrPositionMode;
-
-    // Card Next Prayer appears only when entering threshold (default 30 min before Adzan)
-    const preferredNextPrayerPos: CornerPosition = group.nextPrayerPosition || 'bottom-right';
-    const thresholdMinutes = settings.standbySlideshow?.nextPrayerThresholdMinutes ?? 30;
-    const secondsUntilNextPrayer = nextPrayer?.time
-        ? Math.floor((nextPrayer.time.getTime() - now.getTime()) / 1000)
-        : Number.POSITIVE_INFINITY;
-    const isNextPrayerEligible =
-        Boolean(group.showNextPrayerCard) &&
-        Boolean(nextPrayer) &&
-        secondsUntilNextPrayer > 0 &&
-        secondsUntilNextPrayer <= thresholdMinutes * 60;
-
     const hideQrDueToSlide = Boolean(activeSlideType && QR_SUPPRESSED_SLIDE_TYPES.has(activeSlideType));
-    const isQrEligible = !hideQrDueToSlide && qrCards.length > 0;
-    const isOverlayEligible = activeOverlayMessages.length > 0;
-
-    // Strict priority & anti-collision corner allocation:
-    // Priority 1: Next Prayer Card -> Priority 2: Floating QR Card -> Priority 3: Text Overlay Pill
-    const resolvedCorners = resolveGroupCornerHudLayout({
-        hasNextPrayer: isNextPrayerEligible,
-        preferredNextPrayerPos,
-        hasQr: isQrEligible,
-        preferredQrPos,
-        hasOverlay: isOverlayEligible,
-        preferredOverlayPos,
-    });
-
-    const resolvedOverlayPos = resolvedCorners.overlayPos;
-    const resolvedQrCorner = resolvedCorners.qrPos;
-    const resolvedNextPrayerCorner = resolvedCorners.nextPrayerPos;
-    const isOverlayRight = resolvedOverlayPos === 'bottom-right' || resolvedOverlayPos === 'top-right';
-
-    const currentOverlay = resolvedOverlayPos
-        ? activeOverlayMessages[overlayIndex % Math.max(1, activeOverlayMessages.length)]
-        : undefined;
-    const currentQr = resolvedQrCorner
-        ? qrCards[qrIndex % Math.max(1, qrCards.length)]
-        : undefined;
-    const hasBottomCarousel = Boolean(group.showPrayerCarousel);
-
     const nextPrayerLabel = nextPrayer
         ? getPrayerLabelWithFriday(nextPrayer.name, now, isJumatEnabled)
         : '';
     const nextPrayerTimeText = nextPrayer ? format(nextPrayer.time, 'HH:mm') : '';
 
-    const identityCard = identityWinner === 'brand_fullscreen' ? (
-        <div className="pointer-events-auto">
-            <Brand
-                onOpenSettings={() => onOpenSettings?.()}
-                variant="fullscreen"
-            />
-        </div>
-    ) : identityWinner === 'identity_simple' ? (
-        <button
-            type="button"
-            onClick={() => onOpenSettings?.()}
-            className="pointer-events-auto h-[84px] flex items-center gap-3.5 px-5 rounded-2xl bg-slate-950/80 backdrop-blur-xl border border-white/15 shadow-2xl text-left hover:border-[var(--color-accent)] transition-colors max-w-[580px]"
-            aria-label="Buka Pengaturan"
-        >
-            {settings.brand.logo && (
-                <img
-                    src={settings.brand.logo}
-                    alt="Logo"
-                    className="w-12 h-12 rounded-full object-cover border-2 border-[var(--color-accent)]/70 shrink-0"
-                />
-            )}
-            <div className="min-w-0">
-                <div className="text-2xl font-black text-white leading-tight truncate">
-                    {settings.brand.name}
-                </div>
-                {settings.brand.address && (
-                    <div className="text-sm text-slate-300 truncate mt-0.5">
-                        {settings.brand.address}
+    const currentOverlay = activeOverlayMessages[overlayIndex % Math.max(1, activeOverlayMessages.length)];
+    const financeAny = settings.onlineFinance as { qrLabel?: string; label?: string; title?: string } | undefined;
+
+    // Determine which corner HUDs are eligible to render
+    const isHudRenderable = (id: HudItemId): boolean => {
+        if (!hud[id]?.enabled) return false;
+        switch (id) {
+            case 'qr_infaq':
+                return !hideQrDueToSlide && Boolean(settings.masjidQr?.enabled);
+            case 'qr_finance':
+                return !hideQrDueToSlide && Boolean(settings.onlineFinance?.enabled);
+            case 'overlay_list':
+                return Boolean(currentOverlay);
+            case 'next_prayer':
+                return Boolean(nextPrayer);
+            default:
+                return true;
+        }
+    };
+
+    // Group active corner HUDs into the 4 corners, sorted by priority ascending (1 = highest priority)
+    const cornerBuckets: Record<CornerPosition, HudItemId[]> = {
+        'top-left': [],
+        'top-right': [],
+        'bottom-left': [],
+        'bottom-right': [],
+    };
+    for (const id of CORNER_HUD_IDS) {
+        if (isHudRenderable(id)) {
+            cornerBuckets[hud[id].position].push(id);
+        }
+    }
+    for (const corner of ALL_CORNERS) {
+        cornerBuckets[corner].sort((a, b) => hud[a].priority - hud[b].priority);
+    }
+
+    // Render individual HUD card
+    const renderHudItem = (id: HudItemId) => {
+        switch (id) {
+            case 'brand_simple':
+                return (
+                    <button
+                        key={id}
+                        type="button"
+                        onClick={() => onOpenSettings?.()}
+                        className={`pointer-events-auto flex items-center gap-3 rounded-2xl bg-slate-950/85 backdrop-blur-xl border border-white/15 shadow-2xl text-left hover:border-[var(--color-accent)] transition-colors ${
+                            isArea ? 'px-3.5 py-2 max-w-[360px]' : 'px-5 py-3 max-w-[520px]'
+                        }`}
+                        aria-label="Buka Pengaturan"
+                    >
+                        {settings.brand.logo && (
+                            <img
+                                src={settings.brand.logo}
+                                alt="Logo"
+                                className={`${isArea ? 'w-9 h-9' : 'w-12 h-12'} rounded-full object-cover border-2 border-[var(--color-accent)]/70 shrink-0`}
+                            />
+                        )}
+                        <div className={`${isArea ? 'text-base' : 'text-2xl'} font-black text-white leading-tight truncate`}>
+                            {settings.brand.name}
+                        </div>
+                    </button>
+                );
+
+            case 'date_card':
+                return (
+                    <div
+                        key={id}
+                        className={`flex flex-col justify-center rounded-2xl bg-slate-950/85 backdrop-blur-xl border border-white/15 shadow-2xl ${
+                            isArea ? 'px-3.5 py-2' : 'px-5 py-3'
+                        }`}
+                    >
+                        <div className={`${isArea ? 'text-sm' : 'text-xl'} font-extrabold text-white leading-tight whitespace-nowrap`}>
+                            {masehiText}
+                        </div>
+                        <div className={`mt-1 px-2.5 py-0.5 rounded-lg bg-[var(--color-accent)]/20 border border-[var(--color-accent)]/50 ${isArea ? 'text-xs' : 'text-sm'} font-black text-[var(--color-accent)] whitespace-nowrap w-fit`}>
+                            {hijriText}
+                        </div>
                     </div>
-                )}
-            </div>
-        </button>
-    ) : null;
+                );
 
-    const dateCard = group.showDateCard ? (
-        <div
-            className={`h-[84px] flex flex-col justify-center px-5 rounded-2xl bg-slate-950/80 backdrop-blur-xl border border-white/15 shadow-2xl ${
-                isHeaderReversed ? 'items-end' : 'items-center'
-            }`}
-        >
-            <div className="text-xl font-extrabold text-white leading-tight whitespace-nowrap">
-                {masehiText}
-            </div>
-            <div className="mt-1 px-3 py-0.5 rounded-lg bg-[var(--color-accent)]/20 border border-[var(--color-accent)]/50 text-sm font-black text-[var(--color-accent)] whitespace-nowrap">
-                {hijriText}
+            case 'clock_mini':
+                return (
+                    <div
+                        key={id}
+                        className={`flex items-baseline gap-1.5 rounded-2xl bg-slate-950/85 backdrop-blur-xl border border-[var(--color-accent)]/45 shadow-2xl font-mono tabular-nums ${
+                            isArea ? 'px-3.5 py-2' : 'px-5 py-2.5'
+                        }`}
+                    >
+                        <span className={`${isArea ? 'text-2xl' : 'text-4xl'} font-black text-white leading-none`}>
+                            {hhmm}
+                        </span>
+                        <span className={`${isArea ? 'text-sm' : 'text-lg'} font-extrabold text-[var(--color-accent)] leading-none`}>
+                            :{ss}
+                        </span>
+                    </div>
+                );
+
+            case 'clock_card':
+                return (
+                    <div
+                        key={id}
+                        className="flex items-center justify-center origin-center"
+                        style={{
+                            zoom: isArea ? 0.36 : 0.56,
+                        }}
+                    >
+                        <ArtisticClock
+                            now={now}
+                            style={settings.clockStyle || 'classic'}
+                            variant="header"
+                        />
+                    </div>
+                );
+
+            case 'next_prayer':
+                return (
+                    <div
+                        key={id}
+                        className={`bg-slate-950/90 backdrop-blur-xl border-2 border-[var(--color-accent)]/45 rounded-3xl shadow-2xl flex items-center ${
+                            isArea ? 'px-4 py-2.5 gap-4' : 'px-7 py-4 gap-6'
+                        }`}
+                    >
+                        <div className="flex flex-col items-center">
+                            <span className={`${isArea ? 'text-[10px]' : 'text-xs'} font-extrabold uppercase tracking-[0.22em] text-white/60 leading-none mb-1`}>
+                                Menuju
+                            </span>
+                            <span className={`${isArea ? 'text-lg' : 'text-3xl'} font-black uppercase tracking-wide text-[var(--color-accent)] leading-tight whitespace-nowrap`}>
+                                {nextPrayerLabel}
+                            </span>
+                            <span className={`${isArea ? 'text-sm' : 'text-xl'} font-bold text-white/75 tracking-wider mt-0.5`}>
+                                {nextPrayerTimeText}
+                            </span>
+                        </div>
+                        <div className={`${isArea ? 'h-10' : 'h-14'} w-[2px] bg-white/15`} />
+                        <div className="flex flex-col items-center">
+                            <span className={`${isArea ? 'text-[10px]' : 'text-xs'} font-bold uppercase tracking-widest text-white/50 leading-none mb-1`}>
+                                Hitung Mundur
+                            </span>
+                            <span className={`${isArea ? 'text-2xl' : 'text-5xl'} font-black font-mono text-white tabular-nums tracking-tight leading-none`}>
+                                {countdown || '--:--'}
+                            </span>
+                        </div>
+                    </div>
+                );
+
+            case 'qr_infaq':
+                return (
+                    <div
+                        key={id}
+                        className={`flex items-center gap-3 rounded-2xl bg-slate-950/90 backdrop-blur-xl border-2 border-emerald-400/60 shadow-2xl ${
+                            isArea ? 'p-2 max-w-[240px]' : 'p-3 max-w-[320px]'
+                        }`}
+                    >
+                        <div className="bg-white p-1.5 rounded-xl shrink-0">
+                            <QRCode
+                                value={settings.masjidQr?.link || 'https://masjidalgaffar.id/infaq'}
+                                size={isArea ? 56 : 80}
+                            />
+                        </div>
+                        <div className="min-w-0 pr-1">
+                            <div className="text-[10px] font-black tracking-[0.16em] uppercase text-emerald-300">
+                                QR INFAQ MASJID
+                            </div>
+                            <div className={`${isArea ? 'text-xs' : 'text-sm'} font-extrabold text-white leading-snug mt-0.5 line-clamp-2`}>
+                                {settings.masjidQr?.label || 'Infaq & Sedekah Digital'}
+                            </div>
+                        </div>
+                    </div>
+                );
+
+            case 'qr_finance':
+                return (
+                    <div
+                        key={id}
+                        className={`flex items-center gap-3 rounded-2xl bg-slate-950/90 backdrop-blur-xl border-2 border-sky-400/60 shadow-2xl ${
+                            isArea ? 'p-2 max-w-[240px]' : 'p-3 max-w-[320px]'
+                        }`}
+                    >
+                        <div className="bg-white p-1.5 rounded-xl shrink-0">
+                            <QRCode
+                                value={settings.onlineFinance?.reportUrl || settings.onlineFinance?.url || 'https://masjidalgaffar.id/keuangan'}
+                                size={isArea ? 56 : 80}
+                            />
+                        </div>
+                        <div className="min-w-0 pr-1">
+                            <div className="text-[10px] font-black tracking-[0.16em] uppercase text-sky-300">
+                                QR KEUANGAN
+                            </div>
+                            <div className={`${isArea ? 'text-xs' : 'text-sm'} font-extrabold text-white leading-snug mt-0.5 line-clamp-2`}>
+                                {financeAny?.qrLabel || financeAny?.label || financeAny?.title || 'Laporan Keuangan Online'}
+                            </div>
+                        </div>
+                    </div>
+                );
+
+            case 'overlay_list':
+                if (!currentOverlay) return null;
+                return (
+                    <div
+                        key={id}
+                        className={`bg-[var(--color-accent)] text-[var(--color-accent-content)] font-black rounded-2xl shadow-2xl border border-white/25 tracking-wide flex items-center gap-2.5 ${
+                            isArea
+                                ? 'text-sm px-4 py-2 max-w-[440px]'
+                                : 'text-2xl px-6 py-3 max-w-[780px]'
+                        }`}
+                    >
+                        <span className="w-2.5 h-2.5 rounded-full bg-current opacity-75 shrink-0" />
+                        <span className="truncate">{currentOverlay.content}</span>
+                    </div>
+                );
+
+            default:
+                return null;
+        }
+    };
+
+    const getCornerAnchorClass = (corner: CornerPosition, items: HudItemId[]): string => {
+        const useVertical = items.some((id, idx) => idx > 0 && hud[id].shiftDirection === 'vertical');
+        const basePos =
+            corner === 'top-left'
+                ? (isArea ? 'top-3 left-3' : 'top-6 left-6')
+                : corner === 'top-right'
+                    ? (isArea ? 'top-3 right-3' : 'top-6 right-6')
+                    : corner === 'bottom-left'
+                        ? (isArea ? 'bottom-3 left-3' : 'bottom-6 left-6')
+                        : (isArea ? 'bottom-3 right-3' : 'bottom-6 right-6');
+
+        if (useVertical) {
+            const align = corner.endsWith('right') ? 'items-end' : 'items-start';
+            const dir = corner.startsWith('bottom') ? 'flex-col-reverse' : 'flex-col';
+            return `${basePos} ${dir} ${align}`;
+        }
+
+        // Default horizontal shift: Priority 1 stays pinned to the exact corner edge,
+        // lower-priority HUDs shift inward (left corners -> shift right, right corners -> shift left)
+        const align = corner.startsWith('bottom') ? 'items-end' : 'items-start';
+        const dir = corner.endsWith('right') ? 'flex-row-reverse' : 'flex-row';
+        return `${basePos} ${dir} ${align}`;
+    };
+
+    const showCarousel = Boolean(hud.prayer_carousel?.enabled);
+    const isCarouselTop = showCarousel && hud.prayer_carousel.position.startsWith('top');
+    const isCarouselBottom = showCarousel && !isCarouselTop;
+
+    const carouselStrip = (
+        <div className={`shrink-0 w-full px-4 py-2 z-30 pointer-events-none ${isArea ? 'h-[96px]' : 'h-[155px]'}`}>
+            <div className="w-full h-full">
+                <PrayerTimesList
+                    items={prayerItems}
+                    nextPrayer={nextPrayer}
+                    layout="horizontal"
+                />
             </div>
         </div>
-    ) : null;
-
-    const clockCard = group.showClockCard ? (
-        <div className="h-[84px] flex items-center gap-3 px-6 rounded-2xl bg-slate-950/85 backdrop-blur-xl border border-[var(--color-accent)]/45 shadow-2xl">
-            <span className="text-6xl font-black font-mono tabular-nums tracking-tight text-white leading-none">
-                {hhmm}
-            </span>
-            <span className="px-2.5 py-1 rounded-xl bg-[var(--color-accent)]/20 border border-[var(--color-accent)]/45 text-2xl font-black font-mono tabular-nums text-[var(--color-accent)] leading-none">
-                {ss}
-            </span>
-        </div>
-    ) : null;
+    );
 
     return (
         <div className="w-full h-full flex flex-col relative overflow-hidden select-none">
-            {/* ROW 1: TOP HUD BAR (Reserved safe height so slides never collide with header; z-40 keeps Brand menu above stage) */}
-            {hasHeaderHud && (
-                <div className="shrink-0 w-full px-6 pt-3 pb-2 z-40 pointer-events-none">
-                    <div className="w-full flex items-center justify-between gap-4">
-                        {isHeaderReversed ? (
-                            <>
-                                <div className="flex items-center gap-4 min-w-0">
-                                    {clockCard}
-                                </div>
-                                <div className="flex items-center justify-center min-w-0">
-                                    {dateCard}
-                                </div>
-                                <div className="flex items-center justify-end gap-4 min-w-0">
-                                    {identityCard}
-                                </div>
-                            </>
-                        ) : (
-                            <>
-                                <div className="flex items-center gap-4 min-w-0">
-                                    {identityCard}
-                                </div>
-                                <div className="flex items-center justify-center min-w-0">
-                                    {dateCard}
-                                </div>
-                                <div className="flex items-center justify-end gap-4 min-w-0">
-                                    {clockCard}
-                                </div>
-                            </>
-                        )}
-                    </div>
-                </div>
-            )}
+            {isCarouselTop && carouselStrip}
 
-            {/* ROW 2: MAIN SLIDE STAGE (Fills exact safe area between Top HUD & Bottom Carousel) */}
-            <div className="flex-1 min-h-0 w-full relative overflow-hidden">
-                {children}
+            {/* SAFE SLIDE STAGE + 4-CORNER PRIORITY HUD CONTAINERS */}
+            <div className="flex-1 min-h-0 relative overflow-hidden">
+                <div className="w-full h-full relative">{children}</div>
 
-                {/* Corner Overlays scoped strictly inside the safe Slide Stage (auto-anchors above Carousel when ON, or screen bottom when OFF) */}
-                <div className="absolute inset-0 z-30 pointer-events-none select-none overflow-hidden">
-                    {/* TEXT OVERLAY PILL */}
-                    {currentOverlay && resolvedOverlayPos && (
+                {ALL_CORNERS.map((corner) => {
+                    const items = cornerBuckets[corner];
+                    if (items.length === 0) return null;
+                    return (
                         <div
-                            className={`absolute ${overlayPillPositionClass(
-                                resolvedOverlayPos,
-                                hasHeaderHud,
-                                hasBottomCarousel
-                            )} max-w-[58%]`}
+                            key={corner}
+                            className={`absolute z-30 pointer-events-none flex gap-3 max-w-[calc(100%-3rem)] ${getCornerAnchorClass(corner, items)}`}
                         >
-                            <div
-                                className={`bg-[var(--color-accent)] text-[var(--color-accent-content)] py-3 shadow-2xl flex items-center gap-3.5 ${
-                                    isOverlayRight
-                                        ? 'rounded-l-full pl-7 pr-6 flex-row-reverse'
-                                        : 'rounded-r-full pl-6 pr-7 flex-row'
-                                }`}
-                            >
-                                <span className="text-2xl font-extrabold uppercase tracking-wider leading-tight">
-                                    {currentOverlay.content}
-                                </span>
-                                <span className="w-3.5 h-3.5 rounded-full bg-[var(--color-accent-content)] animate-pulse shrink-0" />
-                            </div>
+                            {items.map((id) => renderHudItem(id))}
                         </div>
-                    )}
-
-                    {/* FLOATING ROTATING QR CARD (QR INFAQ / QR KEUANGAN) */}
-                    {currentQr && resolvedQrCorner && (
-                        <div
-                            className={`absolute ${stageCornerPositionClass(
-                                resolvedQrCorner,
-                                hasHeaderHud,
-                                hasBottomCarousel
-                            )}`}
-                        >
-                            <div className={`flex items-center gap-3.5 p-3.5 rounded-2xl bg-slate-950/88 backdrop-blur-xl border-2 shadow-2xl ${currentQr.accent}`}>
-                                <div className="bg-white p-2 rounded-xl shrink-0">
-                                    <QRCode value={currentQr.link} size={92} />
-                                </div>
-                                <div className="max-w-[190px] pr-1">
-                                    <div className="text-[10px] font-black tracking-[0.18em] uppercase opacity-80">
-                                        {currentQr.badge}
-                                    </div>
-                                    <div className="text-sm font-black text-white leading-snug mt-0.5 line-clamp-2">
-                                        {currentQr.label}
-                                    </div>
-                                    <div className="text-[10px] text-slate-300 mt-1">Scan QRIS / Kamera HP</div>
-                                </div>
-                            </div>
-                        </div>
-                    )}
-
-                    {/* COMPACT NEXT PRAYER CARD (shown within threshold minutes before Adzan, default 30m) */}
-                    {resolvedNextPrayerCorner && (
-                        <div
-                            className={`absolute ${stageCornerPositionClass(
-                                resolvedNextPrayerCorner,
-                                hasHeaderHud,
-                                hasBottomCarousel
-                            )}`}
-                        >
-                            <div className="bg-slate-950/90 backdrop-blur-xl border-2 border-[var(--color-accent)]/55 rounded-2xl px-6 py-3.5 shadow-2xl flex items-center gap-6">
-                                <div className="flex flex-col items-start">
-                                    <span className="text-[11px] font-bold uppercase tracking-[0.22em] text-white/60 leading-none">
-                                        Menuju
-                                    </span>
-                                    <span className="text-2xl font-black uppercase tracking-wider text-[var(--color-accent)] leading-tight mt-1">
-                                        {nextPrayerLabel}
-                                    </span>
-                                    <span className="text-base font-bold text-white/75 tabular-nums leading-none mt-1">
-                                        {nextPrayerTimeText}
-                                    </span>
-                                </div>
-                                <div className="h-14 w-[1.5px] bg-white/15" />
-                                <div className="flex flex-col items-end">
-                                    <span className="text-[11px] font-bold uppercase tracking-widest text-white/55 leading-none">
-                                        Hitung Mundur
-                                    </span>
-                                    <span className="text-4xl font-black font-mono text-white tabular-nums tracking-tight leading-none mt-1.5">
-                                        {countdown || '--:--'}
-                                    </span>
-                                </div>
-                            </div>
-                        </div>
-                    )}
-                </div>
+                    );
+                })}
             </div>
 
-            {/* ROW 3: BOTTOM PRAYER TIMES CAROUSEL (196px = ~18% of 1080p, matching Standby & Tartil) */}
-            {group.showPrayerCarousel && (
-                <div className="shrink-0 w-full h-[196px] px-5 pt-2 pb-3 z-30 pointer-events-none">
-                    <PrayerTimesList
-                        items={prayerItems}
-                        nextPrayer={nextPrayer}
-                        layout="horizontal"
-                    />
-                </div>
-            )}
+            {isCarouselBottom && carouselStrip}
         </div>
     );
 };

@@ -231,8 +231,8 @@ const Slide = ({ now }: SlideProps) => {
                 />
             )}
 
-            {/* Running Overlay Text (Pill badge) - Strictly suppressed during welcome & analog_clock slides */}
-            {showOverlayText && (
+            {/* Running Overlay Text (Pill badge) - Suppressed when per-state HUD handles overlay_list */}
+            {showOverlayText && !activeStandbyGroup?.hudItems && (
                 <OverlayText variant="overlay" />
             )}
 

@@ -1,11 +1,14 @@
 import { useState, useEffect } from 'react';
 import Brand from '../Header/Brand';
+import { ArtisticClock } from '../../Utils/ArtisticClocks';
+import { useSettings } from '../../../contexts/AppStateContext';
 
 interface ScreenSaverProps {
     onOpenSettings: () => void;
 }
 
 const ScreenSaver = ({ onOpenSettings }: ScreenSaverProps) => {
+    const { settings } = useSettings();
     const [currentTime, setCurrentTime] = useState(new Date());
 
     useEffect(() => {
@@ -15,20 +18,14 @@ const ScreenSaver = ({ onOpenSettings }: ScreenSaverProps) => {
         return () => clearInterval(timer);
     }, []);
 
-    // Format time
-    const timeString = currentTime.toLocaleTimeString('id-ID', {
-        hour: '2-digit',
-        minute: '2-digit',
-    });
-
-    // Floating animation position
+    // Floating animation position (kept within safe margins so Card Jam never clips)
     const [position, setPosition] = useState({ x: 50, y: 50 });
 
     useEffect(() => {
         const moveInterval = setInterval(() => {
             setPosition({
-                x: 20 + Math.random() * 60, // 20% - 80%
-                y: 20 + Math.random() * 60,
+                x: 26 + Math.random() * 48, // 26% - 74%
+                y: 26 + Math.random() * 48, // 26% - 74%
             });
         }, 10000); // Move every 10 seconds
         return () => clearInterval(moveInterval);
@@ -41,23 +38,25 @@ const ScreenSaver = ({ onOpenSettings }: ScreenSaverProps) => {
                 <Brand onOpenSettings={onOpenSettings} variant="fullscreen" />
             </div>
 
-            {/* Floating clock */}
+            {/* Floating Active Clock Style Card */}
             <div
-                className="absolute transition-all duration-[5000ms] ease-in-out"
+                className="absolute z-10 transition-all duration-[5000ms] ease-in-out"
                 style={{
                     left: `${position.x}%`,
                     top: `${position.y}%`,
                     transform: 'translate(-50%, -50%)',
                 }}
             >
-                <div className="text-center">
-                    {/* Time */}
-                    <p className="text-8xl md:text-9xl font-mono font-bold text-white/80">
-                        {timeString}
-                    </p>
+                <div className="flex flex-col items-center text-center opacity-90">
+                    {/* Card Jam sesuai Gaya Jam yang Aktif */}
+                    <ArtisticClock
+                        now={currentTime}
+                        style={settings.clockStyle || 'classic'}
+                        variant="header"
+                    />
 
                     {/* Date */}
-                    <p className="text-2xl text-white/40 mt-4">
+                    <p className="text-2xl text-white/50 font-medium tracking-wide mt-6">
                         {currentTime.toLocaleDateString('id-ID', {
                             weekday: 'long',
                             day: 'numeric',
@@ -69,7 +68,7 @@ const ScreenSaver = ({ onOpenSettings }: ScreenSaverProps) => {
             </div>
 
             {/* Subtle moving gradient */}
-            <div className="absolute inset-0 opacity-30">
+            <div className="absolute inset-0 opacity-30 pointer-events-none">
                 <div
                     className="absolute w-96 h-96 bg-gradient-radial from-blue-500/20 to-transparent rounded-full blur-3xl animate-float"
                     style={{ top: '10%', left: '10%' }}

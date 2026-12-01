@@ -1,6 +1,15 @@
-@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Inter:wght@400;600;700;800;900&family=Playfair+Display:ital,wght@0,600;0,700;0,800;0,900;1,600&family=Poppins:wght@400;600;700;800;900&family=Noto+Naskh+Arabic:wght@400;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=El+Messiri:wght@600;700&family=Inter:wght@400;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&family=Orbitron:wght@600;700;800;900&family=Playfair+Display:ital,wght@0,600;0,700;0,800;0,900;1,600&family=Poppins:wght@400;600;700;800;900&family=Space+Grotesk:wght@600;700&family=Noto+Naskh+Arabic:wght@400;700&display=swap');
 
 @import "tailwindcss";
+
+/* Dedicated Clock Style Font Families (distinct, proportional & premium) */
+.font-clock-classic { font-family: 'Poppins', 'Inter', sans-serif; font-variant-numeric: tabular-nums; }
+.font-clock-golden  { font-family: 'Cinzel', 'Playfair Display', Georgia, serif; font-variant-numeric: tabular-nums; }
+.font-clock-glass   { font-family: 'Space Grotesk', 'Inter', sans-serif; font-variant-numeric: tabular-nums; }
+.font-clock-wood    { font-family: 'Playfair Display', Georgia, serif; font-variant-numeric: tabular-nums; }
+.font-clock-neon    { font-family: 'Orbitron', 'Space Grotesk', monospace; font-variant-numeric: tabular-nums; }
+.font-clock-emerald { font-family: 'El Messiri', 'Cinzel', 'Poppins', sans-serif; font-variant-numeric: tabular-nums; }
+.font-clock-mono    { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace; font-variant-numeric: tabular-nums; }
 
 @keyframes marquee {
     0% {

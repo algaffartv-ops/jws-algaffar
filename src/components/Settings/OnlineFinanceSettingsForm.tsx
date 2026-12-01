@@ -218,31 +218,37 @@ const OnlineFinanceSettingsForm = () => {
                             <RefreshCw className={`w-5 h-5 ${config.enabled ? 'animate-spin-slow' : ''}`} />
                         </div>
                         <div>
-                            <p className="font-bold text-white">Sinkronisasi Data Online</p>
-                            <p className="text-xs text-white/50">Hubungkan JWS dengan Google Sheets</p>
+                            <div className="flex items-center gap-2">
+                                <p className="font-bold text-white">Fitur Keuangan Online (Google Sheets)</p>
+                                <span className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider ${config.enabled ? 'bg-emerald-500/20 text-emerald-400' : 'bg-zinc-600/30 text-zinc-400'}`}>
+                                    {config.enabled ? 'AKTIF' : 'NON-AKTIF'}
+                                </span>
+                            </div>
+                            <p className="text-xs text-white/50">Hubungkan JWS dengan Google Sheets untuk sinkronisasi kas & QR laporan</p>
                         </div>
                     </div>
                     <button
+                        type="button"
                         onClick={() => handleChange('enabled', !config.enabled)}
-                        className={`w-14 h-8 rounded-full relative transition-colors duration-300 ${config.enabled ? 'bg-emerald-500' : 'bg-zinc-600'}`}
+                        className={`w-14 h-8 rounded-full relative transition-colors duration-300 shrink-0 ${config.enabled ? 'bg-emerald-500' : 'bg-zinc-600'}`}
+                        title={config.enabled ? 'Nonaktifkan Keuangan Online' : 'Aktifkan Keuangan Online'}
                     >
                         <div className={`absolute top-1 w-6 h-6 bg-white rounded-full transition-all duration-300 ${config.enabled ? 'left-7' : 'left-1'}`} />
                     </button>
                 </div>
 
-                {/* Information Banner */}
-                <div className="p-4 bg-emerald-500/10 border border-emerald-500/20 rounded-xl flex items-start gap-3">
-                    <Info className="w-5 h-5 text-emerald-400 flex-shrink-0 mt-0.5" />
-                    <div className="text-xs text-emerald-200/90 space-y-1">
-                        <p className="font-semibold text-emerald-300">Tentang Laporan Keuangan Online vs Laporan Kas Jum'at:</p>
-                        <p>
-                            Modul ini menampilkan <strong>Laporan Kas Umum / Keseluruhan Masjid</strong> via Google Sheets. Laporan ini berdiri sendiri dan tidak menimpa pembukuan <strong>Laporan Kas Infaq Jum'at</strong> (kecuali jika pada tab Jum'at Anda sengaja memilih opsi sumber Google Sheets).
-                        </p>
-                    </div>
-                </div>
-
                 {config.enabled && (
                     <div className="space-y-4 animate-in fade-in slide-in-from-top-2 duration-300">
+                        {/* Information Banner */}
+                        <div className="p-4 bg-emerald-500/10 border border-emerald-500/20 rounded-xl flex items-start gap-3">
+                            <Info className="w-5 h-5 text-emerald-400 flex-shrink-0 mt-0.5" />
+                            <div className="text-xs text-emerald-200/90 space-y-1">
+                                <p className="font-semibold text-emerald-300">Tentang Laporan Keuangan Online vs Laporan Kas Jum'at:</p>
+                                <p>
+                                    Modul ini menampilkan <strong>Laporan Kas Umum / Keseluruhan Masjid</strong> via Google Sheets. Laporan ini berdiri sendiri dan tidak menimpa pembukuan <strong>Laporan Kas Infaq Jum'at</strong> (kecuali jika pada tab Jum'at Anda sengaja memilih opsi sumber Google Sheets).
+                                </p>
+                            </div>
+                        </div>
                         {/* URL Endpoint */}
                         <div className="space-y-2">
                             <label className="text-sm font-bold text-white/70 flex items-center gap-2">
@@ -434,8 +440,8 @@ const OnlineFinanceSettingsForm = () => {
                     </div>
                 )}
 
-                {/* QR Preview Section */}
-                {config.reportUrl && (
+                {/* QR Preview Section (only shown when Keuangan Online is enabled) */}
+                {config.enabled && config.reportUrl && (
                     <div className="mt-8 bg-gradient-to-br from-zinc-900 to-black rounded-2xl p-6 border border-white/5 relative overflow-hidden group">
                         <div className="absolute top-0 right-0 p-4 opacity-10">
                             <QrCode size={120} className="text-[var(--color-accent)]" />
@@ -479,24 +485,26 @@ const OnlineFinanceSettingsForm = () => {
                 )}
             </div>
 
-            {/* Hint Box */}
-            <div className="bg-blue-500/10 border border-blue-500/20 p-4 rounded-xl flex gap-3">
-                <Info className="w-6 h-6 text-blue-400 shrink-0" />
-                <div className="text-sm text-blue-100/70 space-y-2">
-                    <p><strong>Cara Integrasi:</strong></p>
-                    <ol className="list-decimal list-inside space-y-1">
-                        <li>Buka Google Sheets laporan keuangan Anda.</li>
-                        <li>Klik <strong>File &gt; Share &gt; Publish to web</strong>.</li>
-                        <li>Pilih <strong>Comma-separated values (.csv)</strong> atau <strong>Web Page</strong>.</li>
-                        <li>Copy link tersebut ke input <strong>URL Data</strong> di atas.</li>
-                    </ol>
+            {/* Hint Box (only shown when Keuangan Online is enabled) */}
+            {config.enabled && (
+                <div className="bg-blue-500/10 border border-blue-500/20 p-4 rounded-xl flex gap-3">
+                    <Info className="w-6 h-6 text-blue-400 shrink-0" />
+                    <div className="text-sm text-blue-100/70 space-y-2">
+                        <p><strong>Cara Integrasi:</strong></p>
+                        <ol className="list-decimal list-inside space-y-1">
+                            <li>Buka Google Sheets laporan keuangan Anda.</li>
+                            <li>Klik <strong>File &gt; Share &gt; Publish to web</strong>.</li>
+                            <li>Pilih <strong>Comma-separated values (.csv)</strong> atau <strong>Web Page</strong>.</li>
+                            <li>Copy link tersebut ke input <strong>URL Data</strong> di atas.</li>
+                        </ol>
+                    </div>
                 </div>
-            </div>
+            )}
 
             {!config.enabled && (
                 <div className="bg-amber-500/10 border border-amber-500/20 p-4 rounded-xl flex items-center gap-3">
                     <AlertCircle className="w-5 h-5 text-amber-500" />
-                    <p className="text-xs text-amber-200/60">Data keuangan saat ini masih menggunakan input manual lokal.</p>
+                    <p className="text-xs text-amber-200/70">Fitur Keuangan Online sedang dinonaktifkan. Aktifkan saklar di atas untuk mengatur sinkronisasi Google Sheets & QR Laporan.</p>
                 </div>
             )}
         </div>

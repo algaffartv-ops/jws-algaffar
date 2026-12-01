@@ -4,6 +4,7 @@ import NextPrayer from './NextPrayer';
 import InfoRotator from './InfoRotator';
 import PrayerTimesList from '../PrayerTimes/PrayerTimesList';
 import MasjidQr from '../../Utils/MasjidQr';
+import FullscreenGroupHudOverlay from '../Shared/FullscreenGroupHudOverlay';
 import { useLayout } from '../../../contexts/LayoutContext';
 import { useRuntimeState, useSettings } from '../../../contexts/AppStateContext';
 import { getOppositeHorizontalCorner, resolveActiveSlideshowGroup } from '../../../types/appState';
@@ -64,11 +65,23 @@ const MainContent = () => {
                             transition={{ duration: 1, ease: [0.4, 0, 0.2, 1] }}
                             className="flex-[3] bg-[var(--color-panel-bg)] flex items-center justify-center text-white backdrop-blur-[12px] border border-[var(--color-border)] rounded-3xl p-0 h-full overflow-hidden relative shadow-2xl"
                         >
-                            <Slide />
-                            {(allowFloatingQr && currentState !== 'tartil' && currentState !== 'tarhim' && !isLive && !isQrSlide) && (
-                                <div className={`absolute z-50 transition-all duration-700 ${qrPositionClass}`}>
-                                    <MasjidQr />
-                                </div>
+                            {activeStandbyGroup?.hudItems ? (
+                                <FullscreenGroupHudOverlay
+                                    group={activeStandbyGroup}
+                                    activeSlideType={activeSlideType}
+                                    isArea
+                                >
+                                    <Slide />
+                                </FullscreenGroupHudOverlay>
+                            ) : (
+                                <>
+                                    <Slide />
+                                    {(allowFloatingQr && currentState !== 'tartil' && currentState !== 'tarhim' && !isLive && !isQrSlide) && (
+                                        <div className={`absolute z-50 transition-all duration-700 ${qrPositionClass}`}>
+                                            <MasjidQr />
+                                        </div>
+                                    )}
+                                </>
                             )}
                         </motion.div>
 
@@ -135,11 +148,23 @@ const MainContent = () => {
                                 transition={{ delay: 0.2, duration: 0.8, ease: [0.4, 0, 0.2, 1] }}
                                 className="w-full bg-[var(--color-panel-bg)] flex items-center justify-center text-white backdrop-blur-[12px] border border-[var(--color-border)] rounded-3xl p-0 h-full overflow-hidden relative shadow-2xl"
                             >
-                                <Slide />
-                                {(allowFloatingQr && currentState !== 'tartil' && currentState !== 'tarhim' && !isLive && !isQrSlide) && (
-                                    <div className={`absolute z-50 transition-all duration-700 ${qrPositionClass}`}>
-                                        <MasjidQr />
-                                    </div>
+                                {activeStandbyGroup?.hudItems ? (
+                                    <FullscreenGroupHudOverlay
+                                        group={activeStandbyGroup}
+                                        activeSlideType={activeSlideType}
+                                        isArea
+                                    >
+                                        <Slide />
+                                    </FullscreenGroupHudOverlay>
+                                ) : (
+                                    <>
+                                        <Slide />
+                                        {(allowFloatingQr && currentState !== 'tartil' && currentState !== 'tarhim' && !isLive && !isQrSlide) && (
+                                            <div className={`absolute z-50 transition-all duration-700 ${qrPositionClass}`}>
+                                                <MasjidQr />
+                                            </div>
+                                        )}
+                                    </>
                                 )}
                             </motion.div>
                         </div>

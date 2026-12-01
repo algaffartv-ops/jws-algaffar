@@ -11,7 +11,6 @@ const CLOCK_STYLES = [
     { id: 'segmented', name: 'Retro Seven-Segment LED', description: 'Gaya jam digital hardware display LED masjid' },
     { id: 'emerald', name: 'Emerald Nabawi', description: 'Nuansa hijau kubah Madinah yang teduh & agung' },
     { id: 'monochrome', name: 'OLED Ultra Contrast', description: 'Kontras hitam-putih tajam, ultra jelas dari shaf jauh' },
-    { id: 'analog', name: 'Jam Analog Masjid (Besar)', description: 'Jam dinding analog SVG klasik + penunjuk digital presisi' },
 ] as const;
 
 const ClockSettingsForm = () => {

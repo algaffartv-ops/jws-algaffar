@@ -1,4 +1,4 @@
-import { Moon, Plus, Trash2, Volume2 } from 'lucide-react';
+import { Moon, Plus, Trash2 } from 'lucide-react';
 import { useAppState } from '../../contexts/AppStateContext';
 import { AppStateSettings } from '../../types/appState';
 
@@ -169,25 +169,6 @@ const AppStateSettingsForm = () => {
                             </div>
                         </div>
                     )}
-                </div>
-            </section>
-
-            {/* Audio Settings Preview */}
-            <section>
-                <div className="flex items-center gap-2 mb-4">
-                    <Volume2 className="w-5 h-5 text-[var(--color-accent)]" />
-                    <h3 className="text-xl font-bold text-[var(--color-text-primary)]">Info Folder Audio</h3>
-                </div>
-                <div className="bg-[var(--color-bg-secondary)] rounded-xl p-4 border border-[var(--color-border)] mb-8">
-                    <p className="text-sm text-[var(--color-text-secondary)]">
-                        File audio disimpan di:
-                    </p>
-                    <code className="block mt-2 p-2 bg-[var(--color-bg-primary)] rounded text-xs text-[var(--color-text-primary)] font-mono">
-                        appDataDir/jws-assets/audio/
-                    </code>
-                    <p className="text-xs text-[var(--color-text-secondary)] mt-2">
-                        Struktur: tartil/, tarhim/, adzan/, custom/
-                    </p>
                 </div>
             </section>
         </div>

@@ -31,6 +31,7 @@ export interface SwitchConfig {
 }
 
 export interface SwitchSettings {
+    enabled?: boolean; // Master toggle for entire Hardware Saklar feature (defaults true if undefined)
     relayMode: 'serial' | 'wifi';
     relayIp: string;
     usbPort: string;
@@ -41,6 +42,7 @@ export interface SwitchSettings {
 const emptySchedule = (): SwitchSchedule => ({ onOffset: null, offOffset: null });
 
 export const DEFAULT_SWITCH_SETTINGS: SwitchSettings = {
+    enabled: true,
     relayMode: 'serial',
     relayIp: '192.168.1.50',
     usbPort: '/dev/ttyUSB0',

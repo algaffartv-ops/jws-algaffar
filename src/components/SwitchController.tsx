@@ -108,20 +108,23 @@ const SwitchController = () => {
         [settings.switches.relayMode, settings.switches.relayIp, settings.switches.usbPort, settings.switches.baudRate]
     );
 
+    const isMasterEnabled = switchSettings.enabled ?? true;
+
     const hasEnabledPrayerSwitch = useMemo(
-        () => switchSettings.switches.some((sw) => sw.enabled && sw.triggerType === 'prayer'),
-        [switchSettings.switches]
+        () => isMasterEnabled && switchSettings.switches.some((sw) => sw.enabled && sw.triggerType === 'prayer'),
+        [isMasterEnabled, switchSettings.switches]
     );
 
     const hasNegativeOffsetStateSwitch = useMemo(
         () =>
+            isMasterEnabled &&
             switchSettings.switches.some(
                 (sw) =>
                     sw.enabled &&
                     sw.triggerType === 'state' &&
                     ((sw.onState && sw.onState.offset < 0) || (sw.offState && sw.offState.offset < 0))
             ),
-        [switchSettings.switches]
+        [isMasterEnabled, switchSettings.switches]
     );
 
     // 1. Prayer-scheduled switches (checked every 5 seconds only when at least one is enabled)
@@ -155,6 +158,7 @@ const SwitchController = () => {
 
     // 2. State-based switches with positive/zero offset (when entering a state)
     useEffect(() => {
+        if (!isMasterEnabled) return;
         switchSettings.switches.forEach((sw) => {
             if (!sw.enabled || sw.triggerType !== 'state') return;
 
@@ -196,7 +200,7 @@ const SwitchController = () => {
                 }
             }
         });
-    }, [currentState, switchSettings, triggerRelay]);
+    }, [isMasterEnabled, currentState, switchSettings, triggerRelay]);
 
     // 3. State-based switches with negative offset (N minutes BEFORE a state starts)
     useEffect(() => {

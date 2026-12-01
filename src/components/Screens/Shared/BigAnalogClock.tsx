@@ -62,7 +62,8 @@ const BigAnalogClock = memo(({ now: propNow, isSmall = false }: BigAnalogClockPr
                 y1,
                 x2,
                 y2,
-                stroke: isHour ? '#FFD700' : '#4E9F76',
+                stroke: isHour ? 'var(--color-accent)' : 'var(--color-text-secondary)',
+                strokeOpacity: isHour ? 1 : 0.45,
                 strokeWidth: isHour ? 4.5 : 1.8,
             };
         });
@@ -81,14 +82,17 @@ const BigAnalogClock = memo(({ now: propNow, isSmall = false }: BigAnalogClockPr
 
     return (
         <div 
-            className="w-full h-full flex items-center justify-center select-none overflow-hidden"
+            className="w-full h-full flex items-center justify-center select-none overflow-hidden relative"
             style={{
-                background: 'radial-gradient(circle at center, #05261c 0%, #031710 60%, #010a07 100%)'
+                background: 'radial-gradient(circle at center, var(--color-bg-secondary) 0%, var(--color-bg-primary) 75%, #000000 100%)'
             }}
         >
+            {/* Subtle Theme Accent Aura */}
+            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[75%] h-[75%] rounded-full bg-[var(--color-accent)]/10 blur-[100px] pointer-events-none" />
+
             {/* Clock Face Container - 95% height (~1026px on 1080p canvas, 2x previous TV size) */}
             <div 
-                className="flex items-center justify-center"
+                className="relative z-10 flex items-center justify-center"
                 style={{
                     height: isSmall ? '94%' : '95%',
                     maxHeight: isSmall ? '94%' : '95%',
@@ -103,18 +107,25 @@ const BigAnalogClock = memo(({ now: propNow, isSmall = false }: BigAnalogClockPr
                     height="100%"
                     style={{ overflow: 'visible' }}
                 >
-                    {/* Layer 1: Outer Metallic Gold Bezel */}
-                    <circle cx="250" cy="250" r="246" fill="#D4AF37" />
-                    <circle cx="250" cy="250" r="238" fill="#1A150A" />
-                    <circle cx="250" cy="250" r="232" fill="#B38728" />
-                    <circle cx="250" cy="250" r="228" fill="#FFD700" />
-                    <circle cx="250" cy="250" r="225" fill="#14261d" />
+                    <defs>
+                        <radialGradient id="bigAnalogDialFace" cx="50%" cy="45%" r="55%">
+                            <stop offset="0%" stopColor="var(--color-bg-secondary)" />
+                            <stop offset="100%" stopColor="var(--color-bg-primary)" />
+                        </radialGradient>
+                    </defs>
+
+                    {/* Layer 1: Outer Theme Accent Bezel */}
+                    <circle cx="250" cy="250" r="246" fill="var(--color-accent)" />
+                    <circle cx="250" cy="250" r="238" fill="var(--color-bg-primary)" />
+                    <circle cx="250" cy="250" r="232" fill="var(--color-accent-hover)" />
+                    <circle cx="250" cy="250" r="228" fill="var(--color-accent)" />
+                    <circle cx="250" cy="250" r="225" fill="var(--color-bg-secondary)" />
 
                     {/* Layer 2: Dial Face */}
-                    <circle cx="250" cy="250" r="222" fill="#041a12" stroke="#0e3f2c" strokeWidth="2" />
+                    <circle cx="250" cy="250" r="222" fill="url(#bigAnalogDialFace)" stroke="var(--color-border)" strokeWidth="2" />
 
                     {/* Layer 3: Inner Arabesque Motif (Subtle Luxury Watermark) */}
-                    <g opacity="0.12" stroke="#FFD700" strokeWidth="1.5" fill="none">
+                    <g opacity="0.14" stroke="var(--color-accent)" strokeWidth="1.5" fill="none">
                         <rect x="170" y="170" width="160" height="160" rx="8" transform="rotate(0 250 250)" />
                         <rect x="170" y="170" width="160" height="160" rx="8" transform="rotate(45 250 250)" />
                         <circle cx="250" cy="250" r="105" />
@@ -130,6 +141,7 @@ const BigAnalogClock = memo(({ now: propNow, isSmall = false }: BigAnalogClockPr
                             x2={tick.x2}
                             y2={tick.y2}
                             stroke={tick.stroke}
+                            strokeOpacity={tick.strokeOpacity}
                             strokeWidth={tick.strokeWidth}
                             strokeLinecap="round"
                         />
@@ -143,7 +155,7 @@ const BigAnalogClock = memo(({ now: propNow, isSmall = false }: BigAnalogClockPr
                             y={y}
                             textAnchor="middle"
                             dominantBaseline="central"
-                            fill="#FFEA79"
+                            fill="var(--color-text-primary)"
                             fontSize="36"
                             fontWeight="800"
                             fontFamily="system-ui, -apple-system, sans-serif"
@@ -152,37 +164,39 @@ const BigAnalogClock = memo(({ now: propNow, isSmall = false }: BigAnalogClockPr
                         </text>
                     ))}
 
-                    {/* Layer 6: Golden Mosque Dome Emblem in Upper Dial */}
+                    {/* Layer 6: Mosque Dome Emblem in Upper Dial */}
                     <g transform="translate(250, 142) scale(0.9)">
                         <path
                             d="M 0 -24 C -9 -17, -15 -6, -15 7 L 15 7 C 15 -6, 9 -17, 0 -24 Z"
-                            fill="#FFD700"
-                            opacity="0.75"
+                            fill="var(--color-accent)"
+                            opacity="0.8"
                         />
-                        <circle cx="0" cy="-28" r="3" fill="#FFF2A3" />
+                        <circle cx="0" cy="-28" r="3" fill="var(--color-text-primary)" />
                     </g>
 
-                    {/* Layer 7: Hour Hand (Gold Sword) */}
+                    {/* Layer 7: Hour Hand */}
                     <g transform={`rotate(${hourAngle} 250 250)`}>
                         <polygon
                             points="243,265 257,265 254,130 250,110 246,130"
-                            fill="#D4AF37"
+                            fill="var(--color-accent)"
                         />
                         <polygon
                             points="250,260 254,260 252,135 250,115"
-                            fill="#FFF8DC"
+                            fill="var(--color-text-primary)"
+                            opacity="0.85"
                         />
                     </g>
 
-                    {/* Layer 8: Minute Hand (Long Gold Sword) */}
+                    {/* Layer 8: Minute Hand */}
                     <g transform={`rotate(${minuteAngle} 250 250)`}>
                         <polygon
                             points="244,275 256,275 253,65 250,45 247,65"
-                            fill="#FFD700"
+                            fill="var(--color-text-primary)"
                         />
                         <polygon
                             points="250,270 253,270 252,70 250,50"
-                            fill="#FFFFF0"
+                            fill="var(--color-accent)"
+                            opacity="0.85"
                         />
                     </g>
 
@@ -205,7 +219,7 @@ const BigAnalogClock = memo(({ now: propNow, isSmall = false }: BigAnalogClockPr
                     </g>
 
                     {/* Layer 10: Center Hub Nut */}
-                    <circle cx="250" cy="250" r="14" fill="#D4AF37" stroke="#FFF2A3" strokeWidth="2" />
+                    <circle cx="250" cy="250" r="14" fill="var(--color-accent)" stroke="var(--color-text-primary)" strokeWidth="2" />
                     <circle cx="250" cy="250" r="7" fill="#EF4444" />
                 </svg>
             </div>

@@ -839,7 +839,7 @@ const MediaSettingsForm = () => {
                         Galeri Media
                     </h3>
                     <p className="text-[var(--color-text-secondary)] text-sm italic">
-                        Kelola slide Tartil & Tarhim, do'a setelah adzan, serta gambar latar belakang untuk setiap keadaan.
+                        Kelola do'a setelah adzan serta gambar latar belakang untuk Khutbah &amp; Pelaksanaan Sholat. (Media Tartil &amp; Tarhim kini dikelola melalui menu Slideshow Info).
                     </p>
                 </div>
                 <div className="flex items-center gap-4">
@@ -863,7 +863,7 @@ const MediaSettingsForm = () => {
                             Media Umum
                         </h4>
                         <p className="text-xs text-[var(--color-text-secondary)]">
-                            Pengaturan Do'a Setelah Adzan dan Multi-Slide untuk Tartil & Tarhim
+                            Pengaturan tampilan Do'a Setelah Adzan
                         </p>
                     </div>
                 </div>
@@ -952,136 +952,6 @@ const MediaSettingsForm = () => {
                                     Gambar Kustom Aktif
                                 </span>
                             )}
-                        />
-                    )}
-                </div>
-
-                {/* --- 1.2 Tartil Media Section (Switch between Slide Gambar and Video) --- */}
-                <div className="space-y-4">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[var(--color-bg-secondary)] p-4 rounded-2xl border border-[var(--color-border)]">
-                        <div>
-                            <h4 className="font-bold text-base text-[var(--color-text-primary)] flex items-center gap-2">
-                                <span className="w-2.5 h-2.5 rounded-full bg-[var(--color-accent)]" />
-                                Mode Tampilan Tartil Qur'an
-                            </h4>
-                            <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">
-                                Pilih apakah ingin menampilkan kumpulan slide gambar atau video tilawah berputar.
-                            </p>
-                        </div>
-                        <div className="flex items-center p-1 bg-[var(--color-bg-primary)] rounded-xl border border-[var(--color-border)] shrink-0 self-start sm:self-auto">
-                            <button
-                                type="button"
-                                onClick={() => updateMedia({ tartilMediaType: 'image' })}
-                                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all ${
-                                    (settings.media?.tartilMediaType || 'image') === 'image'
-                                        ? 'bg-[var(--color-accent)] text-white shadow-sm'
-                                        : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
-                                }`}
-                            >
-                                <ImageIcon className="w-4 h-4" />
-                                Slide Gambar
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => updateMedia({ tartilMediaType: 'video' })}
-                                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all ${
-                                    settings.media?.tartilMediaType === 'video'
-                                        ? 'bg-[var(--color-accent)] text-white shadow-sm'
-                                        : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
-                                }`}
-                            >
-                                <Video className="w-4 h-4" />
-                                Video Tilawah
-                            </button>
-                        </div>
-                    </div>
-
-                    {(settings.media?.tartilMediaType || 'image') === 'image' ? (
-                        <MultiImageSlideManager
-                            title="Slide Tartil Qur'an"
-                            description="Unggah dan kelola slide gambar yang akan berputar bergantian saat Tartil Qur'an berlangsung."
-                            images={tartilSlides}
-                            interval={settings.media?.tartilSlideInterval || 12}
-                            onAddImage={handleAddSlideImage('tartilImages')}
-                            onRemoveImage={(idx) => handleRemoveSlideImage('tartilImages', idx)}
-                            onReorderImage={(idx, dir) => handleReorderSlideImage('tartilImages', idx, dir)}
-                            onUpdateInterval={(val) => updateMedia({ tartilSlideInterval: val })}
-                            isSaving={isSaving}
-                        />
-                    ) : (
-                        <VideoMediaManager
-                            title="Video Tilawah Tartil Qur'an"
-                            description="Video latar belakang saat Tartil Qur'an. Suara tilawah dari video otomatis diputar menggantikan audio MP3 bawaan."
-                            category="tartil"
-                            currentVideo={settings.media?.tartilVideo}
-                            onVideoSaved={(filename) => updateMedia({ tartilVideo: filename })}
-                            onVideoRemoved={() => updateMedia({ tartilVideo: undefined })}
-                            isSaving={isSaving}
-                        />
-                    )}
-                </div>
-
-                {/* --- 1.3 Tarhim Media Section (Switch between Slide Gambar and Video) --- */}
-                <div className="space-y-4">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[var(--color-bg-secondary)] p-4 rounded-2xl border border-[var(--color-border)]">
-                        <div>
-                            <h4 className="font-bold text-base text-[var(--color-text-primary)] flex items-center gap-2">
-                                <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
-                                Mode Tampilan Tarhim Menjelang Adzan
-                            </h4>
-                            <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">
-                                Pilih apakah ingin menampilkan kumpulan slide gambar atau video tilawah/tarhim berputar.
-                            </p>
-                        </div>
-                        <div className="flex items-center p-1 bg-[var(--color-bg-primary)] rounded-xl border border-[var(--color-border)] shrink-0 self-start sm:self-auto">
-                            <button
-                                type="button"
-                                onClick={() => updateMedia({ tarhimMediaType: 'image' })}
-                                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all ${
-                                    (settings.media?.tarhimMediaType || 'image') === 'image'
-                                        ? 'bg-[var(--color-accent)] text-white shadow-sm'
-                                        : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
-                                }`}
-                            >
-                                <ImageIcon className="w-4 h-4" />
-                                Slide Gambar
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => updateMedia({ tarhimMediaType: 'video' })}
-                                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all ${
-                                    settings.media?.tarhimMediaType === 'video'
-                                        ? 'bg-[var(--color-accent)] text-white shadow-sm'
-                                        : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
-                                }`}
-                            >
-                                <Video className="w-4 h-4" />
-                                Video Tilawah
-                            </button>
-                        </div>
-                    </div>
-
-                    {(settings.media?.tarhimMediaType || 'image') === 'image' ? (
-                        <MultiImageSlideManager
-                            title="Slide Tarhim Menjelang Adzan"
-                            description="Unggah dan kelola slide gambar yang akan berputar bergantian saat waktu Tarhim menjelang adzan."
-                            images={tarhimSlides}
-                            interval={settings.media?.tarhimSlideInterval || 12}
-                            onAddImage={handleAddSlideImage('tarhimImages')}
-                            onRemoveImage={(idx) => handleRemoveSlideImage('tarhimImages', idx)}
-                            onReorderImage={(idx, dir) => handleReorderSlideImage('tarhimImages', idx, dir)}
-                            onUpdateInterval={(val) => updateMedia({ tarhimSlideInterval: val })}
-                            isSaving={isSaving}
-                        />
-                    ) : (
-                        <VideoMediaManager
-                            title="Video Tilawah Tarhim"
-                            description="Video latar belakang saat waktu Tarhim menjelang adzan. Suara tilawah dari video otomatis diputar menggantikan audio MP3 bawaan."
-                            category="tarhim"
-                            currentVideo={settings.media?.tarhimVideo}
-                            onVideoSaved={(filename) => updateMedia({ tarhimVideo: filename })}
-                            onVideoRemoved={() => updateMedia({ tarhimVideo: undefined })}
-                            isSaving={isSaving}
                         />
                     )}
                 </div>

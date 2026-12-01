@@ -41,6 +41,37 @@ const LiveSettingsForm = memo(() => {
     const slots = liveMode.slots || [];
 
     const isLiveCurrentlyActive = currentState === 'live';
+    const isFeatureEnabled = liveMode.featureEnabled ?? true;
+
+    const handleToggleFeature = useCallback(() => {
+        const next = !isFeatureEnabled;
+        if (!next) {
+            setSettings((prev: AppStateSettings) => ({
+                ...prev,
+                liveMode: {
+                    ...prev.liveMode,
+                    featureEnabled: false,
+                    enabled: false,
+                    directLive: {
+                        ...prev.liveMode.directLive,
+                        enabled: false,
+                        startTime: undefined,
+                    },
+                },
+            }));
+            if (isLiveCurrentlyActive) {
+                setCurrentState('standby');
+            }
+        } else {
+            setSettings((prev: AppStateSettings) => ({
+                ...prev,
+                liveMode: {
+                    ...prev.liveMode,
+                    featureEnabled: true,
+                },
+            }));
+        }
+    }, [isFeatureEnabled, isLiveCurrentlyActive, setSettings, setCurrentState]);
 
     // Helper update state
     const updateLiveMode = useCallback((updates: Partial<LiveModeSettings>) => {
@@ -198,15 +229,34 @@ const LiveSettingsForm = memo(() => {
                     </p>
                 </div>
 
-                {isLiveCurrentlyActive && (
-                    <div className="flex items-center gap-2.5 px-4 py-2 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-500 text-xs font-black uppercase tracking-wider animate-pulse self-start sm:self-auto">
-                        <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />
-                        SIARAN LANGSUNG AKTIF (LIVE)
+                <div className="flex items-center gap-4 self-start sm:self-auto">
+                    {isLiveCurrentlyActive && (
+                        <div className="flex items-center gap-2.5 px-4 py-2 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-500 text-xs font-black uppercase tracking-wider animate-pulse">
+                            <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />
+                            SIARAN LANGSUNG AKTIF (LIVE)
+                        </div>
+                    )}
+                    <div className="flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-[var(--color-bg-secondary)] border border-[var(--color-border)]">
+                        <span className={`text-xs font-black uppercase tracking-wider ${isFeatureEnabled ? 'text-emerald-400' : 'text-[var(--color-text-secondary)]'}`}>
+                            {isFeatureEnabled ? 'Live Aktif' : 'Live Non-Aktif'}
+                        </span>
+                        <button
+                            type="button"
+                            onClick={handleToggleFeature}
+                            className={`relative w-14 h-7 rounded-full transition-colors duration-300 shrink-0 ${isFeatureEnabled ? 'bg-emerald-500' : 'bg-slate-600'}`}
+                            title={isFeatureEnabled ? 'Nonaktifkan Fitur Live Streaming' : 'Aktifkan Fitur Live Streaming'}
+                        >
+                            <div className={`absolute top-1 left-1 w-5 h-5 bg-white rounded-full transition-transform duration-300 ${isFeatureEnabled ? 'translate-x-7' : ''}`} />
+                        </button>
                     </div>
-                )}
+                </div>
             </div>
 
-            {/* Main Balanced 2-Column Responsive Grid */}
+            {!isFeatureEnabled ? (
+                <div className="p-6 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-sm text-amber-200/80">
+                    Fitur <strong>Live Streaming (YouTube &amp; HLS .m3u8)</strong> sedang dinonaktifkan. Aktifkan saklar di atas untuk membuka pengaturan siaran langsung dan jadwal otomatis.
+                </div>
+            ) : (
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-8 items-start w-full">
                 
                 {/* ======================================================== */}
@@ -771,6 +821,7 @@ const LiveSettingsForm = memo(() => {
                 </div>
 
             </div>
+            )}
         </div>
     );
 });

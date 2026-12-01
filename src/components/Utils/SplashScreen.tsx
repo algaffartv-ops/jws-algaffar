@@ -148,8 +148,8 @@ const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish, onStartExit, dura
                                     />
                                     <img
                                         src="/alGaffar.png"
-                                        alt="Al-Gaffar Logo"
-                                        className="w-full h-full object-contain filter drop-shadow-[0_4px_12px_rgba(0,0,0,0.8)] brightness-105"
+                                        alt="alGaffar Logo"
+                                        className="w-full h-full rounded-full object-cover filter drop-shadow-[0_4px_12px_rgba(0,0,0,0.8)] brightness-105"
                                         onError={(e) => {
                                             (e.currentTarget as HTMLElement).style.display = 'none';
                                         }}
@@ -166,8 +166,8 @@ const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish, onStartExit, dura
                             className="flex flex-col items-center gap-1.5 px-4"
                         >
                             {/* Brand Name */}
-                            <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-bold tracking-[0.22em] uppercase font-serif text-transparent bg-clip-text bg-gradient-to-b from-[#fff6d6] via-[#f3df9b] to-[#b89547] drop-shadow-[0_4px_20px_rgba(212,175,55,0.35)] leading-tight">
-                                AL-GAFFAR
+                            <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-bold tracking-[0.22em] font-serif text-transparent bg-clip-text bg-gradient-to-b from-[#fff6d6] via-[#f3df9b] to-[#b89547] drop-shadow-[0_4px_20px_rgba(212,175,55,0.35)] leading-tight">
+                                alGaffar
                             </h1>
 
                             {/* Luxurious Ornamental Divider (Gold Filigree Star) */}
@@ -184,7 +184,7 @@ const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish, onStartExit, dura
 
                             {/* Tagline */}
                             <p className="text-xs sm:text-sm md:text-base font-medium tracking-[0.3em] uppercase text-emerald-200/90 font-sans">
-                                Sistem Informasi & Jadwal Waktu Sholat Masjid
+                                Sistem Informasi & Jadwal Waktu Sholat
                             </p>
                         </motion.div>
                     </div>

@@ -52,16 +52,19 @@ const WelcomeMasjidSlide = memo(({ slide, isSmall = false }: WelcomeMasjidSlideP
 
     return (
         <div 
-            className="w-full h-full flex items-center justify-center select-none overflow-hidden"
+            className="w-full h-full flex items-center justify-center select-none overflow-hidden relative"
             style={{
-                background: 'radial-gradient(circle at center, #05261c 0%, #031710 60%, #010a07 100%)'
+                background: 'radial-gradient(circle at center, var(--color-bg-secondary) 0%, var(--color-bg-primary) 75%, #000000 100%)'
             }}
         >
+            {/* Theme Accent Glow */}
+            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[70%] h-[70%] rounded-full bg-[var(--color-accent)]/15 blur-[110px] pointer-events-none" />
+
             {/* Subtle Islamic Motif Overlay */}
             <div 
-                className="absolute inset-0 opacity-[0.035] pointer-events-none"
+                className="absolute inset-0 opacity-[0.06] pointer-events-none"
                 style={{
-                    backgroundImage: `radial-gradient(#FFE082 1px, transparent 1px)`,
+                    backgroundImage: `radial-gradient(var(--color-accent) 1px, transparent 1px)`,
                     backgroundSize: '28px 28px'
                 }}
             />
@@ -76,14 +79,14 @@ const WelcomeMasjidSlide = memo(({ slide, isSmall = false }: WelcomeMasjidSlideP
                 }`}
             >
                 {/* Line 1: SELAMAT DATANG DI */}
-                <h2 className={`font-extrabold uppercase font-poppins tracking-[0.25em] text-amber-300 drop-shadow-md ${
+                <h2 className={`font-extrabold uppercase font-poppins tracking-[0.25em] text-[var(--color-accent)] drop-shadow-md ${
                     isSmall ? 'text-2xl' : 'text-4xl'
                 }`}>
                     {lines.line1}
                 </h2>
 
                 {/* Line 2: {{Nama Masjid}} (Enlarged Hero Title) */}
-                <h1 className={`font-black font-poppins tracking-wide leading-tight text-transparent bg-clip-text bg-gradient-to-r from-amber-100 via-yellow-300 to-amber-400 drop-shadow-[0_8px_30px_rgba(0,0,0,0.9)] ${
+                <h1 className={`font-black font-poppins tracking-wide leading-tight text-[var(--color-text-primary)] drop-shadow-[0_8px_30px_var(--color-accent-shadow)] ${
                     isSmall ? 'text-6xl' : 'text-[6.5rem]'
                 }`}>
                     {lines.line2}
@@ -91,23 +94,23 @@ const WelcomeMasjidSlide = memo(({ slide, isSmall = false }: WelcomeMasjidSlideP
 
                 {/* Line 3: {{Alamat}} */}
                 {lines.line3 && (
-                    <div className={`inline-flex items-center text-emerald-200/90 font-medium ${
+                    <div className={`inline-flex items-center text-[var(--color-text-secondary)] font-medium ${
                         isSmall ? 'text-xl gap-2.5' : 'text-3xl gap-3.5'
                     }`}>
-                        <MapPin className={`${isSmall ? 'w-6 h-6 text-emerald-400 flex-shrink-0' : 'w-8 h-8 text-emerald-400 flex-shrink-0'}`} />
+                        <MapPin className={`${isSmall ? 'w-6 h-6 text-[var(--color-accent)] flex-shrink-0' : 'w-8 h-8 text-[var(--color-accent)] flex-shrink-0'}`} />
                         <span>{lines.line3}</span>
                     </div>
                 )}
 
-                {/* Ornamental Gold Divider */}
+                {/* Ornamental Theme Divider */}
                 <div className={`flex items-center justify-center gap-4 w-full ${isSmall ? 'max-w-xl my-2' : 'max-w-3xl my-5'}`}>
-                    <div className="flex-1 h-[2px] bg-gradient-to-r from-transparent via-amber-400/60 to-amber-400" />
-                    <div className={`${isSmall ? 'w-3.5 h-3.5' : 'w-4 h-4'} rotate-45 border-2 border-amber-300 bg-amber-400/40 shadow-[0_0_12px_#F59E0B]`} />
-                    <div className="flex-1 h-[2px] bg-gradient-to-l from-transparent via-amber-400/60 to-amber-400" />
+                    <div className="flex-1 h-[2px] bg-gradient-to-r from-transparent via-[var(--color-accent)]/60 to-[var(--color-accent)]" />
+                    <div className={`${isSmall ? 'w-3.5 h-3.5' : 'w-4 h-4'} rotate-45 border-2 border-[var(--color-accent)] bg-[var(--color-accent)]/40 shadow-[0_0_12px_var(--color-accent-shadow)]`} />
+                    <div className="flex-1 h-[2px] bg-gradient-to-l from-transparent via-[var(--color-accent)]/60 to-[var(--color-accent)]" />
                 </div>
 
                 {/* Line 4: SELAMA BERADA DI DALAM MASJID */}
-                <p className={`font-bold tracking-[0.2em] text-slate-200 uppercase drop-shadow-sm ${
+                <p className={`font-bold tracking-[0.2em] text-[var(--color-text-primary)] uppercase drop-shadow-sm ${
                     isSmall ? 'text-xl' : 'text-3xl'
                 }`}>
                     {lines.line4}
@@ -118,7 +121,7 @@ const WelcomeMasjidSlide = memo(({ slide, isSmall = false }: WelcomeMasjidSlideP
                     isSmall ? 'gap-3 px-8 py-2.5 mt-1' : 'gap-5 px-14 py-4 mt-3'
                 }`}>
                     <VolumeX className={`${isSmall ? 'w-6 h-6 text-red-400 flex-shrink-0' : 'w-10 h-10 text-red-400 animate-pulse'}`} />
-                    <span className={`font-black tracking-wider uppercase text-amber-200 drop-shadow-md ${
+                    <span className={`font-black tracking-wider uppercase text-white drop-shadow-md ${
                         isSmall ? 'text-2xl' : 'text-4xl'
                     }`}>
                         {lines.line5}

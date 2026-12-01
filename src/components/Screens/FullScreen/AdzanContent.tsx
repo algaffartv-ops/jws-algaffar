@@ -259,17 +259,17 @@ const AdzanContent = ({ countdown, prayerName, formatCountdown }: AdzanContentPr
                 </div>
             </div>
 
-            {/* Bottom-Left Muadzin Card (matching alGaffar_tv: shown only when muadzinName is filled & manual adzan) */}
+            {/* Bottom-Left Muadzin Card (2x enlarged area & content; shown when muadzinName is filled & manual adzan) */}
             {showMuadzinCard && (
-                <div className="absolute bottom-8 left-8 z-20 flex items-center gap-4 px-7 py-4 rounded-3xl bg-slate-900/80 backdrop-blur-xl border border-white/15 shadow-2xl animate-fade-in">
-                    <div className="p-3 rounded-2xl bg-white/10 border border-white/10">
-                        <User className={`w-7 h-7 ${theme.textColor}`} />
+                <div className="absolute bottom-10 left-10 z-20 flex items-center gap-8 px-14 py-8 rounded-[2.5rem] bg-slate-900/85 backdrop-blur-xl border-2 border-white/20 shadow-[0_24px_64px_rgba(0,0,0,0.65)] animate-fade-in">
+                    <div className="p-6 rounded-3xl bg-white/10 border-2 border-white/15 shrink-0">
+                        <User className={`w-14 h-14 ${theme.textColor}`} />
                     </div>
-                    <div className="flex flex-col">
-                        <span className={`text-xs font-extrabold uppercase tracking-[0.25em] ${theme.tagline}`}>
+                    <div className="flex flex-col gap-1.5">
+                        <span className={`text-2xl font-extrabold uppercase tracking-[0.25em] ${theme.tagline}`}>
                             MUADZIN
                         </span>
-                        <span className="text-2xl md:text-3xl font-black text-white tracking-tight leading-tight">
+                        <span className="text-5xl md:text-6xl font-black text-white tracking-tight leading-tight">
                             {muadzinName}
                         </span>
                     </div>

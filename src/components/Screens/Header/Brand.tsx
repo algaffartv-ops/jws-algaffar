@@ -23,7 +23,6 @@ const CLOCK_CYCLE_ORDER: Array<AppStateSettings['clockStyle']> = [
     'segmented',
     'emerald',
     'monochrome',
-    'analog',
 ];
 
 const LAYOUT_CYCLE_ORDER: LayoutPosition[] = [
@@ -42,7 +41,10 @@ const Brand = ({ onOpenSettings, onOpenQuickAccess, variant = 'default' }: Brand
     const { settings, setSettings } = useSettings();
     const { currentTheme, setRandomTheme } = useTheme();
     const { currentLayout, setCurrentLayout } = useLayout();
-    const { name, address, logo } = settings.brand;
+    const { name, address, logo, titleFontSize, addressFontSize } = settings.brand;
+    const resolvedTitleSize = titleFontSize && titleFontSize >= 18 ? titleFontSize : 44;
+    const resolvedAddressSize = addressFontSize && addressFontSize >= 12 ? addressFontSize : 24;
+    const resolvedPinSize = Math.max(16, Math.round(resolvedAddressSize * 0.85));
 
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const containerRef = useRef<HTMLDivElement>(null);
@@ -112,13 +114,24 @@ const Brand = ({ onOpenSettings, onOpenQuickAccess, variant = 'default' }: Brand
                 </div>
 
                 <div className="flex flex-col justify-center min-w-0">
-                    <h1 className={`text-fluid-3xl md:text-fluid-4xl font-bold ${textColorPrimary} leading-tight drop-shadow-sm group-hover:text-[var(--color-accent)] transition-colors duration-300 break-words`}>
+                    <h1
+                        style={{ fontSize: `${resolvedTitleSize}px` }}
+                        className={`font-bold ${textColorPrimary} leading-tight drop-shadow-sm group-hover:text-[var(--color-accent)] transition-colors duration-300 break-words`}
+                    >
                         {name}
                     </h1>
                     {address && (
                         <div className={`flex items-center gap-2 ${textColorSecondary} mt-1`}>
-                            <MapPin className="w-fluid-base h-fluid-base flex-shrink-0 opacity-70" />
-                            <span className="text-fluid-xl md:text-fluid-2xl opacity-90 break-words">{address}</span>
+                            <MapPin
+                                style={{ width: `${resolvedPinSize}px`, height: `${resolvedPinSize}px` }}
+                                className="flex-shrink-0 opacity-70"
+                            />
+                            <span
+                                style={{ fontSize: `${resolvedAddressSize}px` }}
+                                className="opacity-90 leading-snug break-words"
+                            >
+                                {address}
+                            </span>
                         </div>
                     )}
                 </div>

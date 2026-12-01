@@ -225,12 +225,16 @@ export interface BrandSettings {
     name: string;
     address: string;
     logo?: string; // URL or base64
+    titleFontSize?: number;   // Font size Nama Masjid di header (px pada kanvas 1080p, default 44)
+    addressFontSize?: number; // Font size Alamat di header (px pada kanvas 1080p, default 24)
 }
 
 export const DEFAULT_BRAND_SETTINGS: BrandSettings = {
     name: 'Masjid Babul Gaffar',
     address: 'Jl. Tamalaki Tahombu, Kolaka, Sultra',
     logo: '/alGaffar.png',
+    titleFontSize: 44,
+    addressFontSize: 24,
 };
 
 // ==================== RAMADHAN TYPES ====================
@@ -409,6 +413,15 @@ export interface InfoQurbanSettings {
 }
 
 /**
+ * Rolling / Alternating configuration between Area Slideshow (Layar Utama) & Fullscreen
+ */
+export interface StateRollingConfig {
+    enabled: boolean;
+    durationMain: number; // Detik tampil di Layar Utama (Area Slide) sebelum masuk Fullscreen
+    repeatCount: number;  // Jumlah siklus putaran slide Fullscreen sebelum kembali ke Layar Utama
+}
+
+/**
  * Standby Slideshow Settings
  */
 export interface StandbySlideshowSettings {
@@ -417,6 +430,8 @@ export interface StandbySlideshowSettings {
     repeatCount: number;       // How many times to repeat ALL slides before switching back to main screen
     showNextPrayerCard?: boolean; // Tampilkan Card Next Prayer saat mendekati waktu sholat
     nextPrayerThresholdMinutes?: number; // Batas menit sebelum adzan untuk menampilkan card (default 30)
+    idulFitriRolling?: StateRollingConfig;
+    idulAdhaRolling?: StateRollingConfig;
 }
 
 export const DEFAULT_IDUL_FITRI_SETTINGS: IdulFitriSettings = {
@@ -508,7 +523,8 @@ export interface LiveModeSlot {
 }
 
 export interface LiveModeSettings {
-    enabled: boolean; // Master toggle for scheduled mode
+    featureEnabled?: boolean; // Master toggle for entire Live Streaming feature (defaults true if undefined)
+    enabled: boolean; // Toggle for Pola 2 scheduled mode
     presets: LivePresets;
     directLive: DirectLiveSettings;
     slots: LiveModeSlot[];
@@ -785,11 +801,64 @@ export const DEFAULT_INFO_SETTINGS: InfoSettings = {
     lookaheadDays: 60,
 };
 
-// ==================== GROUPED SLIDESHOW & HUD (alGaffar_tv Parity) ====================
+// ==================== STATE SLIDESHOW & MODULAR HUD ====================
 
 export type CornerPosition = 'top-left' | 'bottom-left' | 'top-right' | 'bottom-right';
 export type QrPositionMode = 'auto_opposite' | CornerPosition;
 export type QrContentId = 'qr_infaq' | 'qr_finance';
+
+export type HudItemId =
+    | 'brand_simple'
+    | 'date_card'
+    | 'clock_mini'
+    | 'clock_card'
+    | 'next_prayer'
+    | 'prayer_carousel'
+    | 'qr_infaq'
+    | 'qr_finance'
+    | 'overlay_list';
+
+export type HudShiftDirection = 'horizontal' | 'vertical';
+
+export interface HudItemConfig {
+    enabled: boolean;
+    position: CornerPosition;
+    priority: number; // 1 = tertinggi (tetap di sudut utama), angka lebih besar digeser
+    shiftDirection?: HudShiftDirection; // 'horizontal' (kiri/kanan) | 'vertical' (atas/bawah)
+}
+
+export type StateHudConfigMap = Record<HudItemId, HudItemConfig>;
+
+export const HUD_ITEM_META: Array<{
+    id: HudItemId;
+    label: string;
+    description: string;
+    isFullWidthStrip?: boolean;
+}> = [
+    { id: 'brand_simple', label: 'Brand Simple', description: 'Logo + Nama Masjid ringkas' },
+    { id: 'date_card', label: 'Card Tanggal', description: 'Tanggal Masehi & Hijriah' },
+    { id: 'clock_mini', label: 'Card Jam Mini', description: 'Jam digital ringkas (HH:mm:ss)' },
+    { id: 'clock_card', label: 'Card Jam', description: 'Card Jam sesuai Gaya Jam yang aktif' },
+    { id: 'next_prayer', label: 'Card NextPrayer', description: 'Hitung mundur waktu sholat berikutnya' },
+    { id: 'qr_infaq', label: 'QR Infaq', description: 'Kartu QR Code Infaq Masjid' },
+    { id: 'qr_finance', label: 'QR Keuangan', description: 'Kartu QR Code Laporan Keuangan Online' },
+    { id: 'overlay_list', label: 'List Overlay', description: 'Teks informasi/overlay berputar' },
+    { id: 'prayer_carousel', label: 'Carousel PrayerTime Horizontal', description: 'Baris jadwal sholat horizontal penuh', isFullWidthStrip: true },
+];
+
+export function createDefaultStateHudItems(isFullscreen: boolean): StateHudConfigMap {
+    return {
+        brand_simple: { enabled: isFullscreen, position: 'top-left', priority: 1, shiftDirection: 'horizontal' },
+        date_card: { enabled: isFullscreen, position: 'top-left', priority: 2, shiftDirection: 'horizontal' },
+        clock_card: { enabled: isFullscreen, position: 'top-right', priority: 1, shiftDirection: 'horizontal' },
+        clock_mini: { enabled: false, position: 'top-right', priority: 2, shiftDirection: 'horizontal' },
+        next_prayer: { enabled: isFullscreen, position: 'bottom-right', priority: 1, shiftDirection: 'horizontal' },
+        qr_infaq: { enabled: true, position: 'bottom-right', priority: 2, shiftDirection: 'horizontal' },
+        qr_finance: { enabled: false, position: 'bottom-right', priority: 3, shiftDirection: 'horizontal' },
+        overlay_list: { enabled: true, position: 'bottom-left', priority: 1, shiftDirection: 'horizontal' },
+        prayer_carousel: { enabled: isFullscreen, position: 'bottom-left', priority: 4, shiftDirection: 'vertical' },
+    };
+}
 
 export interface SlideshowOverlaySettings {
     overlayIds: string[];
@@ -816,7 +885,6 @@ export const SLIDESHOW_TARGET_STATES = [
     { key: 'idul_fitri_standby', label: 'Idul Fitri Standby', isFullscreen: false },
     { key: 'idul_adha', label: 'Idul Adha', isFullscreen: true },
     { key: 'idul_adha_standby', label: 'Idul Adha Standby', isFullscreen: false },
-    { key: 'info_qurban', label: 'Info Qurban', isFullscreen: true },
 ] as const;
 
 export interface SlideshowGroup {
@@ -825,9 +893,13 @@ export interface SlideshowGroup {
     enabled: boolean;
     slideIds: string[];
     targetStates: string[];
+    /** Per-HUD granular config (show/hide, 4-corner position, priority & shift direction) */
+    hudItems?: Partial<StateHudConfigMap>;
+    /** Selected overlay text item IDs when hudItems.overlay_list.enabled is true */
+    overlayIds?: string[];
+    // Legacy compatibility fields (auto-synced for backward compatibility & alGaffar_tv backup)
     standbyExtras?: SlideshowOverlaySettings;
     fullscreenExtras?: SlideshowOverlaySettings;
-    // Modular HUD toggles (Tambahan Tampil)
     showIdentitySimple: boolean;
     showDateCard: boolean;
     showClockCard: boolean;
@@ -835,6 +907,43 @@ export interface SlideshowGroup {
     showPrayerCarousel: boolean;
     showNextPrayerCard: boolean;
     nextPrayerPosition?: CornerPosition;
+}
+
+export function resolveStateHudConfig(
+    group: SlideshowGroup | null | undefined,
+    isFullscreen = true
+): StateHudConfigMap {
+    const defaults = createDefaultStateHudItems(isFullscreen);
+    if (!group) return defaults;
+    if (group.hudItems) {
+        const merged = { ...defaults };
+        for (const key of Object.keys(defaults) as HudItemId[]) {
+            if (group.hudItems[key]) {
+                merged[key] = { ...defaults[key], ...group.hudItems[key] };
+            }
+        }
+        return merged;
+    }
+    // Migrate from legacy SlideshowGroup fields transparently
+    const extras = isFullscreen ? group.fullscreenExtras : group.standbyExtras;
+    const qrWanted = extras?.qrContentIds || [];
+    const overlayPos = extras?.overlayPosition || 'bottom-left';
+    const qrPos: CornerPosition =
+        extras?.qrPositionMode && extras.qrPositionMode !== 'auto_opposite'
+            ? extras.qrPositionMode
+            : getOppositeHorizontalCorner(overlayPos);
+
+    return {
+        brand_simple: { enabled: Boolean(group.showIdentitySimple), position: 'top-left', priority: 1, shiftDirection: 'horizontal' },
+        date_card: { enabled: Boolean(group.showDateCard), position: 'top-left', priority: 2, shiftDirection: 'horizontal' },
+        clock_card: { enabled: Boolean(group.showClockCard), position: 'top-right', priority: 1, shiftDirection: 'horizontal' },
+        clock_mini: { enabled: false, position: 'top-right', priority: 2, shiftDirection: 'horizontal' },
+        next_prayer: { enabled: Boolean(group.showNextPrayerCard), position: group.nextPrayerPosition || 'bottom-right', priority: 1, shiftDirection: 'horizontal' },
+        qr_infaq: { enabled: qrWanted.includes('qr_infaq'), position: qrPos, priority: 2, shiftDirection: 'horizontal' },
+        qr_finance: { enabled: qrWanted.includes('qr_finance'), position: qrPos, priority: 3, shiftDirection: 'horizontal' },
+        overlay_list: { enabled: (extras?.overlayIds?.length || 0) > 0, position: overlayPos, priority: 1, shiftDirection: 'horizontal' },
+        prayer_carousel: { enabled: Boolean(group.showPrayerCarousel), position: 'bottom-left', priority: 4, shiftDirection: 'vertical' },
+    };
 }
 
 export function getOppositeHorizontalCorner(pos: CornerPosition): CornerPosition {
@@ -936,9 +1045,10 @@ export interface AppStateSettings {
         schedules: CustomAudioSchedule[];
     };
     masjidQr: MasjidQrSettings;
-    clockStyle: 'classic' | 'golden' | 'glass' | 'wood' | 'neon' | 'segmented' | 'emerald' | 'monochrome' | 'analog';
+    clockStyle: 'classic' | 'golden' | 'glass' | 'wood' | 'neon' | 'segmented' | 'emerald' | 'monochrome';
     onlineFinance: OnlineFinanceSettings;
     performanceMode?: boolean; // When true, disables heavy blurs, particle loops, and backdrop filters
+    virtualKeyboardMode?: 'auto' | 'enabled' | 'disabled'; // Parity with alGaffar_tv: on-screen virtual keyboard mode
     prayerTogglesDefaultDisabled?: boolean; // One-time flag ensuring prayer audio toggles are migrated to false
     standbySlideshowV2?: boolean;
     defaultSlidesV2?: boolean;
@@ -1003,6 +1113,7 @@ export const DEFAULT_APP_STATE_SETTINGS: AppStateSettings = {
     clockStyle: 'classic',
     onlineFinance: DEFAULT_ONLINE_FINANCE_SETTINGS,
     performanceMode: true, // Default enabled for lightweight, fast 24/7 TV/Box operation
+    virtualKeyboardMode: 'auto', // "auto" | "enabled" | "disabled" (alGaffar_tv parity)
     prayerTogglesDefaultDisabled: true,
 };
 

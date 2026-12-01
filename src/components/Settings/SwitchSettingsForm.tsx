@@ -90,9 +90,58 @@ const SwitchSettingsForm = () => {
     };
 
     const selectedSwitch = switchSettings.switches.find(sw => sw.id === selectedSwitchId);
+    const isMasterEnabled = switchSettings.enabled ?? true;
+
+    const handleToggleMaster = () => {
+        const nextEnabled = !isMasterEnabled;
+        const updated: SwitchSettings = { ...switchSettings, enabled: nextEnabled };
+        setSwitchSettings(updated);
+        updateSettings({
+            ...settings,
+            switches: updated
+        });
+        showToast(
+            nextEnabled ? 'Fitur Hardware Saklar diaktifkan' : 'Fitur Hardware Saklar dinonaktifkan',
+            'info'
+        );
+    };
 
     return (
-        <div className="flex h-full gap-6 overflow-hidden">
+        <div className="flex flex-col h-full gap-5 overflow-hidden">
+            {/* Master Toggle Card */}
+            <div className="flex items-center justify-between p-4 rounded-2xl bg-[var(--color-bg-secondary)] border border-[var(--color-border)] shrink-0">
+                <div className="flex items-center gap-3">
+                    <div className={`p-2.5 rounded-xl ${isMasterEnabled ? 'bg-blue-500/20 text-blue-400' : 'bg-zinc-600/20 text-zinc-400'}`}>
+                        <Zap size={20} />
+                    </div>
+                    <div>
+                        <div className="flex items-center gap-2">
+                            <span className="font-bold text-[var(--color-text-primary)]">Status Hardware Saklar (Relay Otomatis)</span>
+                            <span className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider ${isMasterEnabled ? 'bg-emerald-500/20 text-emerald-400' : 'bg-zinc-600/30 text-zinc-400'}`}>
+                                {isMasterEnabled ? 'AKTIF' : 'NON-AKTIF'}
+                            </span>
+                        </div>
+                        <p className="text-xs text-[var(--color-text-secondary)]">
+                            Aktifkan untuk mengelola koneksi USB Serial / WiFi ESP32 dan jadwal otomasi 8 channel relay.
+                        </p>
+                    </div>
+                </div>
+                <button
+                    type="button"
+                    onClick={handleToggleMaster}
+                    className={`w-14 h-8 rounded-full relative transition-colors duration-300 shrink-0 ${isMasterEnabled ? 'bg-emerald-500' : 'bg-zinc-600'}`}
+                    title={isMasterEnabled ? 'Nonaktifkan Hardware Saklar' : 'Aktifkan Hardware Saklar'}
+                >
+                    <div className={`absolute top-1 w-6 h-6 bg-white rounded-full transition-all duration-300 ${isMasterEnabled ? 'left-7' : 'left-1'}`} />
+                </button>
+            </div>
+
+            {!isMasterEnabled ? (
+                <div className="p-6 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-sm text-amber-200/80">
+                    Fitur <strong>Hardware Saklar</strong> sedang dinonaktifkan. Seluruh jadwal otomasi relay tidak akan dieksekusi sampai saklar di atas diaktifkan.
+                </div>
+            ) : (
+            <div className="flex flex-1 gap-6 overflow-hidden">
             {/* Left Sidebar: Switch List */}
             <div className="w-64 border-r border-white/10 flex flex-col gap-2 pr-4 overflow-y-auto">
                 <button
@@ -426,6 +475,8 @@ const SwitchSettingsForm = () => {
                     )}
                 </div>
             </div>
+            </div>
+            )}
         </div>
     );
 };

@@ -101,13 +101,12 @@ const StandbySlideshowContent = ({ onOpenSettings }: StandbySlideshowContentProp
             // Master toggle for enabled
             if (!s.enabled) return false;
 
-            // If a SlideshowGroup is active for standby_slideshow with selected slideIds, filter by it
-            if (activeGroup && activeGroup.slideIds.length > 0 && !activeGroup.slideIds.includes(s.id)) {
+            // If a State Slideshow config is active with selected slideIds, filter by it directly
+            if (activeGroup && activeGroup.slideIds.length > 0) {
+                if (!activeGroup.slideIds.includes(s.id)) return false;
+            } else if (s.showInFullscreen === false) {
                 return false;
             }
-
-            // Fullscreen check
-            if (s.showInFullscreen === false) return false;
 
             // RESOLUTION FILTER: Only for video and image slides
             if ((s.type === 'video' || s.type === 'image') && s.resolution) {

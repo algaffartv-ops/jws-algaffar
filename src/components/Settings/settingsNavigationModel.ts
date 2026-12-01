@@ -149,14 +149,14 @@ export const SETTINGS_MENU_TREE: SettingsCategorySpec[] = [
     {
         id: 'tampilan',
         label: 'Tampilan',
-        description: '17 tema, 3 tata letak, 9 jam artistik, info & media',
+        description: '17 tema, 3 tata letak, 8 jam artistik, info & media',
         icon: Palette,
         accentClass: 'text-purple-400',
         tabs: [
             {
                 id: 'visualStyle',
                 label: 'Tema, Layout & Jam',
-                subtitle: '17 tema warna, 3 tata letak, rotasi otomatis & 9 gaya jam (termasuk Analog)',
+                subtitle: '17 tema warna, 3 tata letak, rotasi otomatis & 8 gaya jam artistik',
                 icon: Palette,
                 requiredPermission: 'themes',
             },
@@ -176,8 +176,8 @@ export const SETTINGS_MENU_TREE: SettingsCategorySpec[] = [
             },
             {
                 id: 'mediaStandby',
-                label: 'Media & Standby',
-                subtitle: 'Mode fullscreen standby, latar layar ibadah & paket gambar 1-klik',
+                label: 'Galeri Media',
+                subtitle: "Paket gambar 1-klik, Do'a Setelah Adzan, latar Khutbah & Pelaksanaan Sholat",
                 icon: Monitor,
                 requiredPermission: 'media',
             },

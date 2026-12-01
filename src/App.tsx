@@ -60,6 +60,7 @@ const JwsTv = memo(() => {
   const [isDebugOpen, setIsDebugOpen] = useState(false);
   const [isRemoteOpen, setIsRemoteOpen] = useState(false);
   const [isQuickAccessOpen, setIsQuickAccessOpen] = useState(false);
+  const [loginTarget, setLoginTarget] = useState<'settings' | 'quickAccess'>('settings');
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(() => {
     try {
       return !localStorage.getItem(ONBOARDING_STORAGE_KEY);
@@ -79,9 +80,23 @@ const JwsTv = memo(() => {
     if (isAuthenticated) {
       setIsSettingsOpen(true);
     } else {
+      setLoginTarget('settings');
       setIsLoginOpen(true);
     }
   }, [isAuthenticated]);
+
+  const handleOpenQuickAccess = useCallback(() => {
+    if (isQuickAccessOpen) {
+      setIsQuickAccessOpen(false);
+      return;
+    }
+    if (isAuthenticated) {
+      setIsQuickAccessOpen(true);
+    } else {
+      setLoginTarget('quickAccess');
+      setIsLoginOpen(true);
+    }
+  }, [isAuthenticated, isQuickAccessOpen]);
 
   const handleCloseModals = useCallback(() => {
     setIsSettingsOpen(false);
@@ -153,7 +168,7 @@ const JwsTv = memo(() => {
         if (e.key.toLowerCase() === 'm') {
           e.preventDefault();
           e.stopPropagation();
-          setIsQuickAccessOpen((prev: boolean) => !prev);
+          handleOpenQuickAccess();
           return;
         }
       }
@@ -161,7 +176,7 @@ const JwsTv = memo(() => {
       if (e.key === 'F2') {
         e.preventDefault();
         e.stopPropagation();
-        setIsQuickAccessOpen((prev: boolean) => !prev);
+        handleOpenQuickAccess();
         return;
       }
 
@@ -239,7 +254,7 @@ const JwsTv = memo(() => {
       window.removeEventListener('keydown', handleKeyDown, false);
       if (sequenceTimeoutRef.current) clearTimeout(sequenceTimeoutRef.current);
     };
-  }, [handleOpenSettings, handleCloseModals, isSettingsOpen, isDebugOpen, isLoginOpen, isRemoteOpen]);
+  }, [handleOpenSettings, handleOpenQuickAccess, handleCloseModals, isSettingsOpen, isDebugOpen, isLoginOpen, isRemoteOpen, isQuickAccessOpen, isOnboardingOpen]);
 
   useEffect(() => {
     // Enable performance mode by default (or when explicitly enabled in settings, or on Android)
@@ -362,14 +377,14 @@ const JwsTv = memo(() => {
 
           {!isFullScreenCovered && (
             <>
-              <div className="flex-[1] w-full min-h-0">
+              <div className="h-[180px] shrink-0 w-full relative z-30">
                 <Header
                   onOpenSettings={handleOpenSettings}
-                  onOpenQuickAccess={() => setIsQuickAccessOpen(true)}
+                  onOpenQuickAccess={handleOpenQuickAccess}
                 />
               </div>
 
-              <div className="flex-[4] w-full overflow-hidden">
+              <div className="flex-1 min-h-0 w-full overflow-hidden">
                 <MainContent />
               </div>
               {isVertical && (
@@ -389,7 +404,11 @@ const JwsTv = memo(() => {
               onClose={() => setIsLoginOpen(false)}
               onSuccess={() => {
                 setIsLoginOpen(false);
-                setIsSettingsOpen(true);
+                if (loginTarget === 'quickAccess') {
+                  setIsQuickAccessOpen(true);
+                } else {
+                  setIsSettingsOpen(true);
+                }
               }}
             />
           )}

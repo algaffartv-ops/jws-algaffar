@@ -400,48 +400,50 @@ const JumatSettingsForm = memo(() => {
                         </section>
 
                         {jumat.enabled && (
-                            <section className="space-y-4">
-                                <h3 className="text-xl font-bold text-[var(--color-text-primary)]">Pengaturan Waktu</h3>
-                                <div className="bg-[var(--color-bg-secondary)] p-6 rounded-2xl border border-[var(--color-border)] space-y-4">
-                                    <DebouncedNumberInput
-                                        label="Persiapan (Waktu Jum'at)"
-                                        value={jumat.waktuJumatDuration}
-                                        onChange={(v) => updateJumat({ waktuJumatDuration: v })}
-                                        min={5} max={60}
-                                    />
-                                    <DebouncedNumberInput
-                                        label="Khutbah"
-                                        value={jumat.khutbahDuration}
-                                        onChange={(v) => updateJumat({ khutbahDuration: v })}
-                                        min={10} max={60}
-                                    />
-                                    <DebouncedNumberInput
-                                        label="Sholat Jum'at"
-                                        value={jumat.sholatJumatDuration}
-                                        onChange={(v) => updateJumat({ sholatJumatDuration: v })}
-                                        min={10} max={60}
-                                    />
-                                </div>
-                            </section>
-                        )}
+                            <>
+                                <section className="space-y-4">
+                                    <h3 className="text-xl font-bold text-[var(--color-text-primary)]">Pengaturan Waktu</h3>
+                                    <div className="bg-[var(--color-bg-secondary)] p-6 rounded-2xl border border-[var(--color-border)] space-y-4">
+                                        <DebouncedNumberInput
+                                            label="Persiapan (Waktu Jum'at)"
+                                            value={jumat.waktuJumatDuration}
+                                            onChange={(v) => updateJumat({ waktuJumatDuration: v })}
+                                            min={5} max={60}
+                                        />
+                                        <DebouncedNumberInput
+                                            label="Khutbah"
+                                            value={jumat.khutbahDuration}
+                                            onChange={(v) => updateJumat({ khutbahDuration: v })}
+                                            min={10} max={60}
+                                        />
+                                        <DebouncedNumberInput
+                                            label="Sholat Jum'at"
+                                            value={jumat.sholatJumatDuration}
+                                            onChange={(v) => updateJumat({ sholatJumatDuration: v })}
+                                            min={10} max={60}
+                                        />
+                                    </div>
+                                </section>
 
-                        <section className="space-y-4">
-                            <h3 className="text-xl font-bold text-[var(--color-text-primary)]">Custom Message Overlay</h3>
-                            <div className="bg-[var(--color-bg-secondary)] p-6 rounded-2xl border border-[var(--color-border)] space-y-4">
-                                <DebouncedTextInput
-                                    label="Pesan Khutbah"
-                                    value={jumat.khutbahMessage || ''}
-                                    onChange={(v) => updateJumat({ khutbahMessage: v })}
-                                    placeholder="Contoh: Harap Tenang dan Menyimak Khutbah"
-                                />
-                                <DebouncedTextInput
-                                    label="Pesan Sholat"
-                                    value={jumat.sholatMessage || ''}
-                                    onChange={(v) => updateJumat({ sholatMessage: v })}
-                                    placeholder="Contoh: Rapatkan Shaf dan Matikan Gadget"
-                                />
-                            </div>
-                        </section>
+                                <section className="space-y-4">
+                                    <h3 className="text-xl font-bold text-[var(--color-text-primary)]">Custom Message Overlay</h3>
+                                    <div className="bg-[var(--color-bg-secondary)] p-6 rounded-2xl border border-[var(--color-border)] space-y-4">
+                                        <DebouncedTextInput
+                                            label="Pesan Khutbah"
+                                            value={jumat.khutbahMessage || ''}
+                                            onChange={(v) => updateJumat({ khutbahMessage: v })}
+                                            placeholder="Contoh: Harap Tenang dan Menyimak Khutbah"
+                                        />
+                                        <DebouncedTextInput
+                                            label="Pesan Sholat"
+                                            value={jumat.sholatMessage || ''}
+                                            onChange={(v) => updateJumat({ sholatMessage: v })}
+                                            placeholder="Contoh: Rapatkan Shaf dan Matikan Gadget"
+                                        />
+                                    </div>
+                                </section>
+                            </>
+                        )}
                     </div>
                 )}
 
