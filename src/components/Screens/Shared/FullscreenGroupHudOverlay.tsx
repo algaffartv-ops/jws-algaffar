@@ -2,6 +2,7 @@ import { memo, ReactNode, useEffect, useMemo, useState } from 'react';
 import { format } from 'date-fns';
 import { id as idLocale } from 'date-fns/locale';
 import QRCode from 'react-qr-code';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
     CornerPosition,
     HudItemId,
@@ -56,11 +57,31 @@ const FullscreenGroupHudOverlay = ({
     const { prayerItems, nextPrayer, prayerSettings } = usePrayerTimeData();
     const { now, countdown } = usePrayerTimeTicker();
     const [overlayIndex, setOverlayIndex] = useState(0);
+    const [showFinanceQr, setShowFinanceQr] = useState(false);
 
     const hud = useMemo(
         () => resolveStateHudConfig(group, !isArea),
         [group, isArea]
     );
+
+    const hideQrDueToSlide = Boolean(activeSlideType && QR_SUPPRESSED_SLIDE_TYPES.has(activeSlideType));
+    const canShowInfaqQr = Boolean(hud.qr_infaq?.enabled) && !hideQrDueToSlide && Boolean(settings.masjidQr?.enabled);
+    const canShowFinanceQr = Boolean(hud.qr_finance?.enabled) && !hideQrDueToSlide && Boolean(settings.onlineFinance?.enabled);
+    const shouldAlternateQr =
+        canShowInfaqQr &&
+        canShowFinanceQr &&
+        hud.qr_infaq.position === hud.qr_finance.position;
+
+    useEffect(() => {
+        if (!shouldAlternateQr) {
+            setShowFinanceQr(false);
+            return;
+        }
+        const interval = setInterval(() => {
+            setShowFinanceQr((prev) => !prev);
+        }, 8000);
+        return () => clearInterval(interval);
+    }, [shouldAlternateQr]);
 
     // Resolve selected Text Overlay messages
     const activeOverlayMessages = useMemo(() => {
@@ -100,7 +121,6 @@ const FullscreenGroupHudOverlay = ({
     const hhmm = format(now, 'HH:mm');
     const ss = format(now, 'ss');
 
-    const hideQrDueToSlide = Boolean(activeSlideType && QR_SUPPRESSED_SLIDE_TYPES.has(activeSlideType));
     const nextPrayerLabel = nextPrayer
         ? getPrayerLabelWithFriday(nextPrayer.name, now, isJumatEnabled)
         : '';
@@ -114,9 +134,9 @@ const FullscreenGroupHudOverlay = ({
         if (!hud[id]?.enabled) return false;
         switch (id) {
             case 'qr_infaq':
-                return !hideQrDueToSlide && Boolean(settings.masjidQr?.enabled);
+                return canShowInfaqQr && (!shouldAlternateQr || !showFinanceQr);
             case 'qr_finance':
-                return !hideQrDueToSlide && Boolean(settings.onlineFinance?.enabled);
+                return canShowFinanceQr && (!shouldAlternateQr || showFinanceQr);
             case 'overlay_list':
                 return Boolean(currentOverlay);
             case 'next_prayer':
@@ -252,54 +272,53 @@ const FullscreenGroupHudOverlay = ({
                 );
 
             case 'qr_infaq':
-                return (
-                    <div
-                        key={id}
-                        className={`flex items-center gap-3 rounded-2xl bg-slate-950/90 backdrop-blur-xl border-2 border-emerald-400/60 shadow-2xl ${
-                            isArea ? 'p-2 max-w-[240px]' : 'p-3 max-w-[320px]'
-                        }`}
-                    >
-                        <div className="bg-white p-1.5 rounded-xl shrink-0">
-                            <QRCode
-                                value={settings.masjidQr?.link || 'https://masjidalgaffar.id/infaq'}
-                                size={isArea ? 56 : 80}
-                            />
-                        </div>
-                        <div className="min-w-0 pr-1">
-                            <div className="text-[10px] font-black tracking-[0.16em] uppercase text-emerald-300">
-                                QR INFAQ MASJID
-                            </div>
-                            <div className={`${isArea ? 'text-xs' : 'text-sm'} font-extrabold text-white leading-snug mt-0.5 line-clamp-2`}>
-                                {settings.masjidQr?.label || 'Infaq & Sedekah Digital'}
-                            </div>
-                        </div>
-                    </div>
-                );
+            case 'qr_finance': {
+                const isInfaq = id === 'qr_infaq';
+                const qrValue = isInfaq
+                    ? (settings.masjidQr?.link || 'https://masjidalgaffar.id/infaq')
+                    : (settings.onlineFinance?.reportUrl || settings.onlineFinance?.url || 'https://masjidalgaffar.id/keuangan');
+                const qrLabel = isInfaq
+                    ? (settings.masjidQr?.label || 'INFAQ DIGITAL MASJID')
+                    : (financeAny?.qrLabel || financeAny?.label || financeAny?.title || 'INFO KEUANGAN DETAIL');
 
-            case 'qr_finance':
                 return (
-                    <div
+                    <motion.div
                         key={id}
-                        className={`flex items-center gap-3 rounded-2xl bg-slate-950/90 backdrop-blur-xl border-2 border-sky-400/60 shadow-2xl ${
-                            isArea ? 'p-2 max-w-[240px]' : 'p-3 max-w-[320px]'
-                        }`}
+                        initial={{ opacity: 0, y: 10, scale: 0.9 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: -10, scale: 1.05 }}
+                        transition={{ duration: 0.4 }}
+                        className="flex flex-col items-center gap-1.5"
                     >
-                        <div className="bg-white p-1.5 rounded-xl shrink-0">
+                        <div
+                            className={`relative bg-white p-1.5 rounded-xl shadow-xl border border-white/10 flex items-center justify-center ${
+                                isArea ? 'w-20 h-20' : 'w-32 h-32'
+                            }`}
+                        >
                             <QRCode
-                                value={settings.onlineFinance?.reportUrl || settings.onlineFinance?.url || 'https://masjidalgaffar.id/keuangan'}
-                                size={isArea ? 56 : 80}
+                                value={qrValue}
+                                size={isArea ? 68 : 116}
+                                viewBox="0 0 256 256"
+                                style={{ height: '100%', maxWidth: '100%', width: '100%' }}
+                                level="M"
                             />
                         </div>
-                        <div className="min-w-0 pr-1">
-                            <div className="text-[10px] font-black tracking-[0.16em] uppercase text-sky-300">
-                                QR KEUANGAN
-                            </div>
-                            <div className={`${isArea ? 'text-xs' : 'text-sm'} font-extrabold text-white leading-snug mt-0.5 line-clamp-2`}>
-                                {financeAny?.qrLabel || financeAny?.label || financeAny?.title || 'Laporan Keuangan Online'}
-                            </div>
+                        <div
+                            className={`bg-black/70 backdrop-blur-md rounded-full border border-white/15 shadow-lg text-center ${
+                                isArea ? 'px-2.5 py-0.5 max-w-[160px]' : 'px-3 py-1 max-w-[220px]'
+                            }`}
+                        >
+                            <span
+                                className={`${
+                                    isArea ? 'text-[8px]' : 'text-[10px]'
+                                } font-black text-white uppercase tracking-[0.05em] whitespace-nowrap drop-shadow-sm truncate block`}
+                            >
+                                {qrLabel}
+                            </span>
                         </div>
-                    </div>
+                    </motion.div>
                 );
+            }
 
             case 'overlay_list':
                 if (!currentOverlay) return null;
@@ -378,7 +397,9 @@ const FullscreenGroupHudOverlay = ({
                             key={corner}
                             className={`absolute z-30 pointer-events-none flex gap-3 max-w-[calc(100%-3rem)] ${getCornerAnchorClass(corner, items)}`}
                         >
-                            {items.map((id) => renderHudItem(id))}
+                            <AnimatePresence mode="popLayout" initial={false}>
+                                {items.map((id) => renderHudItem(id))}
+                            </AnimatePresence>
                         </div>
                     );
                 })}

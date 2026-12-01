@@ -40,7 +40,6 @@ import BackupSettingsForm from './BackupSettingsForm';
 import LogViewer from './LogViewer';
 import UserManagementForm from './UserManagementForm';
 import { useAuth } from '../../contexts/AuthContext';
-import { DEFAULT_SUPERADMIN_PIN_HASH } from '../../types/authTypes';
 import { useAppState } from '../../contexts/AppStateContext';
 import { ROLE_LABELS, ROLE_COLORS, DEFAULT_SUPERADMIN_PIN_HASH } from '../../types/authTypes';
 import { LayoutPosition } from '../../types/layout';
