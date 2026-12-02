@@ -130,6 +130,7 @@ export const handleStandbyState = (
             };
         } else if (_settings.ramadhan?.isRamadhan && targetPrayer.id === 'isha') {
             const tarawihSec = (_settings.ramadhan.tarawihDuration || 15) * 60;
+            const ceramahSec = (_settings.ramadhan.ceramahDuration ?? 15) * 60;
             const sholatTarawihSec = (_settings.ramadhan.sholatTarawihDuration || 45) * 60;
             const totalPrefix = adzanSec + doaSec + iqomahSec + sholatSec;
 
@@ -140,11 +141,18 @@ export const handleStandbyState = (
                     newCountdown: Math.round((totalPrefix + tarawihSec) - elapsed),
                     shouldTransition: true
                 };
-            } else if (elapsed < totalPrefix + tarawihSec + sholatTarawihSec) {
+            } else if (elapsed < totalPrefix + tarawihSec + ceramahSec) {
+                return {
+                    newState: 'ceramah_tarawih',
+                    newPrayer: targetPrayer.id,
+                    newCountdown: Math.round((totalPrefix + tarawihSec + ceramahSec) - elapsed),
+                    shouldTransition: true
+                };
+            } else if (elapsed < totalPrefix + tarawihSec + ceramahSec + sholatTarawihSec) {
                 return {
                     newState: 'sholat_tarawih',
                     newPrayer: targetPrayer.id,
-                    newCountdown: Math.round((totalPrefix + tarawihSec + sholatTarawihSec) - elapsed),
+                    newCountdown: Math.round((totalPrefix + tarawihSec + ceramahSec + sholatTarawihSec) - elapsed),
                     shouldTransition: true
                 };
             }

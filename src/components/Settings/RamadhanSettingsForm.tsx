@@ -7,8 +7,10 @@ import { useState, useRef, memo } from 'react';
 import { Moon, Users, Wallet, Volume2, Timer, ChevronUp, ChevronDown, Plus, Trash2, ToggleLeft, ToggleRight, UtensilsCrossed, FileDown, CheckCircle, X } from 'lucide-react';
 import { FinanceTable } from './FinanceTable';
 import { useAppState } from '../../contexts/AppStateContext';
+import { usePrayerTimeData } from '../../contexts/PrayerTimeContext';
 import { useToast } from '../../contexts/ToastContext';
 import { RamadhanSettings } from '../../types/appState';
+import { getRamadhanNightFromHijri } from '../../utils/hijri';
 import { saveAsset } from '../../utils/assetManager';
 import * as XLSX from 'xlsx';
 import DebouncedTextInput from './Shared/DebouncedTextInput';
@@ -183,8 +185,16 @@ const TakjilDayRow = memo(({
 
 const RamadhanSettingsForm = () => {
     const { settings, setSettings } = useAppState();
+    const { prayerItems, prayerSettings } = usePrayerTimeData();
     const { showToast } = useToast();
     const ramadhan = settings.ramadhan;
+    const maghribTime = prayerItems.find(p => p.id === 'maghrib')?.time;
+    const nightInfo = getRamadhanNightFromHijri(
+        new Date(),
+        prayerSettings?.hijriAdjustment || 0,
+        maghribTime,
+        ramadhan.keuangan.malamKe || 1
+    );
     const [subTab, setSubTab] = useState<SubTab>('toggle');
     const sirineFileRef = useRef<HTMLInputElement>(null);
     const takjilImportRef = useRef<HTMLInputElement>(null);
@@ -363,36 +373,28 @@ const RamadhanSettingsForm = () => {
                             />
 
                             {ramadhan.isRamadhan && (
-                                <div className="space-y-2 pt-4 border-t border-[var(--color-border)]">
-                                    <label className="text-sm font-bold text-[var(--color-text-secondary)] uppercase tracking-wider">
-                                        Pilih Malam Ramadhan
-                                    </label>
-                                    <select
-                                        value={ramadhan.isLaporanAkhir ? 'laporan_akhir' : ramadhan.keuangan.malamKe}
-                                        onChange={(e) => {
-                                            const val = e.target.value;
-                                            if (val === 'laporan_akhir') {
-                                                updateRamadhan({ isLaporanAkhir: true });
-                                            } else {
-                                                updateRamadhan({
-                                                    isLaporanAkhir: false,
-                                                    keuangan: { ...ramadhan.keuangan, malamKe: parseInt(val) }
-                                                });
-                                            }
-                                        }}
-                                        className="w-full text-[var(--color-text-primary)] px-4 py-3 rounded-xl border border-[var(--color-border)] focus:ring-2 focus:ring-[var(--color-accent)] focus:border-transparent transition-all outline-none"
-                                    >
-                                        {Array.from({ length: 30 }, (_, i) => i + 1).map(day => (
-                                            <option key={day} value={day}>Malam ke-{day}</option>
-                                        ))}
-                                        <option value="laporan_akhir">Laporan Akhir (Total)</option>
-                                    </select>
-                                    <p className="text-xs text-[var(--color-text-secondary)] mt-2">
-                                        {ramadhan.isLaporanAkhir
-                                            ? 'ℹ️ Mode Laporan Akhir: Menampilkan Ringkasan Total Pemasukan & Pengeluaran selama Ramadhan.'
-                                            : `ℹ️ Malam ke-${ramadhan.keuangan.malamKe}: Menampilkan petugas malam ini, dan laporan keuangan malam ke-${ramadhan.keuangan.malamKe === 1 ? '...' : ramadhan.keuangan.malamKe - 1}.`
-                                        }
-                                    </p>
+                                <div className="space-y-4 pt-4 border-t border-[var(--color-border)]">
+                                    <div className="p-4 rounded-xl bg-[var(--color-bg-primary)] border border-[var(--color-border)] space-y-1">
+                                        <div className="text-xs font-bold text-[var(--color-text-secondary)] uppercase tracking-wider">
+                                            Malam Ramadhan Otomatis (Kalender Hijriyah)
+                                        </div>
+                                        <div className="text-base font-bold text-[var(--color-text-primary)]">
+                                            {nightInfo.isRamadhanMonth
+                                                ? `Malam ke-${nightInfo.malamKe} Ramadhan ${nightInfo.hijriYear} H`
+                                                : `Di luar bulan Ramadhan (fallback: Malam ke-${nightInfo.malamKe})`}
+                                        </div>
+                                        <p className="text-xs text-[var(--color-text-secondary)]">
+                                            {ramadhan.isLaporanAkhir
+                                                ? 'ℹ️ Mode Laporan Akhir aktif: Menampilkan Ringkasan Total Pemasukan & Pengeluaran selama Ramadhan.'
+                                                : `ℹ️ Petugas & laporan keuangan mengikuti tanggal Hijriyah otomatis (pergantian malam saat Maghrib).`}
+                                        </p>
+                                    </div>
+
+                                    <Toggle
+                                        enabled={ramadhan.isLaporanAkhir}
+                                        onChange={(v) => updateRamadhan({ isLaporanAkhir: v })}
+                                        label={ramadhan.isLaporanAkhir ? 'Mode Laporan Akhir (Total) AKTIF' : 'Mode Laporan Akhir (Total)'}
+                                    />
                                 </div>
                             )}
 
@@ -581,9 +583,15 @@ const RamadhanSettingsForm = () => {
                         <h3 className="text-xl font-bold text-[var(--color-text-primary)]">Pengaturan Slideshow</h3>
                         <div className="bg-[var(--color-bg-secondary)] p-6 rounded-2xl border border-[var(--color-border)] space-y-4">
                             <h4 className="font-semibold text-[var(--color-text-primary)]">Durasi Mode Tarawih</h4>
+                            <p className="text-xs text-[var(--color-text-secondary)]">
+                                Urutan otomatis setelah Sholat Isya: Slide Tarawih → Ceramah Ramadhan → Sholat Tarawih (set 0 menit untuk melewati Ceramah).
+                            </p>
                             <NumberStepper label="Durasi Slide Tarawih" value={ramadhan.tarawihDuration || 15}
                                 onChange={(v) => updateRamadhan({ tarawihDuration: v })}
                                 min={1} max={60} unit="menit" step={1} />
+                            <NumberStepper label="Durasi Ceramah Ramadhan" value={ramadhan.ceramahDuration ?? 15}
+                                onChange={(v) => updateRamadhan({ ceramahDuration: v })}
+                                min={0} max={90} unit="menit" step={1} />
                             <NumberStepper label="Durasi Sholat Tarawih" value={ramadhan.sholatTarawihDuration || 45}
                                 onChange={(v) => updateRamadhan({ sholatTarawihDuration: v })}
                                 min={5} max={120} unit="menit" step={5} />

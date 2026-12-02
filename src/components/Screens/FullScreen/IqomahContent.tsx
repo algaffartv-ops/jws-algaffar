@@ -7,12 +7,14 @@ import { useMemo } from 'react';
 import { OctagonX, Timer } from 'lucide-react';
 import FullscreenShell, { FullscreenTheme } from './shared/FullscreenShell';
 import { motion, AnimatePresence } from 'framer-motion';
+import { DEFAULT_IQOMAH_HADITHS, IqomahHadithItem } from '../../../types/appState';
 
 interface IqomahContentProps {
     countdown: number;
     prayerName: string;
     formatCountdown: (sec: number) => string;
     totalDuration: number;
+    hadiths?: IqomahHadithItem[];
 }
 
 interface IqomahThemeConfig {
@@ -49,7 +51,7 @@ const IQOMAH_THEMES: Record<string, IqomahThemeConfig> = {
     }
 };
 
-const IqomahContent = ({ countdown, prayerName, formatCountdown, totalDuration }: IqomahContentProps) => {
+const IqomahContent = ({ countdown, prayerName, formatCountdown, totalDuration, hadiths }: IqomahContentProps) => {
     // 1. Detect Theme Key based on prayerName
     const themeKey = useMemo(() => {
         const name = prayerName.toLowerCase();
@@ -63,11 +65,22 @@ const IqomahContent = ({ countdown, prayerName, formatCountdown, totalDuration }
 
     const theme = IQOMAH_THEMES[themeKey];
 
-    // Calculate progress percentage (0 to 100)
-    const progress = totalDuration > 0 ? (countdown / totalDuration) * 100 : 0;
-
     // Warning logic: less than or equal to 120 seconds (2 minutes)
     const showWarning = countdown <= 120;
+
+    // Filter active custom hadiths (fallback to defaults if undefined)
+    const activeHadiths = useMemo(
+        () => (hadiths ?? DEFAULT_IQOMAH_HADITHS).filter((h) => h.enabled !== false && h.translation.trim().length > 0),
+        [hadiths]
+    );
+
+    // Rotate hadith every 15 seconds while warning is not active
+    const hadithIndex = useMemo(() => {
+        if (activeHadiths.length === 0) return 0;
+        const elapsed = totalDuration > 0 ? Math.max(0, totalDuration - countdown) : 0;
+        return Math.floor(elapsed / 15) % activeHadiths.length;
+    }, [countdown, totalDuration, activeHadiths.length]);
+    const currentHadith = activeHadiths[hadithIndex];
 
     return (
         <FullscreenShell theme={theme.shell}>
@@ -77,7 +90,7 @@ const IqomahContent = ({ countdown, prayerName, formatCountdown, totalDuration }
                     initial={{ opacity: 0, y: -20 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.8 }}
-                    className="flex items-center justify-center gap-3 mb-4"
+                    className="flex items-center justify-center gap-3 mb-2"
                 >
                     <div className={`h-[2px] w-12 bg-gradient-to-r from-transparent to-${theme.shell.accentColor}-400/50`} />
                     <span className={`text-4xl md:text-5xl text-${theme.shell.accentColor}-400 font-bold tracking-[0.4em] uppercase opacity-80 flex items-center gap-3`}>
@@ -91,15 +104,15 @@ const IqomahContent = ({ countdown, prayerName, formatCountdown, totalDuration }
                     initial={{ opacity: 0, scale: 0.9 }}
                     animate={{ opacity: 1, scale: 1 }}
                     transition={{ delay: 0.2, duration: 1 }}
-                    className="mb-6"
+                    className="mb-1"
                 >
-                    <h1 className="text-7xl md:text-9xl font-black text-white tracking-tighter drop-shadow-2xl flex flex-wrap justify-center items-center gap-x-6 uppercase">
+                    <h1 className="text-7xl md:text-9xl font-black text-white tracking-tighter drop-shadow-2xl flex flex-wrap justify-center items-center gap-x-6 uppercase leading-none">
                         IQOMAH <span className={`bg-gradient-to-r ${theme.accent} bg-clip-text text-transparent`}>{prayerName}</span>
                     </h1>
                 </motion.div>
 
-                {/* Massive Countdown Timer */}
-                <div className="relative group perspective-1000 mb-4">
+                {/* Massive Countdown Timer (1.2x larger, tighter gap with title) */}
+                <div className="relative group perspective-1000 mb-2">
                     {/* Glass Circle Backdrop */}
                     <div className="absolute inset-0 bg-white/5 rounded-full blur-3xl scale-110 opacity-30 group-hover:opacity-50 transition-opacity duration-1000" />
 
@@ -119,10 +132,10 @@ const IqomahContent = ({ countdown, prayerName, formatCountdown, totalDuration }
                             duration: 0.5
                         }}
                         style={{ textShadow: `0 0 30px ${theme.glow}` }}
-                        className="relative flex items-center justify-center font-black leading-none tabular-nums tracking-tighter text-white"
+                        className="relative flex items-center justify-center font-black leading-[0.88] tabular-nums tracking-tighter text-white"
                     >
                         {/* THE MASSIVE TIMER WITH SPACING */}
-                        <div className="text-[20rem] md:text-[26rem] flex items-center">
+                        <div className="text-[24rem] md:text-[31.2rem] flex items-center">
                             <span>{formatCountdown(countdown).split(':')[0]}</span>
                             <span className="mx-8 md:mx-16 opacity-80">:</span>
                             <span>{formatCountdown(countdown).split(':')[1]}</span>
@@ -130,33 +143,29 @@ const IqomahContent = ({ countdown, prayerName, formatCountdown, totalDuration }
                     </motion.div>
                 </div>
 
-                {/* Premium Progress Bar */}
-                <div className="w-full max-w-8xl relative mt-2 group">
-                    {/* The Bar */}
-                    <div className="h-8 w-full bg-white/5 rounded-full overflow-hidden backdrop-blur-xl border border-white/10 p-[2px] shadow-2xl">
-                        <motion.div
-                            initial={{ width: 0 }}
-                            animate={{ width: `${progress}%` }}
-                            transition={{ duration: 1, ease: "easeOut" }}
-                            className={`h-full rounded-full relative overflow-hidden bg-gradient-to-r ${theme.accent}`}
-                        >
-                            <div className="absolute inset-0 animate-shimmer bg-gradient-to-r from-transparent via-white/20 to-transparent" />
-                        </motion.div>
-                    </div>
-
-                    {/* Decorative Dots Underneath */}
-                    <div className="flex justify-center mt-10 gap-6">
-                        {[0, 1, 2, 3, 4].map((i) => (
-                            <div
-                                key={i}
-                                className={`w-3 h-3 rounded-full transition-all duration-1000 ${i < Math.ceil((progress / 100) * 5)
-                                    ? `bg-${theme.shell.accentColor}-400 shadow-[0_0_15px_${theme.glow}] scale-125`
-                                    : 'bg-white/10'
-                                    }`}
-                                style={{ transitionDelay: `${i * 100}ms` }}
-                            />
-                        ))}
-                    </div>
+                {/* Hadith Text Underneath Countdown (hidden when Warning appears at <= 120s) */}
+                <div className="w-full max-w-7xl mt-4 min-h-[140px] flex items-center justify-center">
+                    <AnimatePresence mode="wait">
+                        {!showWarning && currentHadith && (
+                            <motion.div
+                                key={currentHadith.id || hadithIndex}
+                                initial={{ opacity: 0, y: 12 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={{ opacity: 0, y: -12 }}
+                                transition={{ duration: 0.5 }}
+                                className="w-full bg-white/5 backdrop-blur-xl border border-white/10 rounded-3xl px-8 py-6 shadow-2xl space-y-3"
+                            >
+                                <p className="text-4xl md:text-5xl text-white/90 font-medium leading-snug">
+                                    {currentHadith.translation}
+                                </p>
+                                {currentHadith.source.trim() && (
+                                    <p className={`text-lg md:text-[1.3125rem] font-bold uppercase tracking-widest bg-gradient-to-r ${theme.accent} bg-clip-text text-transparent`}>
+                                        — {currentHadith.source}
+                                    </p>
+                                )}
+                            </motion.div>
+                        )}
+                    </AnimatePresence>
                 </div>
             </div>
 

@@ -2,6 +2,8 @@ import React from 'react';
 import FullscreenShell from './FullscreenShell';
 import { FullscreenBackground } from './BackgroundDecor';
 import { useSettings, useRuntimeState } from '../../../../contexts/AppStateContext';
+import { usePrayerTime } from '../../../../contexts/PrayerTimeContext';
+import { getRamadhanNightFromHijri } from '../../../../utils/hijri';
 import { LucideIcon, BookOpen, User, Clock, Moon, Sparkles } from 'lucide-react';
 
 interface SimpleStateOverlayProps {
@@ -23,6 +25,7 @@ const SimpleStateOverlay: React.FC<SimpleStateOverlayProps> = ({
 }) => {
     const { settings } = useSettings();
     const { currentState, currentPrayer } = useRuntimeState();
+    const { prayerItems, prayerSettings } = usePrayerTime();
 
     // 1. Determine Label, Icon, Message, and Image based on state
     let label = "Pelaksanaan Sholat";
@@ -90,7 +93,14 @@ const SimpleStateOverlay: React.FC<SimpleStateOverlayProps> = ({
         message = settings.ramadhan?.ceramahMessage || "Harap Tenang dan Menyimak Ceramah";
         imageUrl = settings.media?.ceramahTarawihImage;
 
-        const malamKe = settings.ramadhan?.keuangan?.malamKe || 1;
+        const maghribTime = prayerItems.find(p => p.id === 'maghrib')?.time;
+        const nightInfo = getRamadhanNightFromHijri(
+            new Date(),
+            prayerSettings?.hijriAdjustment || 0,
+            maghribTime,
+            settings.ramadhan?.keuangan?.malamKe || 1
+        );
+        const malamKe = nightInfo.malamKe;
         const penceramah = settings.ramadhan?.petugas?.penceramah?.[malamKe]?.trim() || 'Ust. Fulan';
         officers.push({ role: 'Penceramah', name: penceramah, icon: BookOpen });
 

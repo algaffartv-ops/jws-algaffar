@@ -387,3 +387,36 @@ export const getUpcomingIslamicEvents = (
 
     return events;
 };
+
+export interface RamadhanNightInfo {
+    malamKe: number;
+    hijriYear: number;
+    isRamadhanMonth: boolean;
+}
+
+/**
+ * Resolve Malam Ramadhan (1-30) automatically from Hijri date.
+ * Islamic day advances at Maghrib; if outside Ramadhan, returns fallbackNight.
+ */
+export const getRamadhanNightFromHijri = (
+    date: Date,
+    adjustment: number = 0,
+    maghribTime?: Date,
+    fallbackNight: number = 1
+): RamadhanNightInfo => {
+    const isPastMaghrib = maghribTime ? date >= maghribTime : date.getHours() >= 18;
+    const hj = toHijri(date, adjustment + (isPastMaghrib ? 1 : 0));
+    if (hj.month === 9) {
+        return {
+            malamKe: Math.min(30, Math.max(1, hj.day)),
+            hijriYear: hj.year,
+            isRamadhanMonth: true,
+        };
+    }
+    return {
+        malamKe: Math.min(30, Math.max(1, fallbackNight || 1)),
+        hijriYear: hj.year,
+        isRamadhanMonth: false,
+    };
+};
+

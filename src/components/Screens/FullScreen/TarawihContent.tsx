@@ -9,6 +9,7 @@ import { useAppState } from '../../../contexts/AppStateContext';
 import { usePrayerTime } from '../../../contexts/PrayerTimeContext';
 import { RamadhanSettings } from '../../../types/appState';
 import { motion, AnimatePresence } from 'framer-motion';
+import { getRamadhanNightFromHijri } from '../../../utils/hijri';
 
 // Shared Shell & Logic
 import FullscreenShell, { FullscreenTheme } from './shared/FullscreenShell';
@@ -33,6 +34,20 @@ export const RAMADHAN_THEME: FullscreenTheme = {
 // ==================== SLIDE COMPONENTS ====================
 
 /**
+ * Helper: Resolve Malam Ramadhan automatically from Hijri date
+ */
+const useEffectiveRamadhanNight = (fallbackMalamKe: number) => {
+    const { prayerItems, prayerSettings } = usePrayerTime();
+    const maghribTime = prayerItems.find(p => p.id === 'maghrib')?.time;
+    return getRamadhanNightFromHijri(
+        new Date(),
+        prayerSettings?.hijriAdjustment || 0,
+        maghribTime,
+        fallbackMalamKe || 1
+    );
+};
+
+/**
  * Helper: Get formatted Ramadhan subtitle
  */
 const getRamadhanSubtitle = (malamKe: number, tahun: string | number, dateOffset: number = 0) => {
@@ -45,18 +60,23 @@ const getRamadhanSubtitle = (malamKe: number, tahun: string | number, dateOffset
 /**
  * Slide 1: Petugas Malam Ramadhan
  */
-export const RamadhanPetugasSlide = ({ settings }: { settings: RamadhanSettings }) => (
+export const RamadhanPetugasSlide = ({ settings }: { settings: RamadhanSettings }) => {
+    const nightInfo = useEffectiveRamadhanNight(settings.keuangan.malamKe);
+    const effectiveMalamKe = nightInfo.malamKe;
+    const effectiveTahun = nightInfo.isRamadhanMonth ? nightInfo.hijriYear : settings.keuangan.tahun;
+
+    return (
     <div className="flex flex-col items-center justify-center h-full px-8 animate-fade-in w-full">
         <SlideHeader
             icon={Users}
             title="Petugas Malam Ramadhan"
-            subtitle={getRamadhanSubtitle(settings.keuangan.malamKe, settings.keuangan.tahun)}
+            subtitle={getRamadhanSubtitle(effectiveMalamKe, effectiveTahun)}
             accentColor="amber"
         />
         <div className="w-full max-w-[95%] backdrop-blur-xl bg-black/30 border-2 border-white/10 rounded-3xl p-8 shadow-2xl">
             <div className="space-y-6">
                 {[
-                    { label: 'Penceramah', value: settings.petugas.penceramah[settings.keuangan.malamKe] || '-', color: 'from-violet-500 to-violet-700', borderColor: 'border-violet-300/50' },
+                    { label: 'Penceramah', value: settings.petugas.penceramah[effectiveMalamKe] || '-', color: 'from-violet-500 to-violet-700', borderColor: 'border-violet-300/50' },
                     { label: 'Imam Tarawih', value: settings.petugas.imamTarawih, color: 'from-emerald-500 to-emerald-700', borderColor: 'border-emerald-300/50' },
                     { label: 'Imam Witir', value: settings.petugas.imamWitir, color: 'from-amber-500 to-amber-700', borderColor: 'border-amber-300/50' },
                 ].map((item, i) => (
@@ -76,14 +96,16 @@ export const RamadhanPetugasSlide = ({ settings }: { settings: RamadhanSettings 
             </div>
         </div>
     </div>
-);
+    );
+};
 
 /**
  * Slide 2: Laporan Kas Ramadhan
  */
 export const RamadhanKeuanganSlide = ({ settings }: { settings: RamadhanSettings }) => {
     const { keuangan } = settings;
-    const targetMalam = Math.max(1, keuangan.malamKe - 1);
+    const nightInfo = useEffectiveRamadhanNight(keuangan.malamKe);
+    const targetMalam = Math.max(1, nightInfo.malamKe - 1);
 
     let runningSaldo = keuangan.saldoAwal;
     for (let i = 1; i < targetMalam; i++) {
@@ -153,7 +175,8 @@ export const RamadhanKeuanganSlide = ({ settings }: { settings: RamadhanSettings
  */
 export const RamadhanJadwalSlide = ({ settings }: { settings: RamadhanSettings }) => {
     const { prayerItems } = usePrayerTime();
-    const tomorrowDay = settings.keuangan.malamKe || 1;
+    const nightInfo = useEffectiveRamadhanNight(settings.keuangan.malamKe);
+    const tomorrowDay = nightInfo.malamKe || 1;
     const imsakTime = prayerItems.find(p => p.id === 'imsak')?.time;
     const maghribTime = prayerItems.find(p => p.id === 'maghrib')?.time;
 
@@ -188,7 +211,8 @@ export const RamadhanJadwalSlide = ({ settings }: { settings: RamadhanSettings }
  * Slide 5: Pembawa Ta'jil
  */
 export const RamadhanTakjilSlide = ({ settings }: { settings: RamadhanSettings }) => {
-    const tomorrowDay = settings.keuangan.malamKe || 1;
+    const nightInfo = useEffectiveRamadhanNight(settings.keuangan.malamKe);
+    const tomorrowDay = nightInfo.malamKe || 1;
     const names = (settings.takjilSchedule?.[tomorrowDay] || []).filter(n => n.trim() !== '');
     const useGrid = names.length > 7;
 
@@ -260,6 +284,8 @@ interface TarawihContentProps {
 const TarawihContent = ({ countdown, formatCountdown }: TarawihContentProps) => {
     const { settings, setActiveSlideType } = useAppState();
     const ramadhan = settings.ramadhan;
+    const nightInfo = useEffectiveRamadhanNight(ramadhan.keuangan.malamKe);
+    const effectiveMalamKe = nightInfo.malamKe;
 
     const slides = useMemo(() => {
         if (ramadhan.isLaporanAkhir) return [{ type: 'ramadhan_laporan_akhir', duration: 30 }];
@@ -267,9 +293,9 @@ const TarawihContent = ({ countdown, formatCountdown }: TarawihContentProps) => 
         const enabledSlides = allSlides
             .filter(s => s.enabled && s.showInRamadhan)
             .filter(s => {
-                if (s.type === 'ramadhan_keuangan' && ramadhan.keuangan.malamKe <= 1) return false;
+                if (s.type === 'ramadhan_keuangan' && effectiveMalamKe <= 1) return false;
                 if (s.type === 'ramadhan_takjil') {
-                    const names = (ramadhan.takjilSchedule?.[ramadhan.keuangan.malamKe || 1] || []).filter(n => n.trim() !== '');
+                    const names = (ramadhan.takjilSchedule?.[effectiveMalamKe || 1] || []).filter(n => n.trim() !== '');
                     if (names.length === 0) return false;
                 }
 
@@ -290,7 +316,7 @@ const TarawihContent = ({ countdown, formatCountdown }: TarawihContentProps) => 
             .map(s => ({ ...s, duration: s.duration || 10 }));
 
         return enabledSlides.length > 0 ? enabledSlides : [{ type: 'ramadhan_petugas', duration: 15 }];
-    }, [ramadhan, settings.slides.slides]);
+    }, [ramadhan, effectiveMalamKe, settings.slides.slides]);
 
     const { currentSlide, currentIndex } = useSlideRotation(slides as any);
     

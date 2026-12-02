@@ -296,7 +296,8 @@ export interface RamadhanSettings {
     keuangan: KeuanganRamadhan;
     takjilSchedule: TakjilSchedule; // Jadwal pembawa takjil 30 hari
     // Removed `slideDurations` and `slideEnabled` as they are handled globally
-    tarawihDuration: number;      // Durasi total mode Tarawih (menit)
+    tarawihDuration: number;      // Durasi Slide Tarawih sebelum Ceramah (menit)
+    ceramahDuration: number;      // Durasi Ceramah Ramadhan (menit)
     sholatTarawihDuration: number; // Durasi Sholat Tarawih (menit)
     totalRepeat: number;          // berapa kali ALL slides diulang DEPRECATED but kept for compatibility
     isLaporanAkhir: boolean;      // Toggle Laporan Akhir mode
@@ -324,6 +325,7 @@ export const DEFAULT_RAMADHAN_SETTINGS: RamadhanSettings = {
     takjilSchedule: {},
     // Removed `slideDurations` and `slideEnabled`
     tarawihDuration: 15, // Default 15 minutes
+    ceramahDuration: 15, // Default 15 minutes
     sholatTarawihDuration: 45, // Default 45 minutes
     totalRepeat: 2,
     isLaporanAkhir: false,
@@ -985,8 +987,43 @@ export interface CustomAudioSchedule {
     duration: number;
 }
 
+export interface IqomahHadithItem {
+    id: string;
+    translation: string;
+    source: string;
+    enabled?: boolean;
+}
+
+export const DEFAULT_IQOMAH_HADITHS: IqomahHadithItem[] = [
+    {
+        id: '1',
+        translation: '“Doa di antara adzan dan iqomah tidak akan ditolak.”',
+        source: 'HR. Abu Dawud & Tirmidzi',
+        enabled: true,
+    },
+    {
+        id: '2',
+        translation: '“Salah seorang di antara kalian senantiasa dianggap berada dalam sholat selama ia menunggu sholat.”',
+        source: 'HR. Bukhari & Muslim',
+        enabled: true,
+    },
+    {
+        id: '3',
+        translation: '“Luruskanlah shaf-shaf kalian, karena sesungguhnya meluruskan shaf termasuk kesempurnaan shalat.”',
+        source: 'HR. Bukhari & Muslim',
+        enabled: true,
+    },
+    {
+        id: '4',
+        translation: '“Luruskanlah shaf, sejajarkanlah bahu-bahu kalian, dan tutuplah celah-celah yang kosong.”',
+        source: 'HR. Abu Dawud',
+        enabled: true,
+    },
+];
+
 export interface AppStateSettings {
     prayerSettings: Record<PrayerId, PrayerStateSettings>;
+    iqomahHadiths?: IqomahHadithItem[];
     screensaver: ScreensaverSettings;
     jumat: JumatSettings;
     brand: BrandSettings;
@@ -1066,6 +1103,7 @@ export const DEFAULT_APP_STATE_SETTINGS: AppStateSettings = {
     defaultSlidesV5: true,
     onlineFinanceDefaultV1: true,
     prayerSettings: DEFAULT_PRAYER_STATE_SETTINGS,
+    iqomahHadiths: DEFAULT_IQOMAH_HADITHS,
     jumat: DEFAULT_JUMAT_SETTINGS,
     screensaver: DEFAULT_SCREENSAVER_SETTINGS,
     brand: DEFAULT_BRAND_SETTINGS,

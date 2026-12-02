@@ -103,7 +103,12 @@ const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish, onStartExit, dura
                         className="relative z-10 flex flex-col items-center gap-2 pt-2"
                     >
                         {/* Elegant Bismillah Calligraphy Typography */}
-                        <div className="text-xl sm:text-2xl md:text-3xl font-serif tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-yellow-100 to-amber-300 drop-shadow-[0_2px_10px_rgba(234,179,8,0.3)]">
+                        <div
+                            dir="rtl"
+                            lang="ar"
+                            className="text-2xl sm:text-[1.8rem] md:text-4xl font-bold tracking-normal leading-[2.1] py-2 px-4 text-amber-200 drop-shadow-[0_2px_12px_rgba(234,179,8,0.35)]"
+                            style={{ fontFamily: "'Traditional Arabic', 'Amiri', 'Scheherazade New', 'Lateef', serif" }}
+                        >
                             بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
                         </div>
                     </motion.div>
@@ -183,7 +188,7 @@ const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish, onStartExit, dura
                             </motion.div>
 
                             {/* Tagline */}
-                            <p className="text-xs sm:text-sm md:text-base font-medium tracking-[0.3em] uppercase text-emerald-200/90 font-sans">
+                            <p className="text-lg sm:text-[1.3125rem] md:text-2xl font-medium tracking-[0.25em] uppercase text-emerald-200/90 font-sans">
                                 Sistem Informasi & Jadwal Waktu Sholat
                             </p>
                         </motion.div>

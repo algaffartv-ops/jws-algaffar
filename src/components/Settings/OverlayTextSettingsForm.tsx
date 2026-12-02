@@ -72,48 +72,6 @@ const OverlayTextSettingsForm = () => {
                 </button>
             </div>
 
-            {/* Posisi 4 Sudut Overlay & Preview Posisi QR Otomatis (alGaffar_tv Parity) */}
-            <div className="bg-[var(--color-bg-secondary)] p-5 rounded-2xl border border-[var(--color-border)] space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div>
-                        <h4 className="text-sm font-bold text-[var(--color-text-primary)]">
-                            Posisi Overlay pada Slideshow (Anti-Tumpuk dengan QR)
-                        </h4>
-                        <p className="text-xs text-[var(--color-text-secondary)]">
-                            Kartu QR Infaq / Kas Online otomatis berpindah ke sisi berlawanan agar tidak saling menutupi.
-                        </p>
-                    </div>
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                    {(
-                        [
-                            { id: 'bottom-left', label: 'Kiri Bawah', qrSide: 'QR di Kanan' },
-                            { id: 'bottom-right', label: 'Kanan Bawah', qrSide: 'QR di Kiri' },
-                            { id: 'top-left', label: 'Kiri Atas', qrSide: 'QR di Kanan' },
-                            { id: 'top-right', label: 'Kanan Atas', qrSide: 'QR di Kiri' },
-                        ] as const
-                    ).map((opt) => {
-                        const active = (settings.overlayPosition || 'bottom-left') === opt.id;
-                        return (
-                            <button
-                                key={opt.id}
-                                type="button"
-                                onClick={() => setSettings({ ...settings, overlayPosition: opt.id })}
-                                className={`p-3 rounded-xl border text-left transition-all ${
-                                    active
-                                        ? 'border-[var(--color-accent)] bg-[var(--color-accent)]/15 text-[var(--color-text-primary)]'
-                                        : 'border-[var(--color-border)] bg-[var(--color-bg-primary)] text-[var(--color-text-secondary)] hover:border-[var(--color-accent)]/50'
-                                }`}
-                            >
-                                <div className="text-xs font-extrabold">{opt.label}</div>
-                                <div className="text-[10px] opacity-70 mt-0.5">{opt.qrSide}</div>
-                            </button>
-                        );
-                    })}
-                </div>
-            </div>
-
             <div className="space-y-3">
                 {items.length === 0 ? (
                     <div className="text-center py-12 bg-[var(--color-bg-secondary)]/50 rounded-xl border border-dashed border-[var(--color-border)]">

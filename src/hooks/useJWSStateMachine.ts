@@ -178,6 +178,8 @@ export const useJWSStateMachine = ({
         // Handle states that don't strictly require a prayerId
         if (state === 'tarawih') {
             setCountdownSync((settings.ramadhan?.tarawihDuration || 15) * 60);
+        } else if (state === 'ceramah_tarawih') {
+            setCountdownSync(((settings.ramadhan?.ceramahDuration ?? 15) || 15) * 60);
         } else if (state === 'sholat_tarawih') {
             setCountdownSync((settings.ramadhan?.sholatTarawihDuration || 45) * 60);
         } else if (state === 'idul_fitri_standby') {

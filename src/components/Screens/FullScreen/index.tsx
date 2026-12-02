@@ -108,7 +108,7 @@ export const FULLSCREEN_STATES = [
     'tartil', 'tarhim',
     'adzan', 'doa_adzan', 'menunggu_iqomah', 'pelaksanaan_sholat',
     'waktu_jumat', 'khutbah', 'pelaksanaan_jumat',
-    'tarawih', 'sholat_tarawih',
+    'tarawih', 'ceramah_tarawih', 'sholat_tarawih',
     'idul_fitri', 'sholat_idul_fitri', 'khutbah_idul_fitri',
     'idul_adha', 'sholat_idul_adha', 'khutbah_idul_adha',
     'info_qurban', 'standby_slideshow', 'live', 'masjid_qr', 'finance_qr', 'jumat_qr', 'online_finance'
@@ -160,7 +160,7 @@ const FullScreen = ({ onOpenSettings }: { onOpenSettings: () => void }) => {
                 return <DoaAdzanContent countdown={countdown} formatCountdown={formatCountdown} />;
             case 'menunggu_iqomah':
                 const iqomahDuration = currentPrayer ? (settings.prayerSettings[currentPrayer]?.iqomahDuration || 0) * 60 : 0;
-                return <IqomahContent {...contentProps} totalDuration={iqomahDuration} />;
+                return <IqomahContent {...contentProps} totalDuration={iqomahDuration} hadiths={settings.iqomahHadiths} />;
             case 'pelaksanaan_sholat':
             case 'khutbah':
             case 'pelaksanaan_jumat':

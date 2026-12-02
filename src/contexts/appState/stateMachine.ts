@@ -70,7 +70,21 @@ export const processStateMachine = (ctx: StateMachineContext): StateMachineResul
     if (countdown <= 0 && COUNTDOWN_STATES.includes(currentState)) {
         // Handle transitions for any countdown state that reached 0 but wasn't handled in core
         switch (currentState) {
-            case 'tarawih':
+            case 'tarawih': {
+                const ceramahDur = settings.ramadhan.ceramahDuration ?? 15;
+                if (ceramahDur > 0) {
+                    return {
+                        newState: 'ceramah_tarawih',
+                        newCountdown: ceramahDur * 60,
+                        shouldTransition: true
+                    };
+                }
+                return {
+                    newState: 'sholat_tarawih',
+                    newCountdown: (settings.ramadhan.sholatTarawihDuration || 45) * 60,
+                    shouldTransition: true
+                };
+            }
             case 'ceramah_tarawih':
                 return {
                     newState: 'sholat_tarawih',

@@ -179,6 +179,7 @@ export const getCurrentActivePrayer = (
             } else if (prayerId === 'isha' && settings.ramadhan?.isRamadhan) {
                 // Add Tarawih durations to Isha's active window
                 windowEndOffset += (settings.ramadhan.tarawihDuration || 15) +
+                    (settings.ramadhan.ceramahDuration ?? 15) +
                     (settings.ramadhan.sholatTarawihDuration || 45);
             }
 
