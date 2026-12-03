@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-relaunch-after-update"
+description = "Enables clean process termination and delayed relaunch after OTA update so ports 1421 and 1430 are released first."
+commands.allow = ["relaunch_after_update"]

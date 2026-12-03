@@ -13,13 +13,15 @@
 import { useState, useEffect, useMemo, useRef, memo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useRuntimeState, useSettings } from '../../../contexts/AppStateContext';
-import { usePrayerTimeData, usePrayerTimeTicker } from '../../../contexts/PrayerTimeContext';
-import { getPrayerAssetPath, getAssetFileUrl, getCachedAssetFileUrl, loadFallbackBlobUrl } from '../../../utils/assetManager';
-import { getPrayerLabelWithFriday } from '../../../constants';
-import { ArtisticClock, ClockStyle } from '../../Utils/ArtisticClocks';
+import { usePrayerTimeData } from '../../../contexts/PrayerTimeContext';
+import { getPrayerAssetPath } from '../../../utils/assetManager';
+import ClockHeader from '../Header/ClockHeader';
 import AudioVisualizer from '../Main/Slide/AudioVisualizer';
 import PrayerTimesList from '../PrayerTimes/PrayerTimesList';
 import { useAdaptiveClockShift } from '../../../hooks/useAdaptiveClockShift';
+import { useResolvedAssetUrl } from '../../../hooks/useResolvedAssetUrl';
+import { FloatingParticles, GlowingOrb } from './shared/AmbientParticles';
+import NextPrayerCard from '../Shared/NextPrayerCard';
 
 const PRAYER_LABELS: Record<string, string> = {
     fajr: 'Subuh',
@@ -27,93 +29,6 @@ const PRAYER_LABELS: Record<string, string> = {
     asr: 'Ashar',
     maghrib: 'Maghrib',
     isha: 'Isya',
-};
-
-// ─── Floating Particles ───────────────────────────
-const FloatingParticles = memo(({ color = 'var(--color-accent)' }: { color?: string }) => {
-    const particles = useMemo(() => Array.from({ length: 8 }, (_, i) => ({
-        id: i,
-        left: `${Math.random() * 100}%`,
-        duration: 6 + Math.random() * 8,
-        delay: Math.random() * 5,
-        size: 1.5 + Math.random() * 4,
-    })), []);
-
-    return (
-        <div className="absolute inset-0 overflow-hidden pointer-events-none z-10">
-            {particles.map((p) => (
-                <div
-                    key={p.id}
-                    className="absolute rounded-full animate-particle"
-                    style={{
-                        left: p.left,
-                        bottom: 0,
-                        width: p.size,
-                        height: p.size,
-                        backgroundColor: color,
-                        '--particle-duration': `${p.duration}s`,
-                        '--particle-delay': `${p.delay}s`,
-                        opacity: 0.6,
-                    } as React.CSSProperties}
-                />
-            ))}
-        </div>
-    );
-});
-
-// ─── Glowing Orb (Tarhim only) ───────────────────
-const GlowingOrb = memo(() => (
-    <div className="absolute inset-0 overflow-hidden pointer-events-none z-5">
-        <div
-            className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[60%] h-[40%] rounded-full opacity-60"
-            style={{
-                background: 'radial-gradient(ellipse at center, rgba(251, 191, 36, 0.15) 0%, transparent 70%)',
-            }}
-        />
-    </div>
-));
-
-// ─── Isolated Clock Wrapper (1s ticker isolated here) ───
-const TartilClock = ({ style }: { style: ClockStyle }) => {
-    const { now } = usePrayerTimeTicker();
-    return (
-        <ArtisticClock
-            now={now}
-            style={style}
-            variant="header"
-        />
-    );
-};
-
-// ─── Compact Next Prayer (top-right) ─────────────
-const CompactNextPrayer = () => {
-    const { settings } = useSettings();
-    const { nextPrayer } = usePrayerTimeData();
-    const { countdown, now } = usePrayerTimeTicker();
-    const isJumatEnabled = settings.jumat?.enabled ?? true;
-
-    if (!nextPrayer) return null;
-
-    const prayerLabel = getPrayerLabelWithFriday(nextPrayer.name, now, isJumatEnabled);
-
-    return (
-        <div className="flex flex-col items-end">
-            <div className="flex items-baseline gap-6">
-                <p className="text-fluid-xl font-bold uppercase tracking-[0.3em] text-white/50 leading-none">
-                    Menuju
-                </p>
-                <span className="text-fluid-3xl font-black text-[var(--color-accent)] uppercase tracking-wider drop-shadow-lg leading-none">
-                    {prayerLabel}
-                </span>
-            </div>
-            <div
-                className="text-9xl font-black tabular-nums text-white tracking-tighter drop-shadow-2xl leading-none mt-2"
-                style={{ fontSize: 'calc(var(--fs-5xl) * 1.5)' }}
-            >
-                {countdown || '--:--:--'}
-            </div>
-        </div>
-    );
 };
 
 // ─── Video Background Component ───────────────────
@@ -125,39 +40,8 @@ interface VideoBackgroundProps {
 }
 
 const TartilTarhimVideoBackground = memo(({ src, category, scaleMode = 'cover', volume }: VideoBackgroundProps) => {
-    const [videoUrl, setVideoUrl] = useState<string | null>(() => getCachedAssetFileUrl('video', category, src));
+    const { url: videoUrl, handleError } = useResolvedAssetUrl('video', category, src);
     const videoRef = useRef<HTMLVideoElement>(null);
-    const hasTriedFallbackRef = useRef(false);
-
-    useEffect(() => {
-        hasTriedFallbackRef.current = false;
-        let isMounted = true;
-        const load = async () => {
-            if (!src) return;
-            if (src.startsWith('http') || src.startsWith('file:') || src.startsWith('asset:') || src.startsWith('blob:')) {
-                if (isMounted) setVideoUrl(src);
-                return;
-            }
-            try {
-                const fileUrl = await getAssetFileUrl('video', category, src);
-                if (isMounted) setVideoUrl(fileUrl);
-            } catch (err) {
-                console.error(`Failed to get asset url for ${category} video:`, err);
-            }
-        };
-        load();
-        return () => { isMounted = false; };
-    }, [src, category]);
-
-    // Cleanup blob URLs on unmount / URL change
-    useEffect(() => {
-        const curr = videoUrl;
-        return () => {
-            if (curr?.startsWith('blob:')) {
-                URL.revokeObjectURL(curr);
-            }
-        };
-    }, [videoUrl]);
 
     // Set volume and play
     useEffect(() => {
@@ -185,16 +69,6 @@ const TartilTarhimVideoBackground = memo(({ src, category, scaleMode = 'cover', 
             }
         };
     }, []);
-
-    const handleError = async () => {
-        if (hasTriedFallbackRef.current || !src || src.startsWith('http') || src.startsWith('blob:') || videoUrl?.startsWith('blob:')) {
-            setVideoUrl(null);
-            return;
-        }
-        hasTriedFallbackRef.current = true;
-        const blobUrl = await loadFallbackBlobUrl('video', category, src);
-        setVideoUrl(blobUrl);
-    };
 
     if (!videoUrl) return null;
 
@@ -364,7 +238,7 @@ const TartilTarhimFullscreen = ({ variant }: TartilTarhimFullscreenProps) => {
                                 animate={{ opacity: 1, y: 0 }}
                                 transition={{ delay: 0.3, duration: 0.8 }}
                             >
-                                <TartilClock style={settings.clockStyle || 'classic'} />
+                                <ClockHeader />
                             </motion.div>
                         </div>
                     </div>
@@ -376,7 +250,7 @@ const TartilTarhimFullscreen = ({ variant }: TartilTarhimFullscreenProps) => {
                             animate={{ opacity: 1, x: 0 }}
                             transition={{ delay: 0.5, duration: 0.6 }}
                         >
-                            <CompactNextPrayer />
+                            <NextPrayerCard variant="compact" />
                         </motion.div>
                     </div>
                 </div>

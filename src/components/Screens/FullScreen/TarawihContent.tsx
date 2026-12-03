@@ -1,18 +1,18 @@
 /**
  * TarawihContent - Fullscreen Ramadhan Slideshow
- * Refactored to use modular FullscreenShell and shared components.
+ * Refactored to use modular FullscreenSlideshowPlayer and shared slide molecules.
  */
 
-import { useMemo, useEffect } from 'react';
-import { Moon, Users, Wallet, Clock, UtensilsCrossed, User } from 'lucide-react';
+import { useMemo } from 'react';
+import { Moon, Wallet, Clock, UtensilsCrossed } from 'lucide-react';
 import { useAppState } from '../../../contexts/AppStateContext';
 import { usePrayerTime } from '../../../contexts/PrayerTimeContext';
-import { RamadhanSettings } from '../../../types/appState';
-import { motion, AnimatePresence } from 'framer-motion';
+import { RamadhanSettings, resolveFullscreenHudGroup } from '../../../types/appState';
 import { getRamadhanNightFromHijri } from '../../../utils/hijri';
+import { isSlideWithinResolutionLimit } from '../../../utils/slideFilter';
 
 // Shared Shell & Logic
-import FullscreenShell, { FullscreenTheme } from './shared/FullscreenShell';
+import { FullscreenTheme } from './shared/FullscreenShell';
 import { FullscreenBackground } from './shared/BackgroundDecor';
 import SlideHeader from './shared/SlideHeader';
 import InfoImageSlide from './shared/InfoImageSlide';
@@ -21,7 +21,9 @@ import InfaqQrSlide from './shared/InfaqQrSlide';
 import FinanceQrSlide from './shared/FinanceQrSlide';
 import BigAnalogClock from '../Shared/BigAnalogClock';
 import WelcomeMasjidSlide from '../Shared/WelcomeMasjidSlide';
-import useSlideRotation from '../../../hooks/useSlideRotation';
+import FullscreenSlideshowPlayer from './shared/FullscreenSlideshowPlayer';
+import OfficerListSlide from './shared/OfficerListSlide';
+import RamadhanSummarySlide from './shared/RamadhanSummarySlide';
 
 // ==================== THEME ====================
 
@@ -66,36 +68,16 @@ export const RamadhanPetugasSlide = ({ settings }: { settings: RamadhanSettings 
     const effectiveTahun = nightInfo.isRamadhanMonth ? nightInfo.hijriYear : settings.keuangan.tahun;
 
     return (
-    <div className="flex flex-col items-center justify-center h-full px-8 animate-fade-in w-full">
-        <SlideHeader
-            icon={Users}
+        <OfficerListSlide
             title="Petugas Malam Ramadhan"
             subtitle={getRamadhanSubtitle(effectiveMalamKe, effectiveTahun)}
             accentColor="amber"
+            officers={[
+                { label: 'Penceramah', value: settings.petugas.penceramah[effectiveMalamKe] || '-', color: 'from-violet-500 to-violet-700', borderColor: 'border-violet-300/50' },
+                { label: 'Imam Tarawih', value: settings.petugas.imamTarawih, color: 'from-emerald-500 to-emerald-700', borderColor: 'border-emerald-300/50' },
+                { label: 'Imam Witir', value: settings.petugas.imamWitir, color: 'from-amber-500 to-amber-700', borderColor: 'border-amber-300/50' },
+            ]}
         />
-        <div className="w-full max-w-[95%] backdrop-blur-xl bg-black/30 border-2 border-white/10 rounded-3xl p-8 shadow-2xl">
-            <div className="space-y-6">
-                {[
-                    { label: 'Penceramah', value: settings.petugas.penceramah[effectiveMalamKe] || '-', color: 'from-violet-500 to-violet-700', borderColor: 'border-violet-300/50' },
-                    { label: 'Imam Tarawih', value: settings.petugas.imamTarawih, color: 'from-emerald-500 to-emerald-700', borderColor: 'border-emerald-300/50' },
-                    { label: 'Imam Witir', value: settings.petugas.imamWitir, color: 'from-amber-500 to-amber-700', borderColor: 'border-amber-300/50' },
-                ].map((item, i) => (
-                    <div key={i} className={`relative overflow-hidden flex items-center justify-between p-8 bg-gradient-to-br ${item.color} rounded-3xl border-2 ${item.borderColor} shadow-xl group hover:scale-[1.01] transition-all duration-300`}>
-                        <div className="absolute top-0 right-0 w-48 h-48 bg-white/10 rounded-full -translate-y-1/2 translate-x-1/2" />
-                        <div className="relative z-10 flex items-center gap-8 w-1/3 flex-shrink-0">
-                            <div className="p-4 rounded-2xl bg-white/20">
-                                <User className="w-10 h-10 text-white" />
-                            </div>
-                            <span className="text-4xl text-white font-black uppercase tracking-wider">{item.label}</span>
-                        </div>
-                        <div className="relative z-10 flex-1 text-right ml-8">
-                            <span className="text-5xl xl:text-6xl font-roboto font-bold text-white drop-shadow-lg leading-tight line-clamp-2">{item.value}</span>
-                        </div>
-                    </div>
-                ))}
-            </div>
-        </div>
-    </div>
     );
 };
 
@@ -206,7 +188,6 @@ export const RamadhanJadwalSlide = ({ settings }: { settings: RamadhanSettings }
     );
 };
 
-
 /**
  * Slide 5: Pembawa Ta'jil
  */
@@ -238,111 +219,68 @@ export const RamadhanTakjilSlide = ({ settings }: { settings: RamadhanSettings }
 /**
  * Slide 6: Laporan Akhir Ramadhan
  */
-export const RamadhanLaporanAkhirSlide = ({ settings }: { settings: RamadhanSettings }) => {
-    const { keuangan } = settings;
-    let totalMasuk = 0;
-    let totalKeluar = 0;
-
-    if (keuangan.records) {
-        Object.values(keuangan.records).forEach(rec => {
-            totalMasuk += (rec.penerimaanPria + rec.penerimaanWanita);
-            totalKeluar += rec.pengeluaran;
-        });
-    }
-
-    const finalBalance = keuangan.saldoAwal + totalMasuk - totalKeluar;
-    const formatRp = (val: number) => `Rp ${val.toLocaleString('id-ID')}`;
-
-    return (
-        <div className="flex flex-col items-center justify-center h-full px-8 animate-fade-in w-full">
-            <SlideHeader icon={Wallet} title="Laporan Kas Akhir Ramadhan" subtitle={`${keuangan.tahun} Hijriah`} accentColor="amber" />
-            <div className="w-full max-w-[95%] grid grid-cols-2 gap-8">
-                <div className="bg-emerald-900/40 border border-emerald-500/40 rounded-[40px] p-12 flex flex-col items-center justify-center shadow-2xl">
-                    <span className="text-3xl text-emerald-200 font-bold mb-4 uppercase">Total Pemasukan</span>
-                    <span className="text-7xl font-mono font-black text-white">{formatRp(totalMasuk)}</span>
-                </div>
-                <div className="bg-red-900/40 border border-red-500/40 rounded-[40px] p-12 flex flex-col items-center justify-center shadow-2xl">
-                    <span className="text-3xl text-red-200 font-bold mb-4 uppercase">Total Pengeluaran</span>
-                    <span className="text-7xl font-mono font-black text-white">{formatRp(totalKeluar)}</span>
-                </div>
-                <div className="col-span-2 bg-amber-900/40 border-2 border-amber-500/50 rounded-[40px] p-12 flex items-center justify-between shadow-2xl mt-4">
-                    <span className="text-5xl text-amber-100 font-black uppercase">Saldo Akhir</span>
-                    <span className="text-[8rem] font-mono font-black text-amber-400 drop-shadow-lg">{formatRp(finalBalance)}</span>
-                </div>
-            </div>
-        </div>
-    );
-};
+export const RamadhanLaporanAkhirSlide = ({ settings }: { settings: RamadhanSettings }) => (
+    <RamadhanSummarySlide ramadhan={settings} accentTheme="amber" />
+);
 
 // ==================== MAIN COMPONENT ====================
 
 interface TarawihContentProps {
     countdown: number;
     formatCountdown: (seconds: number) => string;
+    onOpenSettings?: () => void;
+    onOpenQuickAccess?: () => void;
 }
 
-const TarawihContent = ({ countdown, formatCountdown }: TarawihContentProps) => {
-    const { settings, setActiveSlideType } = useAppState();
+const TarawihContent = ({
+    countdown,
+    formatCountdown,
+    onOpenSettings,
+    onOpenQuickAccess,
+}: TarawihContentProps) => {
+    const { settings } = useAppState();
     const ramadhan = settings.ramadhan;
     const nightInfo = useEffectiveRamadhanNight(ramadhan.keuangan.malamKe);
     const effectiveMalamKe = nightInfo.malamKe;
 
+    const hudGroup = useMemo(
+        () => resolveFullscreenHudGroup(settings.slideshowGroups, 'tarawih'),
+        [settings.slideshowGroups]
+    );
+
     const slides = useMemo(() => {
         if (ramadhan.isLaporanAkhir) return [{ type: 'ramadhan_laporan_akhir', duration: 30 }];
         const allSlides = settings.slides.slides || [];
+        const maxRes = settings.slides.maxVideoResolution || '1080p';
+        const useGroupSlides = Boolean(hudGroup && hudGroup.slideIds.length > 0);
         const enabledSlides = allSlides
-            .filter(s => s.enabled && s.showInRamadhan)
+            .filter(s => {
+                if (!s.enabled) return false;
+                if (useGroupSlides) return hudGroup!.slideIds.includes(s.id);
+                return Boolean(s.showInRamadhan);
+            })
             .filter(s => {
                 if (s.type === 'ramadhan_keuangan' && effectiveMalamKe <= 1) return false;
                 if (s.type === 'ramadhan_takjil') {
                     const names = (ramadhan.takjilSchedule?.[effectiveMalamKe || 1] || []).filter(n => n.trim() !== '');
                     if (names.length === 0) return false;
                 }
-
-                // RESOLUTION FILTER
-                if ((s.type === 'video' || s.type === 'image') && s.resolution) {
-                    const limit = settings.slides.maxVideoResolution || '1080p';
-                    if (limit !== 'unlimited') {
-                        const maxH = limit === '720p' ? 720 : limit === '1080p' ? 1080 : 2160;
-                        const maxW = limit === '720p' ? 1280 : limit === '1080p' ? 1920 : 3840;
-                        if (s.resolution.height > maxH * 1.1 || s.resolution.width > maxW * 1.1) {
-                            return false; 
-                        }
-                    }
-                }
-
+                if (!isSlideWithinResolutionLimit(s, maxRes)) return false;
                 return true;
             })
             .map(s => ({ ...s, duration: s.duration || 10 }));
 
         return enabledSlides.length > 0 ? enabledSlides : [{ type: 'ramadhan_petugas', duration: 15 }];
-    }, [ramadhan, effectiveMalamKe, settings.slides.slides]);
+    }, [ramadhan, effectiveMalamKe, settings.slides.slides, settings.slides.maxVideoResolution, hudGroup]);
 
-    const { currentSlide, currentIndex } = useSlideRotation(slides as any);
-    
-    // Sync active slide type to global state (e.g. to suppress conflicting QR overlay)
-    useEffect(() => {
-        if (currentSlide) {
-            setActiveSlideType((currentSlide as any).type);
-        } else {
-            setActiveSlideType(null);
-        }
-        return () => {
-            setActiveSlideType(null);
-        };
-    }, [currentSlide, setActiveSlideType]);
-
-    // Determine the appropriate background (CCTV or Image)
     const background = useMemo<FullscreenBackground>(() => {
-        const { media } = settings;
-        let fallbackImage = media.ceramahTarawihImage || '';
+        const fallbackImage = settings.media.ceramahTarawihImage || '';
         if (fallbackImage) return { type: 'image', url: fallbackImage };
         return null;
     }, [settings.media]);
 
-    const renderSlideContent = () => {
-        if (!currentSlide) return null;
-        switch (currentSlide.type) {
+    const renderSlideContent = (slide: any) => {
+        switch (slide.type) {
             case 'ramadhan_petugas': return <RamadhanPetugasSlide settings={ramadhan} />;
             case 'ramadhan_keuangan': return <RamadhanKeuanganSlide settings={ramadhan} />;
             case 'ramadhan_jadwal': return <RamadhanJadwalSlide settings={ramadhan} />;
@@ -352,39 +290,27 @@ const TarawihContent = ({ countdown, formatCountdown }: TarawihContentProps) => 
             case 'qr_infaq': return <InfaqQrSlide />;
             case 'qr_finance': return <FinanceQrSlide />;
             case 'analog_clock': return <BigAnalogClock />;
-            case 'welcome': return <WelcomeMasjidSlide slide={currentSlide} />;
-            default: return <InfoImageSlide slide={currentSlide} />;
+            case 'welcome': return <WelcomeMasjidSlide slide={slide} />;
+            default: return <InfoImageSlide slide={slide} />;
         }
     };
 
     return (
-        <FullscreenShell
+        <FullscreenSlideshowPlayer
+            slides={slides}
             theme={RAMADHAN_THEME}
             background={background}
             countdown={countdown}
             formatCountdown={formatCountdown}
+            countdownLabel="Waktu Tarawih"
             countdownIcon={Moon}
             countdownVariant="bottom-right"
             showProgress={false}
-            totalSlides={slides.length}
-            currentSlideIndex={currentIndex}
-        >
-            <div className={`w-full h-full relative overflow-hidden flex items-center justify-center ${['image', 'video', 'text', 'live', 'online_finance', 'qr_infaq', 'qr_finance', 'analog_clock', 'welcome'].includes(currentSlide?.type || '') ? '' : 'p-4'
-                }`}>
-                <AnimatePresence initial={false}>
-                    <motion.div
-                        key={currentIndex}
-                        initial={{ opacity: 0, scale: 1.02 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        exit={{ opacity: 0, scale: 0.99 }}
-                        transition={{ duration: 1.2, ease: [0.22, 1, 0.36, 1] }}
-                        className="absolute inset-0 w-full h-full flex items-center justify-center"
-                    >
-                        {renderSlideContent()}
-                    </motion.div>
-                </AnimatePresence>
-            </div>
-        </FullscreenShell>
+            hudGroup={hudGroup}
+            onOpenSettings={onOpenSettings}
+            onOpenQuickAccess={onOpenQuickAccess}
+            renderSlide={(slide) => renderSlideContent(slide)}
+        />
     );
 };
 

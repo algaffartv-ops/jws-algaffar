@@ -7,7 +7,7 @@ interface SplashScreenProps {
     duration?: number;
 }
 
-const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish, onStartExit, duration = 4200 }) => {
+const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish, onStartExit, duration = 10000 }) => {
     const [isVisible, setIsVisible] = useState(true);
 
     const onFinishRef = useRef(onFinish);
@@ -193,6 +193,23 @@ const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish, onStartExit, dura
                             </p>
                         </motion.div>
                     </div>
+
+                    {/* =========================================================================
+                        4. BOTTOM-CENTER PERMANENT CREDIT
+                    ========================================================================= */}
+                    <motion.div
+                        data-testid="splash-credit"
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.9, delay: 0.65, ease: [0.16, 1, 0.3, 1] }}
+                        className="relative z-10 flex items-center justify-center gap-3 pb-1 text-center"
+                    >
+                        <span className="h-[1px] w-8 sm:w-12 bg-gradient-to-r from-transparent to-amber-300/40" />
+                        <span className="text-sm sm:text-base md:text-lg font-medium tracking-[0.18em] text-amber-200/75 drop-shadow-[0_2px_10px_rgba(212,175,55,0.25)] font-sans">
+                            by @roesch-alGaffar
+                        </span>
+                        <span className="h-[1px] w-8 sm:w-12 bg-gradient-to-l from-transparent to-amber-300/40" />
+                    </motion.div>
                 </motion.div>
             )}
         </AnimatePresence>

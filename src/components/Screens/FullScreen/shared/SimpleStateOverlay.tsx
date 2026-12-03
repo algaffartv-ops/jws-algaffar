@@ -148,7 +148,7 @@ const SimpleStateOverlay: React.FC<SimpleStateOverlayProps> = ({
     const theme = {
         gradient: 'bg-gradient-to-br from-gray-950 via-slate-900 to-black',
         blurColors: ['bg-emerald-500/10', 'bg-teal-500/10'],
-        accentColor: '#10b981'
+        accentColor: 'emerald'
     };
 
     const background: FullscreenBackground = imageUrl ? { type: 'image', url: imageUrl } : null;

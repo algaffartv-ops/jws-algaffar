@@ -1,11 +1,11 @@
 import React, { useMemo } from 'react';
-import QRCode from 'react-qr-code';
 import { useAppState } from '../../../../contexts/AppStateContext';
 import { generateJumatFinanceQrPayload } from '../../../../utils/jumatFinanceQr';
 import { Wallet, Smartphone, WifiOff, ExternalLink, ArrowUpCircle, ArrowDownCircle, History } from 'lucide-react';
 import { motion } from 'framer-motion';
 import IslamicPatternBg from '../../../Utils/IslamicPatternBg';
 import { extractBankDetails } from '../../../../utils/bankDetails';
+import { NeonQrFrame } from '../../Shared/NeonQrFrame';
 
 interface JumatQrSlideProps {
     date?: string;
@@ -55,46 +55,7 @@ const JumatQrSlide: React.FC<JumatQrSlideProps> = ({ date, isSmall = false }) =>
 
                 {/* Left Column: QR Code with Neon Viewfinder Bracket Frame */}
                 <div className="relative flex flex-col items-center gap-4 flex-shrink-0 z-10">
-                    <div className={`relative bg-[#0c1a2e]/90 shadow-[0_0_40px_rgba(34,211,238,0.45)] flex items-center justify-center ${
-                        isSmall
-                            ? 'p-4 rounded-2xl border-2 border-cyan-400/70'
-                            : 'p-8 rounded-[2.5rem] border-[3px] border-cyan-400/80'
-                    }`}>
-                        {/* 4 Corner Neon Brackets */}
-                        <div className={`absolute border-cyan-300 shadow-[0_0_10px_#22d3ee] ${
-                            isSmall
-                                ? 'top-2 left-2 w-5 h-5 border-t-[2.5px] border-l-[2.5px] rounded-lg'
-                                : 'top-3 left-3 w-9 h-9 border-t-[4px] border-l-[4px] rounded-2xl'
-                        }`} />
-                        <div className={`absolute border-cyan-300 shadow-[0_0_10px_#22d3ee] ${
-                            isSmall
-                                ? 'top-2 right-2 w-5 h-5 border-t-[2.5px] border-r-[2.5px] rounded-lg'
-                                : 'top-3 right-3 w-9 h-9 border-t-[4px] border-r-[4px] rounded-2xl'
-                        }`} />
-                        <div className={`absolute border-cyan-300 shadow-[0_0_10px_#22d3ee] ${
-                            isSmall
-                                ? 'bottom-2 left-2 w-5 h-5 border-b-[2.5px] border-l-[2.5px] rounded-lg'
-                                : 'bottom-3 left-3 w-9 h-9 border-b-[4px] border-l-[4px] rounded-2xl'
-                        }`} />
-                        <div className={`absolute border-cyan-300 shadow-[0_0_10px_#22d3ee] ${
-                            isSmall
-                                ? 'bottom-2 right-2 w-5 h-5 border-b-[2.5px] border-r-[2.5px] rounded-lg'
-                                : 'bottom-3 right-3 w-9 h-9 border-b-[4px] border-r-[4px] rounded-2xl'
-                        }`} />
-
-                        {/* White QR Plaque */}
-                        <div className={`bg-white shadow-xl flex items-center justify-center ${
-                            isSmall ? 'p-2.5 rounded-xl' : 'p-5 rounded-3xl'
-                        }`}>
-                            <QRCode
-                                value={payload}
-                                size={isSmall ? 260 : 480}
-                                viewBox="0 0 256 256"
-                                style={{ height: "auto", maxWidth: "100%", width: isSmall ? "220px" : "460px" }}
-                                level="M"
-                            />
-                        </div>
-                    </div>
+                    <NeonQrFrame value={payload} isSmall={isSmall} level="M" />
 
                     {/* Offline / Online Pill Badge */}
                     <div className={`flex items-center rounded-full bg-cyan-950/60 backdrop-blur-xl border border-cyan-400/40 text-cyan-300 font-black uppercase tracking-wider shadow-md ${

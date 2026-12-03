@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
-import QRCode from 'react-qr-code';
 import {
     Settings,
     QrCode,
@@ -16,11 +15,12 @@ import {
     Smartphone,
     X,
     ArrowLeft,
-    CheckCircle2,
 } from 'lucide-react';
 import { AppState } from '../../types/appState';
 import { useAppState } from '../../contexts/AppStateContext';
 import { useAuth } from '../../contexts/AuthContext';
+import { ModalShell } from '../ui';
+import { RemotePairingQrPanel } from '../Settings/Shared/RemotePairingQrPanel';
 
 interface QuickAccessHubProps {
     isOpen: boolean;
@@ -83,8 +83,6 @@ const QuickAccessHub = ({
     }, [isOpen, subOverlay, onClose]);
 
     if (!isOpen) return null;
-
-    const remoteUrl = `http://${localIp}:1421/remote${remoteToken ? `?token=${encodeURIComponent(remoteToken)}` : ''}`;
 
     const handleToggleRelay = async (pin: number) => {
         const nextStatus = !relayStates[pin];
@@ -229,7 +227,7 @@ const QuickAccessHub = ({
     ];
 
     return (
-        <div className="fixed inset-0 z-[10002] bg-slate-950/90 backdrop-blur-xl flex items-center justify-center p-6">
+        <ModalShell bare zTier="critical" ariaLabel="Menu Cepat JWS" backdropClassName="bg-slate-950/90 backdrop-blur-xl p-6">
             <div className="w-full max-w-6xl bg-slate-900/95 border border-white/10 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
                 {/* Header */}
                 <div className="flex items-center justify-between px-8 py-5 border-b border-white/10 bg-slate-950/60">
@@ -291,23 +289,11 @@ const QuickAccessHub = ({
                     )}
 
                     {subOverlay === 'remote_qr' && (
-                        <div className="flex flex-col md:flex-row items-center justify-center gap-10 py-6">
-                            <div className="bg-white p-5 rounded-3xl shadow-2xl">
-                                <QRCode value={remoteUrl} size={230} />
-                            </div>
-                            <div className="max-w-md space-y-4 text-left">
-                                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-bold">
-                                    <CheckCircle2 className="w-4 h-4" /> Server Remote Aktif (Port 1421)
-                                </div>
-                                <h3 className="text-xl font-bold text-white">Scan QR dari Smartphone Pengurus</h3>
-                                <p className="text-sm text-slate-300">
-                                    Pastikan HP terhubung ke jaringan WiFi / LAN yang sama dengan PC ini. Scan QR untuk langsung login ke Remote PWA.
-                                </p>
-                                <div className="p-3.5 rounded-xl bg-slate-950 border border-white/10 font-mono text-xs text-sky-400 break-all">
-                                    {remoteUrl}
-                                </div>
-                            </div>
-                        </div>
+                        <RemotePairingQrPanel
+                            variant="quickAccess"
+                            localIp={localIp}
+                            remoteToken={remoteToken}
+                        />
                     )}
 
                     {subOverlay === 'relay_control' && (
@@ -347,7 +333,7 @@ const QuickAccessHub = ({
                     )}
                 </div>
             </div>
-        </div>
+        </ModalShell>
     );
 };
 

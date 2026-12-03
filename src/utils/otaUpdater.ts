@@ -1,3 +1,4 @@
+import { invoke } from '@tauri-apps/api/core';
 import { getVersion } from '@tauri-apps/api/app';
 import { check, type Update } from '@tauri-apps/plugin-updater';
 import { relaunch } from '@tauri-apps/plugin-process';
@@ -141,5 +142,9 @@ export async function downloadAndInstallDesktopUpdate(
         stage: 'relaunching',
     });
 
-    await relaunch();
+    try {
+        await invoke('relaunch_after_update');
+    } catch {
+        await relaunch();
+    }
 }

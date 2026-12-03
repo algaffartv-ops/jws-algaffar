@@ -3,6 +3,7 @@ import { Check, Sparkles, Trash2, Save, Undo, Zap } from 'lucide-react';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useSettings } from '../../contexts/AppStateContext';
 import { Theme, DEFAULT_THEMES } from '../../themes';
+import { ColorPickerField, ToggleSwitch, Badge } from '../ui';
 
 interface ThemeSelectorProps {
     currentTheme: string;
@@ -78,24 +79,21 @@ const ThemeSelector = ({ currentTheme, onSelectTheme }: ThemeSelectorProps) => {
                         <div>
                             <div className="flex items-center gap-2">
                                 <h3 className="text-xl font-bold text-[var(--color-text-primary)]">Mode Hemat Daya & Performa Ringan</h3>
-                                <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${isPerformance ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-slate-700 text-slate-300'}`}>
+                                <Badge variant={isPerformance ? 'success' : 'neutral'}>
                                     {isPerformance ? 'Aktif (Rekomendasi)' : 'Nonaktif'}
-                                </span>
+                                </Badge>
                             </div>
                             <p className="text-sm text-[var(--color-text-secondary)]">
                                 Menonaktifkan efek blur kompleks dan animasi berat untuk menjaga suhu CPU dingin, hemat RAM, dan anti-lag 24 jam non-stop.
                             </p>
                         </div>
                     </div>
-                    <label className="relative inline-flex items-center cursor-pointer">
-                        <input
-                            type="checkbox"
-                            className="sr-only peer"
-                            checked={isPerformance}
-                            onChange={togglePerformance}
-                        />
-                        <div className="w-14 h-7 bg-[var(--color-border)] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-emerald-500"></div>
-                    </label>
+                    <ToggleSwitch
+                        checked={isPerformance}
+                        onChange={togglePerformance}
+                        accentColor="emerald"
+                        ariaLabel="Mode Hemat Daya dan Performa Ringan"
+                    />
                 </div>
             </section>
 
@@ -110,15 +108,12 @@ const ThemeSelector = ({ currentTheme, onSelectTheme }: ThemeSelectorProps) => {
                             <p className="text-sm text-[var(--color-text-secondary)]">Tersedia 17 theme premium yang akan berganti secara otomatis setiap 1 jam (dalam siklus 24 jam) dan setiap kali memasuki waktu sholat apabila fitur Tema Otomatis ini diaktifkan.</p>
                         </div>
                     </div>
-                    <label className="relative inline-flex items-center cursor-pointer">
-                        <input
-                            type="checkbox"
-                            className="sr-only peer"
-                            checked={isAutoTheme}
-                            onChange={(e) => setIsAutoTheme(e.target.checked)}
-                        />
-                        <div className="w-14 h-7 bg-[var(--color-border)] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-[var(--color-accent)]"></div>
-                    </label>
+                    <ToggleSwitch
+                        checked={isAutoTheme}
+                        onChange={setIsAutoTheme}
+                        accentColor="accent"
+                        ariaLabel="Tema Otomatis"
+                    />
                 </div>
             </section>
 
@@ -265,40 +260,6 @@ const ThemeSelector = ({ currentTheme, onSelectTheme }: ThemeSelectorProps) => {
                     ))}
                 </div>
             </section>
-        </div>
-    );
-};
-
-// Helper component for Color Picker
-const ColorPickerField = ({ label, value, onChange }: { label: string, value: string, onChange: (val: string) => void }) => {
-    // Basic hex fallback for HTML5 color picker if rgba is used
-    const isRgba = value.startsWith('rgba');
-    // We cannot easily edit rgba strings with native <input type="color">, 
-    // so we show a warning or extract the hex. For simplicity, we just bind it directly.
-    // If it's rgba, the color picker might fall back to black visually.
-
-    return (
-        <div className="space-y-2">
-            <label className="text-sm text-[var(--color-text-secondary)] block">
-                {label}
-            </label>
-            <div className="flex items-center gap-3">
-                <input
-                    type="color"
-                    value={isRgba ? '#000000' : value} // Native color input requires hex
-                    onChange={(e) => onChange(e.target.value)}
-                    className="h-10 w-14 rounded cursor-pointer bg-transparent border-0 p-0"
-                    disabled={isRgba}
-                    title={isRgba ? "Format RGBA tidak didukung pemilih warna kotak ini. Silakan ketik HEX manual." : "Pilih Warna"}
-                />
-                <input
-                    type="text"
-                    value={value}
-                    onChange={(e) => onChange(e.target.value)}
-                    className="w-full bg-[var(--color-bg-primary)] text-[var(--color-text-primary)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[var(--color-accent)] font-mono"
-                />
-            </div>
-            {isRgba && <p className="text-[10px] text-yellow-500">Gunakan format HEX (contoh: #ff0000) untuk color picker.</p>}
         </div>
     );
 };

@@ -3,13 +3,14 @@
  * Refactored to use modular FullscreenShell and shared components.
  */
 
-import { useMemo, useEffect } from 'react';
+import { useMemo } from 'react';
 import { useAppState } from '../../../contexts/AppStateContext';
-import { User, Users, Wallet, History, ArrowUpCircle, ArrowDownCircle } from 'lucide-react';
+import { Wallet, History, ArrowUpCircle, ArrowDownCircle } from 'lucide-react';
 import { format } from 'date-fns';
 import { id } from 'date-fns/locale';
 import { findEffectiveJumatKeuanganDate, findEffectivePetugasJumatDate } from '../../../contexts/appState/helpers';
-import { JumatSettings } from '../../../types/appState';
+import { JumatSettings, resolveFullscreenHudGroup } from '../../../types/appState';
+import { isSlideWithinResolutionLimit } from '../../../utils/slideFilter';
 import InfoImageSlide from './shared/InfoImageSlide';
 import OnlineFinanceSlide from './shared/OnlineFinanceSlide';
 import { useOnlineFinance } from '../../../hooks/useOnlineFinance';
@@ -18,13 +19,11 @@ import FinanceQrSlide from './shared/FinanceQrSlide';
 import JumatQrSlide from './shared/JumatQrSlide';
 import BigAnalogClock from '../Shared/BigAnalogClock';
 import WelcomeMasjidSlide from '../Shared/WelcomeMasjidSlide';
-import { motion, AnimatePresence } from 'framer-motion';
-
-// Shared Shell & Logic
-import FullscreenShell, { FullscreenTheme } from './shared/FullscreenShell';
+import { FullscreenTheme } from './shared/FullscreenShell';
 import { FullscreenBackground } from './shared/BackgroundDecor';
 import SlideHeader from './shared/SlideHeader';
-import useSlideRotation from '../../../hooks/useSlideRotation';
+import FullscreenSlideshowPlayer from './shared/FullscreenSlideshowPlayer';
+import OfficerListSlide from './shared/OfficerListSlide';
 
 // ==================== THEME ====================
 
@@ -47,42 +46,22 @@ export const JumatPetugasSlide = ({ settings, date }: { settings: JumatSettings,
     const formatDate = (dateStr: string) => {
         try {
             return format(new Date(dateStr), 'dd MMMM yyyy', { locale: id });
-        } catch (e) {
+        } catch {
             return dateStr;
         }
     };
 
     return (
-        <div className="flex flex-col items-center justify-center h-full px-8 animate-fade-in w-full">
-            <SlideHeader
-                icon={Users}
-                title="Petugas Sholat Jumat"
-                subtitle={`Jumat, ${formatDate(activeDate)}`}
-                accentColor="emerald"
-            />
-            <div className="w-full max-w-[95%] backdrop-blur-xl bg-black/30 border-2 border-white/10 rounded-3xl p-8 shadow-2xl">
-                <div className="space-y-6">
-                    {[
-                        { label: 'Khotib', value: record.khotib, color: 'from-violet-500 to-violet-700', borderColor: 'border-violet-300/50' },
-                        { label: 'Imam', value: record.imam, color: 'from-emerald-500 to-emerald-700', borderColor: 'border-emerald-300/50' },
-                        { label: 'Muadzin', value: record.muadzin, color: 'from-amber-500 to-amber-700', borderColor: 'border-amber-300/50' },
-                    ].map((item, i) => (
-                        <div key={i} className={`relative overflow-hidden flex items-center justify-between p-8 bg-gradient-to-br ${item.color} rounded-3xl border-2 ${item.borderColor} shadow-xl group hover:scale-[1.01] transition-all duration-300`}>
-                            <div className="absolute top-0 right-0 w-48 h-48 bg-white/10 rounded-full -translate-y-1/2 translate-x-1/2" />
-                            <div className="relative z-10 flex items-center gap-8 w-1/3 flex-shrink-0">
-                                <div className="p-4 rounded-2xl bg-white/20">
-                                    <User className="w-10 h-10 text-white" />
-                                </div>
-                                <span className="text-4xl text-white font-black uppercase tracking-wider">{item.label}</span>
-                            </div>
-                            <div className="relative z-10 flex-1 text-right ml-8">
-                                <span className="text-4xl xl:text-5xl font-roboto font-medium text-white drop-shadow-lg leading-tight line-clamp-2">{item.value}</span>
-                            </div>
-                        </div>
-                    ))}
-                </div>
-            </div>
-        </div>
+        <OfficerListSlide
+            title="Petugas Sholat Jumat"
+            subtitle={`Jumat, ${formatDate(activeDate)}`}
+            accentColor="emerald"
+            officers={[
+                { label: 'Khotib', value: record.khotib, color: 'from-violet-500 to-violet-700', borderColor: 'border-violet-300/50' },
+                { label: 'Imam', value: record.imam, color: 'from-emerald-500 to-emerald-700', borderColor: 'border-emerald-300/50' },
+                { label: 'Muadzin', value: record.muadzin, color: 'from-amber-500 to-amber-700', borderColor: 'border-amber-300/50' },
+            ]}
+        />
     );
 };
 
@@ -204,10 +183,17 @@ export const JumatKeuanganSlide = ({ settings, date }: { settings: JumatSettings
 interface WaktuJumatContentProps {
     countdown: number;
     formatCountdown: (seconds: number) => string;
+    onOpenSettings?: () => void;
+    onOpenQuickAccess?: () => void;
 }
 
-const WaktuJumatContent = ({ countdown, formatCountdown }: WaktuJumatContentProps) => {
-    const { settings, setActiveSlideType } = useAppState();
+const WaktuJumatContent = ({
+    countdown,
+    formatCountdown,
+    onOpenSettings,
+    onOpenQuickAccess,
+}: WaktuJumatContentProps) => {
+    const { settings } = useAppState();
     const jumat = settings.jumat;
 
     const effectiveJumatDate = useMemo(() => {
@@ -218,29 +204,28 @@ const WaktuJumatContent = ({ countdown, formatCountdown }: WaktuJumatContentProp
         return findEffectivePetugasJumatDate(jumat.petugas.records, new Date());
     }, [jumat.petugas.records]);
 
+    const hudGroup = useMemo(
+        () => resolveFullscreenHudGroup(settings.slideshowGroups, 'waktu_jumat'),
+        [settings.slideshowGroups]
+    );
 
-    // Build slide sequence
+    // Build slide sequence (sinkron dengan pilihan slide di State Slideshow waktu_jumat)
     const slides = useMemo(() => {
         const allSlides = settings.slides.slides || [];
+        const maxRes = settings.slides.maxVideoResolution || '1080p';
+        const useGroupSlides = Boolean(hudGroup && hudGroup.slideIds.length > 0);
         const enabledSlides = allSlides
             .filter(s => {
-                if (!s.enabled || !s.showInJumat) return false;
+                if (!s.enabled) return false;
+                if (useGroupSlides) {
+                    if (!hudGroup!.slideIds.includes(s.id)) return false;
+                } else if (!s.showInJumat) {
+                    return false;
+                }
                 if (s.type === 'jumat_keuangan') return !!effectiveJumatDate || (jumat.keuangan.source === 'online' && !!settings.onlineFinance?.enabled);
                 if (s.type === 'qr_jumat') return !!effectiveJumatDate || (jumat.keuangan.source === 'online' && !!settings.onlineFinance?.enabled);
                 if (s.type === 'jumat_petugas') return !!effectivePetugasDate;
-
-                // RESOLUTION FILTER
-                if ((s.type === 'video' || s.type === 'image') && s.resolution) {
-                    const limit = settings.slides.maxVideoResolution || '1080p';
-                    if (limit !== 'unlimited') {
-                        const maxH = limit === '720p' ? 720 : limit === '1080p' ? 1080 : 2160;
-                        const maxW = limit === '720p' ? 1280 : limit === '1080p' ? 1920 : 3840;
-                        if (s.resolution.height > maxH * 1.1 || s.resolution.width > maxW * 1.1) {
-                            return false;
-                        }
-                    }
-                }
-
+                if (!isSlideWithinResolutionLimit(s, maxRes)) return false;
                 return true;
             })
             .map(s => ({
@@ -249,36 +234,17 @@ const WaktuJumatContent = ({ countdown, formatCountdown }: WaktuJumatContentProp
             }));
 
         return enabledSlides.length > 0 ? enabledSlides : [{ type: 'jumat_petugas', duration: 15 }];
-    }, [settings.slides.slides]);
+    }, [settings.slides.slides, settings.slides.maxVideoResolution, effectiveJumatDate, effectivePetugasDate, jumat.keuangan.source, settings.onlineFinance?.enabled, hudGroup]);
 
-    // Use shared rotation hook
-    const { currentSlide, currentIndex } = useSlideRotation(slides as any);
-
-    // Sync active slide type to global state (e.g. to suppress conflicting QR overlay)
-    useEffect(() => {
-        if (currentSlide) {
-            setActiveSlideType((currentSlide as any).type);
-        } else {
-            setActiveSlideType(null);
-        }
-        return () => {
-            setActiveSlideType(null);
-        };
-    }, [currentSlide, setActiveSlideType]);
-
-    // Determine the appropriate background (CCTV or Image)
+    // Determine the appropriate background (Image)
     const background = useMemo<FullscreenBackground>(() => {
-        const { media } = settings;
-        let fallbackImage = media.khutbahJumatImage || '';
+        const fallbackImage = settings.media.khutbahJumatImage || '';
         if (fallbackImage) return { type: 'image', url: fallbackImage };
         return null;
     }, [settings.media]);
 
-    // Render slide content
-    const renderSlideContent = () => {
-        if (!currentSlide) return null;
-
-        switch (currentSlide.type) {
+    const renderSlideContent = (slide: any) => {
+        switch (slide.type) {
             case 'jumat_petugas':
                 return <JumatPetugasSlide settings={jumat} date={effectivePetugasDate || undefined} />;
             case 'jumat_keuangan':
@@ -294,15 +260,16 @@ const WaktuJumatContent = ({ countdown, formatCountdown }: WaktuJumatContentProp
             case 'analog_clock':
                 return <BigAnalogClock />;
             case 'welcome':
-                return <WelcomeMasjidSlide slide={currentSlide} />;
+                return <WelcomeMasjidSlide slide={slide} />;
             default:
                 // Global slides (image, video, text, live)
-                return <InfoImageSlide slide={currentSlide} />;
+                return <InfoImageSlide slide={slide} />;
         }
     };
 
     return (
-        <FullscreenShell
+        <FullscreenSlideshowPlayer
+            slides={slides}
             theme={JUMAT_THEME}
             background={background}
             countdown={countdown}
@@ -310,25 +277,11 @@ const WaktuJumatContent = ({ countdown, formatCountdown }: WaktuJumatContentProp
             countdownLabel="Menuju Khutbah"
             countdownVariant="bottom-right"
             showProgress={false}
-            totalSlides={slides.length}
-            currentSlideIndex={currentIndex}
-        >
-            <div className={`w-full h-full relative overflow-hidden flex items-center justify-center ${['image', 'video', 'text', 'live', 'online_finance', 'qr_infaq', 'qr_finance', 'qr_jumat', 'analog_clock', 'welcome'].includes(currentSlide?.type || '') ? '' : 'p-4'
-                }`}>
-                <AnimatePresence initial={false}>
-                    <motion.div
-                        key={currentIndex}
-                        initial={{ opacity: 0, scale: 1.02 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        exit={{ opacity: 0, scale: 0.99 }}
-                        transition={{ duration: 1.2, ease: [0.22, 1, 0.36, 1] }}
-                        className="absolute inset-0 w-full h-full flex items-center justify-center"
-                    >
-                        {renderSlideContent()}
-                    </motion.div>
-                </AnimatePresence>
-            </div>
-        </FullscreenShell>
+            hudGroup={hudGroup}
+            onOpenSettings={onOpenSettings}
+            onOpenQuickAccess={onOpenQuickAccess}
+            renderSlide={(slide) => renderSlideContent(slide)}
+        />
     );
 };
 

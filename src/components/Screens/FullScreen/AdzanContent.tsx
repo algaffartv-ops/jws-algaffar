@@ -7,6 +7,7 @@ import { Volume2, User } from 'lucide-react';
 import { useSettings } from '../../../contexts/AppStateContext';
 import { PrayerId } from '../../../types/appState';
 import FullscreenShell, { FullscreenTheme } from './shared/FullscreenShell';
+import { MosqueSilhouette as SharedMosqueSilhouette } from './shared/MosqueSilhouette';
 
 interface AdzanContentProps {
     countdown: number;
@@ -64,8 +65,8 @@ const ADZAN_THEMES: Record<string, AdzanTheme> = {
         desc: 'Sore Berkah, Langkah Menuju Kemenangan'
     },
     maghrib: {
-        shell: { gradient: 'bg-[#020617]', blurColors: ['bg-rose-500/10', 'bg-purple-600/5'], accentColor: 'rose' },
-        horizon: 'bg-[radial-gradient(circle_at_bottom,#fbbf24_-20%,#ef4444_20%,#4c1d95_60%,#020617_100%)]',
+        shell: { gradient: 'bg-[#020617]', blurColors: ['bg-rose-500/10', 'bg-emerald-800/10'], accentColor: 'amber' },
+        horizon: 'bg-[radial-gradient(circle_at_bottom,#fbbf24_-20%,#ef4444_20%,#14532d_60%,#020617_100%)]',
         glow: 'rgba(251, 191, 36, 0.25)',
         accent: 'from-amber-100 via-amber-300 to-orange-400',
         textColor: 'text-amber-300',
@@ -89,36 +90,10 @@ const ADZAN_THEMES: Record<string, AdzanTheme> = {
 
 const MosqueSilhouette = ({ color }: { color: string }) => (
     <div className="absolute inset-x-0 bottom-0 flex justify-center items-end opacity-20 pointer-events-none select-none z-0 blur-[2px]">
-        <svg
-            viewBox="0 0 1000 300"
+        <SharedMosqueSilhouette
+            variant="detailed"
             className={`w-[70vw] h-auto drop-shadow-[0_-5px_20px_rgba(0,0,0,0.3)] ${color}`}
-            preserveAspectRatio="xMidYMax meet"
-            xmlns="http://www.w3.org/2000/svg"
-        >
-            {/* Ottoman Classic Style: Multiple Domes & Tall Minarets */}
-            {/* Main Central Dome */}
-            <path d="M400,280 C400,160 600,160 600,280 L600,300 L400,300 Z" />
-            
-            {/* Side Domes */}
-            <path d="M300,280 C300,220 400,220 400,280" />
-            <path d="M600,280 C600,220 700,220 700,280" />
-            
-            {/* Base Structure */}
-            <path d="M280,280 L720,280 L720,300 L280,300 Z" />
-            
-            {/* Outer Minarets (Tall & Thin) */}
-            <path d="M240,300 L255,300 L255,80 L247,50 L240,80 Z" />
-            <path d="M745,300 L760,300 L760,80 L752,50 L745,80 Z" />
-            
-            {/* Inner Minarets */}
-            <path d="M320,280 L332,280 L332,120 L326,90 L320,120 Z" />
-            <path d="M668,280 L680,280 L680,120 L674,90 L668,120 Z" />
-            
-            {/* Spires / Crescents details */}
-            <rect x="247" y="40" width="1" height="15" fill="currentColor" />
-            <rect x="752" y="40" width="1" height="15" fill="currentColor" />
-            <rect x="498" y="140" width="4" height="30" fill="currentColor" />
-        </svg>
+        />
     </div>
 );
 

@@ -76,6 +76,10 @@ const LEGACY_QR_HIDDEN_STATES: ReadonlySet<string> = new Set([
     'live',
 ]);
 
+export const CLOCK_SUPPRESSED_SLIDE_TYPES: ReadonlySet<string> = new Set([
+    'analog_clock',
+]);
+
 export const QR_SUPPRESSED_SLIDE_TYPES: ReadonlySet<string> = new Set([
     'qr_infaq',
     'qr_finance',
@@ -83,6 +87,20 @@ export const QR_SUPPRESSED_SLIDE_TYPES: ReadonlySet<string> = new Set([
     'online_finance',
     'live',
 ]);
+
+/**
+ * Mandatory Rule 1: Hide digital clock whenever an Analog Clock slide is active.
+ */
+export function isClockSuppressedBySlide(activeSlideType: string | null | undefined): boolean {
+    return Boolean(activeSlideType && CLOCK_SUPPRESSED_SLIDE_TYPES.has(activeSlideType));
+}
+
+/**
+ * Mandatory Rule 2: Hide floating QR Infaq/Finance cards whenever a QR Infaq/Finance slide is active.
+ */
+export function isQrSuppressedBySlide(activeSlideType: string | null | undefined): boolean {
+    return Boolean(activeSlideType && QR_SUPPRESSED_SLIDE_TYPES.has(activeSlideType));
+}
 
 export type IdentityHudWinner = 'brand_fullscreen' | 'identity_simple' | null;
 
@@ -116,11 +134,12 @@ export function resolveGlobalFullscreenHudPolicy(
         };
     }
 
-    const isQrBlockedBySlide = Boolean(activeSlideType && QR_SUPPRESSED_SLIDE_TYPES.has(activeSlideType));
+    const isClockBlockedBySlide = isClockSuppressedBySlide(activeSlideType);
+    const isQrBlockedBySlide = isQrSuppressedBySlide(activeSlideType);
 
     return {
         showLegacyBrand: true,
-        showLegacySmallClock: !LEGACY_CLOCK_HIDDEN_STATES.has(currentState),
+        showLegacySmallClock: !LEGACY_CLOCK_HIDDEN_STATES.has(currentState) && !isClockBlockedBySlide,
         showLegacyMasjidQr: !LEGACY_QR_HIDDEN_STATES.has(currentState) && !isQrBlockedBySlide,
         showLegacyNextPrayer: currentState === 'standby_slideshow',
     };
@@ -212,10 +231,14 @@ export function stageCornerPositionClass(
     switch (pos) {
         case 'top-left':
             return `${topClass} left-6`;
+        case 'top-center':
+            return `${topClass} left-1/2 -translate-x-1/2`;
         case 'top-right':
             return `${topClass} right-6`;
         case 'bottom-right':
             return `${bottomClass} right-6`;
+        case 'bottom-center':
+            return `${bottomClass} left-1/2 -translate-x-1/2`;
         case 'bottom-left':
         default:
             return `${bottomClass} left-6`;
@@ -230,6 +253,10 @@ export function overlayPillPositionClass(
     const verticalClass = pos.startsWith('top')
         ? (hasTopBar ? 'top-4' : 'top-6')
         : (hasBottomCarousel ? 'bottom-4' : 'bottom-6');
-    const horizontalClass = pos.endsWith('right') ? 'right-0' : 'left-0';
+    const horizontalClass = pos.endsWith('right')
+        ? 'right-0'
+        : pos.endsWith('center')
+            ? 'left-1/2 -translate-x-1/2'
+            : 'left-0';
     return `${verticalClass} ${horizontalClass}`;
 }

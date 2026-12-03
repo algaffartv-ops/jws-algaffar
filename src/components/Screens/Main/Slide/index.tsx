@@ -231,7 +231,7 @@ const Slide = ({ now }: SlideProps) => {
                 />
             )}
 
-            {/* Running Overlay Text (Pill badge) - Suppressed when per-state HUD handles overlay_list */}
+            {/* Running Overlay Text (Pill badge) - Dikelola oleh HUD Layar Utama jika aktif */}
             {showOverlayText && !activeStandbyGroup?.hudItems && (
                 <OverlayText variant="overlay" />
             )}

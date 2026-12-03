@@ -418,6 +418,172 @@ fn system_shutdown() -> Result<(), String> {
     }
 }
 
+/// Cleanly terminate current instance and relaunch updated binary after ports are freed
+#[tauri::command]
+fn relaunch_after_update(app: tauri::AppHandle) -> Result<(), String> {
+    if let Ok(app_data_dir) = app.path().app_data_dir() {
+        purge_webview_http_caches(&app_data_dir);
+    }
+
+    let raw_exe = std::env::current_exe()
+        .map_err(|e| format!("Failed to resolve executable path: {}", e))?;
+
+    #[cfg(target_os = "linux")]
+    let exe_path = {
+        let link_str = std::fs::read_link("/proc/self/exe")
+            .unwrap_or_else(|_| raw_exe.clone())
+            .to_string_lossy()
+            .to_string();
+        let cleaned = link_str.strip_suffix(" (deleted)").unwrap_or(&link_str);
+        std::path::PathBuf::from(cleaned)
+    };
+
+    #[cfg(not(target_os = "linux"))]
+    let exe_path = raw_exe;
+
+    #[cfg(unix)]
+    {
+        std::process::Command::new("sh")
+            .arg("-c")
+            .arg("sleep 1; exec \"$1\"")
+            .arg("jws-relaunch")
+            .arg(&exe_path)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .map_err(|e| format!("Failed to schedule relaunch: {}", e))?;
+    }
+
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        std::process::Command::new("powershell")
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-WindowStyle",
+                "Hidden",
+                "-Command",
+                "Start-Sleep -Seconds 1; Start-Process -FilePath $env:JWS_RELAUNCH_EXE",
+            ])
+            .env("JWS_RELAUNCH_EXE", &exe_path)
+            .creation_flags(CREATE_NO_WINDOW)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .map_err(|e| format!("Failed to schedule relaunch: {}", e))?;
+    }
+
+    std::thread::spawn(|| {
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        std::process::exit(0);
+    });
+
+    Ok(())
+}
+
+/// Remove only HTTP/ServiceWorker caches while preserving settings.json, localstorage, remote_token, and jws-assets
+fn purge_webview_http_caches(app_data_dir: &std::path::Path) {
+    for cache_subdir in ["WebKitCache", "CacheStorage", "serviceworkers"] {
+        let target = app_data_dir.join(cache_subdir);
+        if target.exists() {
+            let _ = std::fs::remove_dir_all(&target);
+        }
+    }
+}
+
+/// Wipe stale WebKit HTTP caches automatically whenever binary version changes
+fn sync_version_and_clean_stale_caches(app_data_dir: &std::path::Path) {
+    let current_ver = env!("CARGO_PKG_VERSION");
+    let marker = app_data_dir.join(".last_app_version");
+    let prev_ver = std::fs::read_to_string(&marker).unwrap_or_default();
+    if prev_ver.trim() != current_ver {
+        purge_webview_http_caches(app_data_dir);
+        let _ = std::fs::create_dir_all(app_data_dir);
+        let _ = std::fs::write(&marker, current_ver);
+    }
+}
+
+/// Terminate any lingering previous `jws-algaffar` instance and wait until localhost port is free
+fn ensure_clean_single_instance_ports() {
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let my_pid = std::process::id();
+        let my_uid = std::fs::metadata("/proc/self").map(|m| m.uid()).ok();
+
+        if let Ok(entries) = std::fs::read_dir("/proc") {
+            let mut stale_pids = Vec::new();
+            for entry in entries.flatten() {
+                let name = entry.file_name();
+                let Some(pid_str) = name.to_str() else { continue };
+                let Ok(pid) = pid_str.parse::<u32>() else { continue };
+                if pid == my_pid {
+                    continue;
+                }
+                if let (Some(uid), Ok(meta)) = (my_uid, entry.metadata()) {
+                    if meta.uid() != uid {
+                        continue;
+                    }
+                }
+                let comm_path = entry.path().join("comm");
+                if let Ok(comm) = std::fs::read_to_string(comm_path) {
+                    if comm.trim() == "jws-algaffar" {
+                        stale_pids.push(pid);
+                    }
+                }
+            }
+
+            if !stale_pids.is_empty() {
+                for pid in &stale_pids {
+                    let _ = std::process::Command::new("kill")
+                        .args(["-15", &pid.to_string()])
+                        .status();
+                }
+                for _ in 0..8 {
+                    if stale_pids
+                        .iter()
+                        .all(|pid| !std::path::Path::new(&format!("/proc/{}", pid)).exists())
+                    {
+                        break;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(100));
+                }
+                for pid in &stale_pids {
+                    if std::path::Path::new(&format!("/proc/{}", pid)).exists() {
+                        let _ = std::process::Command::new("kill")
+                            .args(["-9", &pid.to_string()])
+                            .status();
+                    }
+                }
+            }
+        }
+
+        // Pre-clean Linux WebKitGTK cache before Builder starts if app version changed
+        let data_base = std::env::var_os("XDG_DATA_HOME")
+            .map(std::path::PathBuf::from)
+            .or_else(|| {
+                std::env::var_os("HOME")
+                    .map(|h| std::path::PathBuf::from(h).join(".local/share"))
+            });
+        if let Some(base) = data_base {
+            sync_version_and_clean_stale_caches(&base.join("id.algaffar.jwsdesktop"));
+        }
+    }
+
+    // Wait up to 3 seconds until 127.0.0.1:LOCALHOST_PORT is free before spawning localhost server
+    for _ in 0..30 {
+        if let Ok(listener) = std::net::TcpListener::bind(("127.0.0.1", LOCALHOST_PORT)) {
+            drop(listener);
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+}
+
 // ============================================================================
 // APPLICATION SETUP
 // ============================================================================
@@ -427,8 +593,16 @@ pub fn run() {
     // Muat variabel environment dari .env jika ada
     dotenvy::dotenv().ok();
 
+    if cfg!(not(debug_assertions)) {
+        ensure_clean_single_instance_ports();
+    }
+
     let builder = tauri::Builder::default()
-        .plugin(tauri_plugin_localhost::Builder::new(LOCALHOST_PORT).build())
+        .plugin(
+            tauri_plugin_localhost::Builder::new(LOCALHOST_PORT)
+                .host("127.0.0.1")
+                .build(),
+        )
         .plugin(tauri_plugin_store::Builder::new().build())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -456,26 +630,27 @@ pub fn run() {
 
     builder
         .setup(move |app| {
+            // Load/create persistent remote token & clean stale WebView HTTP cache on version upgrade
+            if let Ok(dir) = app.path().app_data_dir() {
+                sync_version_and_clean_stale_caches(&dir);
+                server::init_remote_token(&dir);
+            }
+
             // Ensure main window is visible and focused on Desktop (Windows/Linux/macOS)
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.unminimize();
                 let _ = window.show();
                 let _ = window.set_focus();
 
-                // Navigate main window to localhost URL in production (fixes YouTube Error 153)
+                // Navigate main window to explicit IPv4 localhost URL in production (fixes YouTube Error 153 & avoids IPv6/IPv4 split-brain)
                 if cfg!(not(debug_assertions)) {
-                    let url_str = format!("http://localhost:{}", LOCALHOST_PORT);
+                    let url_str = format!("http://127.0.0.1:{}", LOCALHOST_PORT);
                     if let Ok(url) = url_str.parse() {
                         let _ = window.navigate(url);
                     } else {
                         eprintln!("Failed to parse production localhost URL: {}", url_str);
                     }
                 }
-            }
-
-            // Load/create persistent remote token before server & UI use it
-            if let Ok(dir) = app.path().app_data_dir() {
-                server::init_remote_token(&dir);
             }
 
             // Start HTTP server
@@ -520,7 +695,8 @@ pub fn run() {
             usb::import_usb_audio,
             usb::save_asset_chunk,
             fetch_online_csv,
-            download_pack_asset
+            download_pack_asset,
+            relaunch_after_update
         ])
         .run(tauri::generate_context!())
         .map_err(|e| {

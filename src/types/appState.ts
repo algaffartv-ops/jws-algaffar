@@ -805,17 +805,23 @@ export const DEFAULT_INFO_SETTINGS: InfoSettings = {
 
 // ==================== STATE SLIDESHOW & MODULAR HUD ====================
 
-export type CornerPosition = 'top-left' | 'bottom-left' | 'top-right' | 'bottom-right';
+export type CornerPosition =
+    | 'top-left'
+    | 'top-center'
+    | 'top-right'
+    | 'bottom-left'
+    | 'bottom-center'
+    | 'bottom-right';
 export type QrPositionMode = 'auto_opposite' | CornerPosition;
 export type QrContentId = 'qr_infaq' | 'qr_finance';
 
 export type HudItemId =
-    | 'brand_simple'
+    | 'brand'
     | 'date_card'
-    | 'clock_mini'
     | 'clock_card'
     | 'next_prayer'
     | 'prayer_carousel'
+    | 'one_slide_prayer_time'
     | 'qr_infaq'
     | 'qr_finance'
     | 'overlay_list';
@@ -825,7 +831,7 @@ export type HudShiftDirection = 'horizontal' | 'vertical';
 export interface HudItemConfig {
     enabled: boolean;
     position: CornerPosition;
-    priority: number; // 1 = tertinggi (tetap di sudut utama), angka lebih besar digeser
+    priority: number; // 1 = tertinggi (tetap di posisi utama), angka lebih besar digeser
     shiftDirection?: HudShiftDirection; // 'horizontal' (kiri/kanan) | 'vertical' (atas/bawah)
 }
 
@@ -837,28 +843,35 @@ export const HUD_ITEM_META: Array<{
     description: string;
     isFullWidthStrip?: boolean;
 }> = [
-    { id: 'brand_simple', label: 'Brand Simple', description: 'Logo + Nama Masjid ringkas' },
-    { id: 'date_card', label: 'Card Tanggal', description: 'Tanggal Masehi & Hijriah' },
-    { id: 'clock_mini', label: 'Card Jam Mini', description: 'Jam digital ringkas (HH:mm:ss)' },
+    { id: 'brand', label: 'Brand', description: 'Logo, Nama & Alamat Masjid (persis sama seperti Layar Utama)' },
+    { id: 'date_card', label: 'Card Tanggal', description: 'Tanggal Masehi & Hijriah (tampilan sama seperti Layar Utama)' },
     { id: 'clock_card', label: 'Card Jam', description: 'Card Jam sesuai Gaya Jam yang aktif' },
     { id: 'next_prayer', label: 'Card NextPrayer', description: 'Hitung mundur waktu sholat berikutnya' },
     { id: 'qr_infaq', label: 'QR Infaq', description: 'Kartu QR Code Infaq Masjid' },
     { id: 'qr_finance', label: 'QR Keuangan', description: 'Kartu QR Code Laporan Keuangan Online' },
-    { id: 'overlay_list', label: 'List Overlay', description: 'Teks informasi/overlay berputar' },
-    { id: 'prayer_carousel', label: 'Carousel PrayerTime Horizontal', description: 'Baris jadwal sholat horizontal penuh', isFullWidthStrip: true },
+    { id: 'overlay_list', label: 'List Overlay', description: 'Teks informasi/overlay berputar (tampilan sama seperti Layar Utama)' },
+    { id: 'prayer_carousel', label: 'Carousel Prayer Times', description: 'Baris jadwal sholat horizontal penuh (tampilan sama seperti Layar Utama)', isFullWidthStrip: true },
+    { id: 'one_slide_prayer_time', label: 'One Slide Prayer Time', description: 'Tampilan 1 kartu jadwal sholat dari 8 waktu bergulir halus dari bawah ke atas' },
 ];
+
+/** Item HUD yang tersedia di Layar Utama (Area Slide) */
+export const AREA_HUD_ITEM_IDS: ReadonlySet<HudItemId> = new Set<HudItemId>([
+    'qr_infaq',
+    'qr_finance',
+    'overlay_list',
+]);
 
 export function createDefaultStateHudItems(isFullscreen: boolean): StateHudConfigMap {
     return {
-        brand_simple: { enabled: isFullscreen, position: 'top-left', priority: 1, shiftDirection: 'horizontal' },
-        date_card: { enabled: isFullscreen, position: 'top-left', priority: 2, shiftDirection: 'horizontal' },
-        clock_card: { enabled: isFullscreen, position: 'top-right', priority: 1, shiftDirection: 'horizontal' },
-        clock_mini: { enabled: false, position: 'top-right', priority: 2, shiftDirection: 'horizontal' },
+        brand: { enabled: isFullscreen, position: 'top-left', priority: 1, shiftDirection: 'horizontal' },
+        date_card: { enabled: isFullscreen, position: 'top-right', priority: 1, shiftDirection: 'horizontal' },
+        clock_card: { enabled: isFullscreen, position: 'top-center', priority: 1, shiftDirection: 'horizontal' },
         next_prayer: { enabled: isFullscreen, position: 'bottom-right', priority: 1, shiftDirection: 'horizontal' },
         qr_infaq: { enabled: true, position: 'bottom-right', priority: 2, shiftDirection: 'horizontal' },
         qr_finance: { enabled: false, position: 'bottom-right', priority: 3, shiftDirection: 'horizontal' },
         overlay_list: { enabled: true, position: 'bottom-left', priority: 1, shiftDirection: 'horizontal' },
-        prayer_carousel: { enabled: isFullscreen, position: 'bottom-left', priority: 4, shiftDirection: 'vertical' },
+        prayer_carousel: { enabled: isFullscreen, position: 'bottom-center', priority: 4, shiftDirection: 'vertical' },
+        one_slide_prayer_time: { enabled: false, position: 'bottom-center', priority: 1, shiftDirection: 'horizontal' },
     };
 }
 
@@ -895,7 +908,9 @@ export interface SlideshowGroup {
     enabled: boolean;
     slideIds: string[];
     targetStates: string[];
-    /** Per-HUD granular config (show/hide, 4-corner position, priority & shift direction) */
+    /** Mode tampilan group yang dikelola di Library ('fullscreen' | 'area') */
+    hudMode?: 'fullscreen' | 'area';
+    /** Per-HUD granular config (show/hide, 6-position anchor, priority & shift direction) */
     hudItems?: Partial<StateHudConfigMap>;
     /** Selected overlay text item IDs when hudItems.overlay_list.enabled is true */
     overlayIds?: string[];
@@ -918,11 +933,16 @@ export function resolveStateHudConfig(
     const defaults = createDefaultStateHudItems(isFullscreen);
     if (!group) return defaults;
     if (group.hudItems) {
+        const raw = group.hudItems as Record<string, Partial<HudItemConfig> | undefined>;
         const merged = { ...defaults };
         for (const key of Object.keys(defaults) as HudItemId[]) {
-            if (group.hudItems[key]) {
-                merged[key] = { ...defaults[key], ...group.hudItems[key] };
+            if (raw[key]) {
+                merged[key] = { ...defaults[key], ...raw[key] };
             }
+        }
+        // Migrate legacy brand_simple config transparently to brand if brand was not saved yet
+        if (!raw.brand && raw.brand_simple) {
+            merged.brand = { ...defaults.brand, ...raw.brand_simple };
         }
         return merged;
     }
@@ -936,23 +956,25 @@ export function resolveStateHudConfig(
             : getOppositeHorizontalCorner(overlayPos);
 
     return {
-        brand_simple: { enabled: Boolean(group.showIdentitySimple), position: 'top-left', priority: 1, shiftDirection: 'horizontal' },
-        date_card: { enabled: Boolean(group.showDateCard), position: 'top-left', priority: 2, shiftDirection: 'horizontal' },
-        clock_card: { enabled: Boolean(group.showClockCard), position: 'top-right', priority: 1, shiftDirection: 'horizontal' },
-        clock_mini: { enabled: false, position: 'top-right', priority: 2, shiftDirection: 'horizontal' },
+        brand: { enabled: Boolean(group.showIdentitySimple), position: 'top-left', priority: 1, shiftDirection: 'horizontal' },
+        date_card: { enabled: Boolean(group.showDateCard), position: 'top-right', priority: 1, shiftDirection: 'horizontal' },
+        clock_card: { enabled: Boolean(group.showClockCard), position: 'top-center', priority: 1, shiftDirection: 'horizontal' },
         next_prayer: { enabled: Boolean(group.showNextPrayerCard), position: group.nextPrayerPosition || 'bottom-right', priority: 1, shiftDirection: 'horizontal' },
         qr_infaq: { enabled: qrWanted.includes('qr_infaq'), position: qrPos, priority: 2, shiftDirection: 'horizontal' },
         qr_finance: { enabled: qrWanted.includes('qr_finance'), position: qrPos, priority: 3, shiftDirection: 'horizontal' },
         overlay_list: { enabled: (extras?.overlayIds?.length || 0) > 0, position: overlayPos, priority: 1, shiftDirection: 'horizontal' },
-        prayer_carousel: { enabled: Boolean(group.showPrayerCarousel), position: 'bottom-left', priority: 4, shiftDirection: 'vertical' },
+        prayer_carousel: { enabled: Boolean(group.showPrayerCarousel), position: 'bottom-center', priority: 4, shiftDirection: 'vertical' },
+        one_slide_prayer_time: { enabled: false, position: 'bottom-center', priority: 1, shiftDirection: 'horizontal' },
     };
 }
 
 export function getOppositeHorizontalCorner(pos: CornerPosition): CornerPosition {
     switch (pos) {
         case 'top-left': return 'top-right';
+        case 'top-center': return 'top-right';
         case 'top-right': return 'top-left';
         case 'bottom-right': return 'bottom-left';
+        case 'bottom-center': return 'bottom-right';
         case 'bottom-left':
         default:
             return 'bottom-right';
@@ -968,6 +990,47 @@ export function resolveActiveSlideshowGroup(
         groups.find((g) => g.enabled && g.targetStates.includes(stateKey)) ||
         null
     );
+}
+
+/** State fullscreen yang tampilannya dikelola penuh oleh Modular HUD Overlay */
+export const HUD_MANAGED_FULLSCREEN_STATES: ReadonlySet<string> = new Set([
+    'standby_slideshow',
+    'waktu_jumat',
+    'tarawih',
+    'idul_fitri',
+    'idul_adha',
+    'info_qurban',
+]);
+
+/**
+ * Mengembalikan SlideshowGroup aktif untuk state fullscreen yang dikelola HUD.
+ * Jika pengguna belum menyimpan kustomisasi untuk state tersebut, mengembalikan
+ * konfigurasi HUD default (non-hardcoded) agar konten hardcoded tidak muncul.
+ */
+export function resolveFullscreenHudGroup(
+    groups: SlideshowGroup[] | undefined,
+    stateKey: string
+): SlideshowGroup | null {
+    if (!HUD_MANAGED_FULLSCREEN_STATES.has(stateKey)) {
+        return null;
+    }
+    const lookupKey = stateKey === 'info_qurban' ? 'idul_adha' : stateKey;
+    const saved = resolveActiveSlideshowGroup(groups, lookupKey);
+    if (saved) return saved;
+
+    return {
+        id: `default_hud_${lookupKey}`,
+        name: lookupKey,
+        enabled: true,
+        slideIds: [],
+        targetStates: [lookupKey],
+        hudItems: createDefaultStateHudItems(true),
+        showIdentitySimple: true,
+        showDateCard: true,
+        showClockCard: true,
+        showPrayerCarousel: true,
+        showNextPrayerCard: true,
+    };
 }
 
 // ==================== MAIN APP STATE ====================

@@ -1,12 +1,19 @@
 import { describe, it, expect } from 'vitest';
 import {
+    isClockSuppressedBySlide,
+    isQrSuppressedBySlide,
     overlayPillPositionClass,
     resolveGlobalFullscreenHudPolicy,
     resolveGroupCornerHudLayout,
     resolveIdentityHudWinner,
     stageCornerPositionClass,
 } from '../fullscreenHudPriority';
-import { SlideshowGroup } from '../../types/appState';
+import {
+    HUD_ITEM_META,
+    SlideshowGroup,
+    resolveFullscreenHudGroup,
+    resolveStateHudConfig,
+} from '../../types/appState';
 
 const sampleGroup: SlideshowGroup = {
     id: 'grp-1',
@@ -35,6 +42,28 @@ describe('resolveIdentityHudWinner', () => {
     });
 });
 
+describe('Mandatory slide auto-hide helpers', () => {
+    it('suppresses digital clock only when analog_clock slide is active', () => {
+        expect(isClockSuppressedBySlide('analog_clock')).toBe(true);
+        expect(isClockSuppressedBySlide('welcome')).toBe(false);
+        expect(isClockSuppressedBySlide('image')).toBe(false);
+        expect(isClockSuppressedBySlide('qr_infaq')).toBe(false);
+        expect(isClockSuppressedBySlide(null)).toBe(false);
+        expect(isClockSuppressedBySlide(undefined)).toBe(false);
+    });
+
+    it('suppresses QR cards when QR Infaq/Finance/Online Finance/Live slide is active', () => {
+        expect(isQrSuppressedBySlide('qr_infaq')).toBe(true);
+        expect(isQrSuppressedBySlide('qr_finance')).toBe(true);
+        expect(isQrSuppressedBySlide('qr_jumat')).toBe(true);
+        expect(isQrSuppressedBySlide('online_finance')).toBe(true);
+        expect(isQrSuppressedBySlide('live')).toBe(true);
+        expect(isQrSuppressedBySlide('welcome')).toBe(false);
+        expect(isQrSuppressedBySlide('analog_clock')).toBe(false);
+        expect(isQrSuppressedBySlide(null)).toBe(false);
+    });
+});
+
 describe('resolveGlobalFullscreenHudPolicy', () => {
     it('suppresses all legacy global HUDs when a SlideshowGroup manages fullscreen', () => {
         const policy = resolveGlobalFullscreenHudPolicy('standby_slideshow', sampleGroup, 'analog_clock');
@@ -44,17 +73,28 @@ describe('resolveGlobalFullscreenHudPolicy', () => {
         expect(policy.showLegacyNextPrayer).toBe(false);
     });
 
-    it('enables legacy HUDs on standby_slideshow only when no SlideshowGroup is active', () => {
-        const policy = resolveGlobalFullscreenHudPolicy('standby_slideshow', null, 'analog_clock');
+    it('enables legacy HUDs on standby_slideshow only when no SlideshowGroup is active and slide is regular', () => {
+        const policy = resolveGlobalFullscreenHudPolicy('standby_slideshow', null, 'welcome');
         expect(policy.showLegacyBrand).toBe(true);
         expect(policy.showLegacySmallClock).toBe(true);
         expect(policy.showLegacyMasjidQr).toBe(true);
         expect(policy.showLegacyNextPrayer).toBe(true);
     });
 
-    it('suppresses legacy QR when active slide is already a QR or Online Finance slide', () => {
-        const policy = resolveGlobalFullscreenHudPolicy('standby_slideshow', null, 'qr_infaq');
-        expect(policy.showLegacyMasjidQr).toBe(false);
+    it('suppresses legacy digital SmallClock when active slide is analog_clock', () => {
+        const policy = resolveGlobalFullscreenHudPolicy('standby_slideshow', null, 'analog_clock');
+        expect(policy.showLegacyBrand).toBe(true);
+        expect(policy.showLegacySmallClock).toBe(false);
+        expect(policy.showLegacyMasjidQr).toBe(true);
+        expect(policy.showLegacyNextPrayer).toBe(true);
+    });
+
+    it('suppresses legacy QR when active slide is QR Infaq, QR Finance, QR Jumat, or Online Finance', () => {
+        for (const slideType of ['qr_infaq', 'qr_finance', 'qr_jumat', 'online_finance']) {
+            const policy = resolveGlobalFullscreenHudPolicy('standby_slideshow', null, slideType);
+            expect(policy.showLegacyMasjidQr).toBe(false);
+            expect(policy.showLegacySmallClock).toBe(true);
+        }
     });
 });
 
@@ -105,11 +145,56 @@ describe('resolveGroupCornerHudLayout', () => {
     });
 });
 
-describe('Safe-area edge positioning (Carousel ON vs OFF)', () => {
+describe('Safe-area edge positioning (Carousel ON vs OFF + Center positions)', () => {
     it('anchors bottom HUDs neatly above carousel when Carousel is ON, and to screen bottom when OFF', () => {
         expect(stageCornerPositionClass('bottom-right', true, true)).toBe('bottom-4 right-6');
         expect(stageCornerPositionClass('bottom-right', true, false)).toBe('bottom-6 right-6');
         expect(overlayPillPositionClass('bottom-left', true, true)).toBe('bottom-4 left-0');
         expect(overlayPillPositionClass('bottom-left', false, false)).toBe('bottom-6 left-0');
+    });
+
+    it('supports top-center and bottom-center positions cleanly', () => {
+        expect(stageCornerPositionClass('top-center', false, false)).toBe('top-6 left-1/2 -translate-x-1/2');
+        expect(stageCornerPositionClass('bottom-center', false, true)).toBe('bottom-4 left-1/2 -translate-x-1/2');
+        expect(overlayPillPositionClass('top-center', true, false)).toBe('top-4 left-1/2 -translate-x-1/2');
+        expect(overlayPillPositionClass('bottom-center', false, false)).toBe('bottom-6 left-1/2 -translate-x-1/2');
+    });
+});
+
+describe('HUD_ITEM_META & resolveStateHudConfig', () => {
+    it('includes Brand and One Slide Prayer Time while removing Brand Simple and Card Jam Mini', () => {
+        const ids = HUD_ITEM_META.map((m) => m.id);
+        expect(ids).toContain('brand');
+        expect(ids).toContain('one_slide_prayer_time');
+        expect(ids).not.toContain('brand_simple');
+        expect(ids).not.toContain('clock_mini');
+
+        const oneSlideMeta = HUD_ITEM_META.find((m) => m.id === 'one_slide_prayer_time');
+        expect(oneSlideMeta?.label).toBe('One Slide Prayer Time');
+    });
+
+    it('migrates legacy brand_simple config transparently to brand', () => {
+        const legacyGroup = {
+            ...sampleGroup,
+            hudItems: {
+                brand_simple: { enabled: true, position: 'top-center', priority: 2 },
+            } as unknown as SlideshowGroup['hudItems'],
+        };
+
+        const resolved = resolveStateHudConfig(legacyGroup, true);
+        expect(resolved.brand.enabled).toBe(true);
+        expect(resolved.brand.position).toBe('top-center');
+        expect(resolved.brand.priority).toBe(2);
+    });
+
+    it('resolves HUD groups for waktu_jumat, tarawih, idul_fitri, idul_adha, and returns null for tartil/tarhim', () => {
+        for (const state of ['standby_slideshow', 'waktu_jumat', 'tarawih', 'idul_fitri', 'idul_adha', 'info_qurban']) {
+            const grp = resolveFullscreenHudGroup(undefined, state);
+            expect(grp).not.toBeNull();
+            expect(grp?.hudItems).toBeDefined();
+        }
+        expect(resolveFullscreenHudGroup(undefined, 'tartil')).toBeNull();
+        expect(resolveFullscreenHudGroup(undefined, 'tarhim')).toBeNull();
+        expect(resolveFullscreenHudGroup(undefined, 'adzan')).toBeNull();
     });
 });

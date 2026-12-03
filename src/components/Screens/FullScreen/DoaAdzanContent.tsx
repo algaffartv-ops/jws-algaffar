@@ -8,6 +8,8 @@ import React, { useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { Volume2, BookOpen } from 'lucide-react';
 import { useSettings } from '../../../contexts/AppStateContext';
+import MosqueSilhouette from './shared/MosqueSilhouette';
+import StateCountdownCard from '../Shared/StateCountdownCard';
 
 interface DoaAdzanContentProps {
     countdown: number;
@@ -79,24 +81,11 @@ const DoaAdzanContent: React.FC<DoaAdzanContentProps> = ({ countdown, formatCoun
 
                     {/* Mosque Silhouette / Dome vector at bottom */}
                     <div className="absolute inset-x-0 bottom-0 flex justify-center items-end opacity-15 pointer-events-none select-none z-0">
-                        <svg
-                            viewBox="0 0 1000 240"
-                            className="w-[85vw] h-auto fill-emerald-400"
-                            preserveAspectRatio="xMidYMax meet"
-                            xmlns="http://www.w3.org/2000/svg"
-                        >
-                            <path d="M400,240 C400,130 600,130 600,240 Z" />
-                            <path d="M220,240 C220,160 380,160 380,240 Z" />
-                            <path d="M620,240 C620,160 780,160 780,240 Z" />
-                            <rect x="180" y="70" width="22" height="170" />
-                            <polygon points="191,20 180,70 202,70" />
-                            <rect x="798" y="70" width="22" height="170" />
-                            <polygon points="809,20 798,70 820,70" />
-                        </svg>
+                        <MosqueSilhouette variant="minimal" className="w-[85vw] h-auto fill-emerald-400" />
                     </div>
 
                     {/* Central Content */}
-                    <div className="relative z-10 flex-1 flex flex-col items-center justify-center px-10 max-w-7xl mx-auto w-full text-center py-6">
+                    <div className="relative z-10 flex-1 flex flex-col items-center justify-center px-10 max-w-7xl mx-auto w-full text-center pt-6 pb-28">
                         {/* Header Badge */}
                         <motion.div
                             initial={{ opacity: 0, scale: 0.9 }}
@@ -149,23 +138,20 @@ const DoaAdzanContent: React.FC<DoaAdzanContentProps> = ({ countdown, formatCoun
                 </>
             )}
 
-            {/* Bottom Floating Bar / Countdown Pill */}
-            <div className="relative z-20 flex items-center justify-between px-8 py-5 pointer-events-none">
-                <div className="flex items-center gap-2 text-white/60 text-xs md:text-sm tracking-wider uppercase font-semibold">
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />
-                    <span>Menuju Waktu Menunggu Iqomah</span>
-                </div>
-
-                <div className="inline-flex items-center gap-3 px-5 py-2.5 rounded-2xl bg-black/60 border border-emerald-500/30 backdrop-blur-md shadow-2xl">
-                    <Volume2 className="w-4 h-4 text-emerald-400" />
-                    <span className="text-xs font-bold uppercase tracking-widest text-emerald-200">
-                        Sisa Waktu
-                    </span>
-                    <span className="text-xl md:text-2xl font-black tabular-nums text-white tracking-wider">
-                        {formatCountdown(countdown)}
-                    </span>
-                </div>
+            {/* Bottom-Left Status Indicator */}
+            <div className="absolute bottom-8 left-8 z-20 flex items-center gap-2.5 px-5 py-3 rounded-2xl bg-slate-950/75 backdrop-blur-md border border-white/10 text-white/75 text-xs md:text-sm tracking-wider uppercase font-semibold pointer-events-none">
+                <span className="w-2.5 h-2.5 rounded-full bg-[var(--color-accent)] animate-ping" />
+                <span>Menuju Waktu Menunggu Iqomah</span>
             </div>
+
+            {/* Unified Bottom-Right State Countdown Card */}
+            <StateCountdownCard
+                variant="bottom-right"
+                countdown={countdown}
+                formatCountdown={formatCountdown}
+                icon={Volume2}
+                label="Do'a Setelah Adzan"
+            />
         </motion.div>
     );
 };

@@ -6,7 +6,7 @@
 
 import React from 'react';
 import BackgroundDecor from './BackgroundDecor';
-import CountdownBadge from './CountdownBadge';
+import StateCountdownCard from '../../Shared/StateCountdownCard';
 import ProgressDots from './ProgressDots';
 import { LucideIcon } from 'lucide-react';
 import { FullscreenBackground } from './BackgroundDecor';
@@ -57,13 +57,12 @@ const FullscreenShell: React.FC<FullscreenShellProps> = ({
 
             {/* Optional Countdown */}
             {countdown !== undefined && formatCountdown && (
-                <CountdownBadge
+                <StateCountdownCard
                     countdown={countdown}
                     formatCountdown={formatCountdown}
                     label={countdownLabel}
                     icon={countdownIcon}
                     variant={countdownVariant}
-                    accentColor={theme.accentColor}
                 />
             )}
 

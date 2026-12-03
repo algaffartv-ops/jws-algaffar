@@ -2,6 +2,7 @@ import { Layout, PanelLeft, PanelRight, Sparkles, Monitor } from 'lucide-react';
 import { LayoutPosition } from '../../types/layout';
 import { useLayout } from '../../contexts/LayoutContext';
 import { useAppState } from '../../contexts/AppStateContext';
+import { ToggleSwitch, SegmentedControl } from '../ui';
 
 interface LayoutSelectorProps {
     currentLayout: LayoutPosition;
@@ -31,15 +32,12 @@ const LayoutSelector = ({ currentLayout, onSelectLayout }: LayoutSelectorProps) 
                             <p className="text-sm text-[var(--color-text-secondary)]">Ganti layout secara acak setiap 4 jam (00:00, 04:00, dst)</p>
                         </div>
                     </div>
-                    <label className="relative inline-flex items-center cursor-pointer">
-                        <input
-                            type="checkbox"
-                            className="sr-only peer"
-                            checked={isAutoLayout}
-                            onChange={(e) => setIsAutoLayout(e.target.checked)}
-                        />
-                        <div className="w-14 h-7 bg-[var(--color-border)] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-[var(--color-accent)]"></div>
-                    </label>
+                    <ToggleSwitch
+                        checked={isAutoLayout}
+                        onChange={setIsAutoLayout}
+                        accentColor="accent"
+                        ariaLabel="Layout Otomatis"
+                    />
                 </div>
             </section>
 
@@ -54,21 +52,15 @@ const LayoutSelector = ({ currentLayout, onSelectLayout }: LayoutSelectorProps) 
                             <p className="text-sm text-[var(--color-text-secondary)]">Atur bagaimana aplikasi menyesuaikan ukuran layar TV</p>
                         </div>
                     </div>
-                    <div className="flex bg-[var(--color-bg-primary)] p-1 rounded-xl border border-[var(--color-border)]">
-                        {[
+                    <SegmentedControl
+                        value={(settings.scaleMode || 'stretch') as 'stretch' | 'contain' | 'cover'}
+                        onChange={(scaleMode) => updateSettings({ ...settings, scaleMode })}
+                        items={[
                             { id: 'stretch', label: 'Stretch' },
                             { id: 'contain', label: 'Contain' },
                             { id: 'cover', label: 'Cover' },
-                        ].map((m) => (
-                            <button
-                                key={m.id}
-                                onClick={() => updateSettings({ ...settings, scaleMode: m.id as any })}
-                                className={`px-4 py-2 rounded-lg text-sm font-bold transition-all ${settings.scaleMode === m.id ? 'bg-[var(--color-accent)] text-white shadow-lg' : 'text-[var(--color-text-secondary)] hover:text-white'}`}
-                            >
-                                {m.label}
-                            </button>
-                        ))}
-                    </div>
+                        ]}
+                    />
                 </div>
             </section>
 

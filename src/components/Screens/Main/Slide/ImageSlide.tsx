@@ -2,8 +2,7 @@
  * Image Slide Component
  */
 
-import { useState, useEffect, useRef } from 'react';
-import { getAssetFileUrl, getCachedAssetFileUrl, loadFallbackBlobUrl } from '../../../../utils/assetManager';
+import { useResolvedAssetUrl } from '../../../../hooks/useResolvedAssetUrl';
 import { useSettings } from '../../../../contexts/AppStateContext';
 
 interface ImageSlideProps {
@@ -12,47 +11,7 @@ interface ImageSlideProps {
 }
 
 const ImageSlide = ({ src, dimensions }: ImageSlideProps) => {
-    const [url, setUrl] = useState<string | null>(() => getCachedAssetFileUrl('image', 'slides', src));
-    const hasTriedFallbackRef = useRef(false);
-
-    useEffect(() => {
-        hasTriedFallbackRef.current = false;
-        let active = true;
-        const load = async () => {
-            if (src.startsWith('http') || src.startsWith('file:') || src.startsWith('asset:') || src.startsWith('blob:')) {
-                if (active) setUrl(src);
-            } else {
-                try {
-                    const fileUrl = await getAssetFileUrl('image', 'slides', src);
-                    if (active) setUrl(fileUrl);
-                } catch (e) {
-                    console.error("Failed to get asset url", e);
-                }
-            }
-        };
-        load();
-        return () => { active = false; };
-    }, [src]);
-
-    // Memory Leak Prevention: Revoke blob objects when unmounting or changing URL
-    useEffect(() => {
-        const currentUrl = url;
-        return () => {
-            if (currentUrl?.startsWith('blob:')) {
-                URL.revokeObjectURL(currentUrl);
-            }
-        };
-    }, [url]);
-
-    const handleError = async () => {
-        if (hasTriedFallbackRef.current || !src || src.startsWith('http') || src.startsWith('blob:') || url?.startsWith('blob:')) {
-            setUrl(null);
-            return;
-        }
-        hasTriedFallbackRef.current = true;
-        const blobUrl = await loadFallbackBlobUrl('image', 'slides', src);
-        setUrl(blobUrl);
-    };
+    const { url, handleError } = useResolvedAssetUrl('image', 'slides', src);
 
     const { settings } = useSettings();
     const scaleMode = settings.scaleMode === 'stretch' ? 'fill' : settings.scaleMode || 'cover';

@@ -39,6 +39,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { findEffectiveJumatKeuanganDate, findEffectivePetugasJumatDate } from '../../../contexts/appState/helpers';
 
 import { preloadAssets } from '../../../utils/assetManager';
+import { isSlideWithinResolutionLimit } from '../../../utils/slideFilter';
 
 // ==================== THEMES ====================
 
@@ -76,9 +77,10 @@ const getThemeForSlide = (type: string): FullscreenTheme => {
 
 interface StandbySlideshowContentProps {
     onOpenSettings?: () => void;
+    onOpenQuickAccess?: () => void;
 }
 
-const StandbySlideshowContent = ({ onOpenSettings }: StandbySlideshowContentProps) => {
+const StandbySlideshowContent = ({ onOpenSettings, onOpenQuickAccess }: StandbySlideshowContentProps) => {
     const { settings } = useSettings();
     const { setCurrentState, setActiveSlideType } = useRuntimeState();
 
@@ -109,18 +111,8 @@ const StandbySlideshowContent = ({ onOpenSettings }: StandbySlideshowContentProp
             }
 
             // RESOLUTION FILTER: Only for video and image slides
-            if ((s.type === 'video' || s.type === 'image') && s.resolution) {
-                const limit = settings.slides.maxVideoResolution || '1080p';
-                if (limit !== 'unlimited') {
-                    const maxH = limit === '720p' ? 720 : limit === '1080p' ? 1080 : 2160;
-                    const maxW = limit === '720p' ? 1280 : limit === '1080p' ? 1920 : 3840;
-                    
-                    // Simple check: if either dimension is significantly above limit, filter it out
-                    // We allow a small margin (10%) for slightly non-standard ratios
-                    if (s.resolution.height > maxH * 1.1 || s.resolution.width > maxW * 1.1) {
-                        return false; 
-                    }
-                }
+            if (!isSlideWithinResolutionLimit(s, settings.slides.maxVideoResolution)) {
+                return false;
             }
 
             // SPECIAL LOGIC: Friday Finance (jumat_keuangan / qr_jumat)
@@ -243,6 +235,7 @@ const StandbySlideshowContent = ({ onOpenSettings }: StandbySlideshowContentProp
                 group={activeGroup}
                 activeSlideType={currentSlideType}
                 onOpenSettings={onOpenSettings}
+                onOpenQuickAccess={onOpenQuickAccess}
             >
                 <div className={`w-full h-full flex items-center justify-center relative overflow-hidden ${isEdgeToEdgeSlide ? '' : 'p-4'}`}>
                     <AnimatePresence initial={false}>

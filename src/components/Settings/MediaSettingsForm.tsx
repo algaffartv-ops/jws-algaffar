@@ -7,113 +7,7 @@ import { useAppState } from '../../contexts/AppStateContext';
 import { useToast } from '../../contexts/ToastContext';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { appDataDir, join } from '@tauri-apps/api/path';
-
-// ==================== COMPACT STEPPER ====================
-
-interface CompactStepperProps {
-    value: number;
-    onChange: (val: number) => void;
-    min?: number;
-    max?: number;
-    step?: number;
-    unit?: string;
-    label?: string;
-    icon?: React.ReactNode;
-}
-
-const CompactStepper = ({
-    value,
-    onChange,
-    min = 1,
-    max = 999,
-    step = 1,
-    unit = 'detik',
-    label,
-    icon
-}: CompactStepperProps) => {
-    const [localVal, setLocalVal] = useState<string | number>(value);
-    const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-    useEffect(() => {
-        setLocalVal(value);
-    }, [value]);
-
-    useEffect(() => {
-        return () => {
-            if (timerRef.current) clearTimeout(timerRef.current);
-        };
-    }, []);
-
-    const handleStep = (delta: number) => {
-        const current = typeof localVal === 'number' ? localVal : parseInt(String(localVal)) || 0;
-        let next = current + delta;
-        if (min !== undefined && next < min) next = min;
-        if (max !== undefined && next > max) next = max;
-        setLocalVal(next);
-        if (timerRef.current) clearTimeout(timerRef.current);
-        onChange(next);
-    };
-
-    const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const raw = e.target.value;
-        setLocalVal(raw);
-
-        if (timerRef.current) clearTimeout(timerRef.current);
-        timerRef.current = setTimeout(() => {
-            const parsed = parseInt(raw);
-            if (!isNaN(parsed)) {
-                let clamped = parsed;
-                if (min !== undefined && clamped < min) clamped = min;
-                if (max !== undefined && clamped > max) clamped = max;
-                onChange(clamped);
-            }
-        }, 400);
-    };
-
-    const numVal = typeof localVal === 'number' ? localVal : parseInt(String(localVal)) || 0;
-
-    return (
-        <div className="inline-flex items-center gap-2 bg-[var(--color-bg-primary)] px-3 py-1.5 rounded-xl border border-[var(--color-border)] shadow-sm shrink-0">
-            {icon}
-            {label && (
-                <span className="text-xs font-bold text-[var(--color-text-secondary)] uppercase tracking-wider whitespace-nowrap">
-                    {label}:
-                </span>
-            )}
-            <div className="flex items-center gap-1 bg-[var(--color-bg-secondary)] rounded-lg p-0.5 border border-[var(--color-border)]">
-                <button
-                    type="button"
-                    onClick={() => handleStep(-step)}
-                    disabled={min !== undefined && numVal <= min}
-                    className="w-7 h-7 rounded-md bg-[var(--color-bg-primary)] hover:bg-[var(--color-accent)] hover:text-white text-[var(--color-text-primary)] flex items-center justify-center font-bold text-sm transition-all disabled:opacity-20 disabled:cursor-not-allowed active:scale-95 border border-[var(--color-border)] select-none shrink-0"
-                    title="Kurangi"
-                >
-                    -
-                </button>
-                <input
-                    type="number"
-                    value={localVal}
-                    onChange={handleInputChange}
-                    className="w-12 text-center font-mono font-black text-sm text-[var(--color-text-primary)] bg-transparent outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                />
-                <button
-                    type="button"
-                    onClick={() => handleStep(step)}
-                    disabled={max !== undefined && numVal >= max}
-                    className="w-7 h-7 rounded-md bg-[var(--color-bg-primary)] hover:bg-[var(--color-accent)] hover:text-white text-[var(--color-text-primary)] flex items-center justify-center font-bold text-sm transition-all disabled:opacity-20 disabled:cursor-not-allowed active:scale-95 border border-[var(--color-border)] select-none shrink-0"
-                    title="Tambah"
-                >
-                    +
-                </button>
-            </div>
-            {unit && (
-                <span className="text-xs font-bold text-[var(--color-text-secondary)] whitespace-nowrap pl-0.5 select-none">
-                    {unit}
-                </span>
-            )}
-        </div>
-    );
-};
+import { NumberStepper } from '../ui';
 
 // ==================== IMAGE CARD (SINGLE) ====================
 
@@ -399,7 +293,9 @@ const MediaSettingsForm = () => {
                         <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
                             {/* Duration Stepper (only shown when active) */}
                             {doaAdzanEnabled && (
-                                <CompactStepper
+                                <NumberStepper
+                                    variant="compact"
+                                    debounceMs={400}
                                     icon={<Clock className="w-4 h-4 text-[var(--color-accent)] shrink-0" />}
                                     label="Durasi"
                                     value={doaAdzanDuration}

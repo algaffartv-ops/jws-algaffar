@@ -1,7 +1,6 @@
 // Settings components barrel export
 export { default as SettingsModal } from './SettingsModal';
 export { default as AppStateSettingsForm } from './AppStateSettingsForm';
-export { default as AssetUploadForm } from './AssetUploadForm';
 export { default as AudioSettingsForm } from './AudioSettingsForm';
 export { default as JumatSettingsForm } from './JumatSettingsForm';
 export { default as MediaSettingsForm } from './MediaSettingsForm';
@@ -16,7 +15,6 @@ export { default as SwitchSettingsForm } from './SwitchSettingsForm';
 export { default as RamadhanSettingsForm } from './RamadhanSettingsForm';
 export { default as IdulFitriSettingsForm } from './IdulFitriSettingsForm';
 export { default as IdulAdhaSettingsForm } from './IdulAdhaSettingsForm';
-export { default as StandbySettingsForm } from './StandbySettingsForm';
 export { default as LiveSettingsForm } from './LiveSettingsForm';
 export { default as MasjidQrSettingsForm } from './MasjidQrSettingsForm';
 export { default as ClockSettingsForm } from './ClockSettingsForm';

@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useAppState } from '../../contexts/AppStateContext';
-import { Wallet, Link, RefreshCw, Eye, AlertCircle, Info, Download, QrCode, Sparkles, ExternalLink, CheckCircle2, Loader2, PlayCircle, Landmark, UserCheck, CreditCard } from 'lucide-react';
+import { Wallet, Link, RefreshCw, Eye, AlertCircle, Info, Sparkles, ExternalLink, CheckCircle2, Loader2, PlayCircle } from 'lucide-react';
 import { useToast } from '../../contexts/ToastContext';
-import QRCode from 'react-qr-code';
 import { fetchOnlineFinancialData, FinancialData } from '../../utils/onlineFinance';
 import { extractBankDetails } from '../../utils/bankDetails';
+import { BankDetailsFieldset } from './Shared/BankDetailsFieldset';
+import { QrExportCard } from './Shared/QrExportCard';
 
 const OnlineFinanceSettingsForm = () => {
     const { settings, setSettings } = useAppState();
@@ -142,65 +143,6 @@ const OnlineFinanceSettingsForm = () => {
     const handleOpenReportPreview = () => {
         if (!config.reportUrl) return;
         window.open(config.reportUrl, '_blank');
-    };
-
-    const downloadQr = () => {
-        const svg = document.getElementById("preview-qr-finance");
-        if (!svg) {
-            showToast("Terjadi kesalahan: QR Code tidak ditemukan.", "error");
-            return;
-        }
-
-        const svgClone = svg.cloneNode(true) as SVGSVGElement;
-        svgClone.setAttribute("width", "800");
-        svgClone.setAttribute("height", "800");
-
-        const svgData = new XMLSerializer().serializeToString(svgClone);
-        const canvas = document.createElement("canvas");
-        const ctx = canvas.getContext("2d");
-        const img = new Image();
-
-        const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
-        const url = URL.createObjectURL(svgBlob);
-
-        img.onload = () => {
-            canvas.width = 1000;
-            canvas.height = 1200;
-            if (ctx) {
-                ctx.fillStyle = "white";
-                ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-                ctx.drawImage(img, 100, 100, 800, 800);
-
-                ctx.fillStyle = "black";
-                ctx.font = "bold 45px sans-serif";
-                ctx.textAlign = "center";
-                ctx.fillText("LAPORAN KEUANGAN DETAIL", canvas.width / 2, 970);
-
-                const rekText = config.rekening || 'Bank Muamalat 86776543';
-                const anText = config.atasNama || 'DKM Masjid';
-                ctx.font = "bold 24px sans-serif";
-                ctx.fillStyle = "#059669";
-                ctx.fillText(`${rekText} (a.n. ${anText})`, canvas.width / 2, 1025);
-
-                ctx.font = "26px sans-serif";
-                ctx.fillStyle = "#666666";
-                ctx.fillText("JWS DIGITAL MASJID", canvas.width / 2, 1080);
-
-                const pngFile = canvas.toDataURL("image/png");
-                const downloadLink = document.createElement("a");
-                downloadLink.download = `QR_LAPORAN_KEUANGAN.png`;
-                downloadLink.href = pngFile;
-                document.body.appendChild(downloadLink);
-                downloadLink.click();
-                document.body.removeChild(downloadLink);
-
-                showToast("Download Berhasil! QR Code Laporan telah disimpan.", "success");
-
-                URL.revokeObjectURL(url);
-            }
-        };
-        img.src = url;
     };
 
     return (
@@ -342,51 +284,26 @@ const OnlineFinanceSettingsForm = () => {
                         </div>
 
                         {/* Rincian Bank, Nomor Rekening & Atas Nama */}
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 bg-white/5 rounded-xl border border-white/10">
-                            <div className="space-y-2">
-                                <label className="text-sm font-bold text-white/70 flex items-center gap-2">
-                                    <Landmark className="w-4 h-4 text-emerald-400" />
-                                    Nama Bank
-                                </label>
-                                <input
-                                    type="text"
-                                    value={config.bankName !== undefined ? config.bankName : currentBankDetails.bankName}
-                                    onChange={(e) => handleBankNameChange(e.target.value)}
-                                    className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[var(--color-accent)] text-sm uppercase"
-                                    placeholder="Contoh: Bank Muamalat / BSI"
-                                />
-                                <p className="text-[10px] text-white/40 italic">Nama lembaga perbankan.</p>
-                            </div>
-
-                            <div className="space-y-2">
-                                <label className="text-sm font-bold text-white/70 flex items-center gap-2">
-                                    <CreditCard className="w-4 h-4 text-emerald-400" />
-                                    Nomor Rekening
-                                </label>
-                                <input
-                                    type="text"
-                                    value={config.nomorRekening !== undefined ? config.nomorRekening : currentBankDetails.nomorRekening}
-                                    onChange={(e) => handleNomorRekeningChange(e.target.value)}
-                                    className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-[#fde047] font-mono font-bold focus:outline-none focus:border-[var(--color-accent)] text-sm tracking-wider"
-                                    placeholder="Contoh: 86776543"
-                                />
-                                <p className="text-[10px] text-white/40 italic">Nomor rekening transfer masjid.</p>
-                            </div>
-
-                            <div className="space-y-2">
-                                <label className="text-sm font-bold text-white/70 flex items-center gap-2">
-                                    <UserCheck className="w-4 h-4 text-emerald-400" />
-                                    Atas Nama Rekening (a.n.)
-                                </label>
-                                <input
-                                    type="text"
-                                    value={config.atasNama !== undefined ? config.atasNama : currentBankDetails.atasNama}
-                                    onChange={(e) => handleAtasNamaChange(e.target.value)}
-                                    className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[var(--color-accent)] text-sm"
-                                    placeholder="Contoh: DKM Masjid Babul Gaffar"
-                                />
-                                <p className="text-[10px] text-white/40 italic">Nama pemilik rekening pada web laporan.</p>
-                            </div>
+                        <div className="p-4 bg-white/5 rounded-xl border border-white/10">
+                            <BankDetailsFieldset
+                                values={{
+                                    bankName: config.bankName !== undefined ? config.bankName : currentBankDetails.bankName,
+                                    nomorRekening: config.nomorRekening !== undefined ? config.nomorRekening : currentBankDetails.nomorRekening,
+                                    atasNama: config.atasNama !== undefined ? config.atasNama : currentBankDetails.atasNama,
+                                }}
+                                onChange={(updates) => {
+                                    if (updates.bankName !== undefined) handleBankNameChange(updates.bankName);
+                                    if (updates.nomorRekening !== undefined) handleNomorRekeningChange(updates.nomorRekening);
+                                    if (updates.atasNama !== undefined) handleAtasNamaChange(updates.atasNama);
+                                }}
+                                title="Rincian Bank, Nomor Rekening & Atas Nama"
+                                description="Disinkronkan otomatis ke parameter URL laporan web & kartu QR."
+                                placeholders={{
+                                    bankName: 'Contoh: Bank Muamalat / BSI',
+                                    nomorRekening: 'Contoh: 86776543',
+                                    atasNama: 'Contoh: DKM Masjid Babul Gaffar',
+                                }}
+                            />
                         </div>
 
                         {/* Report URL */}
@@ -442,46 +359,24 @@ const OnlineFinanceSettingsForm = () => {
 
                 {/* QR Preview Section (only shown when Keuangan Online is enabled) */}
                 {config.enabled && config.reportUrl && (
-                    <div className="mt-8 bg-gradient-to-br from-zinc-900 to-black rounded-2xl p-6 border border-white/5 relative overflow-hidden group">
-                        <div className="absolute top-0 right-0 p-4 opacity-10">
-                            <QrCode size={120} className="text-[var(--color-accent)]" />
-                        </div>
-                        <div className="relative z-10 flex gap-6 items-center">
-                            <div className="bg-white p-2 rounded-xl shadow-xl flex flex-col items-center gap-2">
-                                <QRCode
-                                    id="preview-qr-finance"
-                                    value={config.reportUrl}
-                                    size={128}
-                                    style={{ height: "auto", maxWidth: "100%", width: "100%" }}
-                                    viewBox={`0 0 256 256`}
-                                />
-                            </div>
-                            <div className="flex-1 space-y-3">
-                                <div className="space-y-1">
-                                    <p className="text-[10px] text-[var(--color-accent)] font-black uppercase tracking-widest">Preview QR Laporan</p>
-                                    <h4 className="text-xl font-bold text-white">Laporan Keuangan Online</h4>
-                                    {(currentBankDetails.bankName || currentBankDetails.nomorRekening || currentBankDetails.atasNama) && (
-                                        <div className="text-xs space-y-0.5">
-                                            <p className="font-bold text-emerald-400">
-                                                {currentBankDetails.bankName} {currentBankDetails.nomorRekening && `• No. ${currentBankDetails.nomorRekening}`}
-                                            </p>
-                                            {currentBankDetails.atasNama && (
-                                                <p className="text-[11px] text-white/60">a.n. {currentBankDetails.atasNama}</p>
-                                            )}
-                                        </div>
-                                    )}
-                                    <p className="text-xs text-white/40 truncate max-w-[200px]">{config.reportUrl}</p>
-                                </div>
-                                <button
-                                    onClick={downloadQr}
-                                    className="flex items-center gap-2 px-4 py-2 bg-[var(--color-accent)] hover:opacity-90 text-[var(--color-accent-content)] rounded-lg text-sm font-bold transition-all shadow-lg"
-                                >
-                                    <Download className="w-4 h-4" />
-                                    DOWNLOAD QR
-                                </button>
-                            </div>
-                        </div>
-                    </div>
+                    <QrExportCard
+                        className="mt-8"
+                        elementId="preview-qr-finance"
+                        value={config.reportUrl}
+                        title="Laporan Keuangan Online"
+                        description={[
+                            currentBankDetails.bankName,
+                            currentBankDetails.nomorRekening ? `No. ${currentBankDetails.nomorRekening}` : '',
+                            currentBankDetails.atasNama ? `(a.n. ${currentBankDetails.atasNama})` : '',
+                        ]
+                            .filter(Boolean)
+                            .join(' • ') || config.reportUrl}
+                        exportTitle="LAPORAN KEUANGAN DETAIL"
+                        exportSubtitle={`${config.rekening || 'Bank Muamalat 86776543'} (a.n. ${config.atasNama || 'DKM Masjid'})`}
+                        exportFilename="QR_LAPORAN_KEUANGAN.png"
+                        successMessage="Download Berhasil! QR Code Laporan telah disimpan."
+                        buttonLabel="DOWNLOAD QR"
+                    />
                 )}
             </div>
 

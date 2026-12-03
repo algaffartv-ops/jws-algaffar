@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import QRCode from 'react-qr-code';
 import { useAppState } from '../../contexts/AppStateContext';
 import { motion } from 'framer-motion';
 import { extractBankDetails } from '../../utils/bankDetails';
 import IslamicPatternBg from './IslamicPatternBg';
+import { NeonQrFrame, BankDetailsCard } from '../Screens/Shared/NeonQrFrame';
+import FloatingQrBadge from '../Screens/Shared/FloatingQrBadge';
 
 interface MasjidQrProps {
     variant?: 'main' | 'fullscreen';
@@ -83,46 +84,7 @@ export const QrDisplayBox: React.FC<QrDisplayBoxProps> = ({
             <div className="absolute right-0 top-1/4 bottom-1/4 w-[2px] bg-gradient-to-b from-transparent via-cyan-400 to-transparent shadow-[0_0_15px_#22d3ee] pointer-events-none" />
 
             {/* Left Column: QR Code with Neon Viewfinder Bracket Frame */}
-            <div className={`relative bg-[#0c1a2e]/90 shadow-[0_0_40px_rgba(34,211,238,0.45)] flex items-center justify-center flex-shrink-0 z-10 ${
-                isSmall
-                    ? 'p-4 rounded-2xl border-2 border-cyan-400/70'
-                    : 'p-8 rounded-[2.5rem] border-[3px] border-cyan-400/80'
-            }`}>
-                {/* 4 Corner Neon Brackets */}
-                <div className={`absolute border-cyan-300 shadow-[0_0_10px_#22d3ee] ${
-                    isSmall
-                        ? 'top-2 left-2 w-5 h-5 border-t-[2.5px] border-l-[2.5px] rounded-lg'
-                        : 'top-3 left-3 w-9 h-9 border-t-[4px] border-l-[4px] rounded-2xl'
-                }`} />
-                <div className={`absolute border-cyan-300 shadow-[0_0_10px_#22d3ee] ${
-                    isSmall
-                        ? 'top-2 right-2 w-5 h-5 border-t-[2.5px] border-r-[2.5px] rounded-lg'
-                        : 'top-3 right-3 w-9 h-9 border-t-[4px] border-r-[4px] rounded-2xl'
-                }`} />
-                <div className={`absolute border-cyan-300 shadow-[0_0_10px_#22d3ee] ${
-                    isSmall
-                        ? 'bottom-2 left-2 w-5 h-5 border-b-[2.5px] border-l-[2.5px] rounded-lg'
-                        : 'bottom-3 left-3 w-9 h-9 border-b-[4px] border-l-[4px] rounded-2xl'
-                }`} />
-                <div className={`absolute border-cyan-300 shadow-[0_0_10px_#22d3ee] ${
-                    isSmall
-                        ? 'bottom-2 right-2 w-5 h-5 border-b-[2.5px] border-r-[2.5px] rounded-lg'
-                        : 'bottom-3 right-3 w-9 h-9 border-b-[4px] border-r-[4px] rounded-2xl'
-                }`} />
-
-                {/* White QR Plaque */}
-                <div className={`bg-white shadow-xl flex items-center justify-center ${
-                    isSmall ? 'p-2.5 rounded-xl' : 'p-5 rounded-3xl'
-                }`}>
-                    <QRCode
-                        value={qrLink}
-                        size={isSmall ? 260 : 480}
-                        viewBox="0 0 256 256"
-                        style={{ height: "auto", maxWidth: "100%", width: isSmall ? "220px" : "460px" }}
-                        level="H"
-                    />
-                </div>
-            </div>
+            <NeonQrFrame value={qrLink} isSmall={isSmall} />
 
             {/* Right Column: Descriptions matching reference image */}
             <div className="flex flex-col justify-center flex-1 z-10 min-w-0 text-left">
@@ -156,37 +118,12 @@ export const QrDisplayBox: React.FC<QrDisplayBoxProps> = ({
                     </p>
 
                     {hasBankDetails && (
-                        <div className={`rounded-2xl bg-[#0c1a2e]/90 border border-cyan-500/30 shadow-[0_0_20px_rgba(34,211,238,0.12)] backdrop-blur-md flex flex-col ${
-                            isSmall 
-                                ? 'py-1.5 px-3 max-w-lg gap-1' 
-                                : 'py-3.5 px-6 max-w-2xl gap-2'
-                        }`}>
-                            {bankDetails.bankName && (
-                                <div className={`flex items-center font-semibold ${isSmall ? 'text-xs lg:text-sm' : 'text-base xl:text-lg'}`}>
-                                    <span className={`text-slate-400 font-medium flex-shrink-0 tracking-wide ${isSmall ? 'w-28' : 'w-44 xl:w-48'}`}>Nama Bank</span>
-                                    <span className="text-cyan-400 font-bold mr-2.5">:</span>
-                                    <span className="text-slate-100 font-black uppercase tracking-wider">{bankDetails.bankName}</span>
-                                </div>
-                            )}
-                            {bankDetails.nomorRekening && (
-                                <div className={`flex items-center font-semibold ${isSmall ? 'text-xs lg:text-sm' : 'text-base xl:text-lg'}`}>
-                                    <span className={`text-slate-400 font-medium flex-shrink-0 tracking-wide ${isSmall ? 'w-28' : 'w-44 xl:w-48'}`}>Nomor Rekening</span>
-                                    <span className="text-cyan-400 font-bold mr-2.5">:</span>
-                                    <span className={`text-[#fde047] font-mono font-black tracking-widest drop-shadow-[0_0_10px_rgba(253,224,71,0.35)] ${
-                                        isSmall ? 'text-sm lg:text-base' : 'text-xl xl:text-2xl'
-                                    }`}>
-                                        {bankDetails.nomorRekening}
-                                    </span>
-                                </div>
-                            )}
-                            {bankDetails.atasNama && (
-                                <div className={`flex items-center font-semibold ${isSmall ? 'text-xs lg:text-sm' : 'text-base xl:text-lg'}`}>
-                                    <span className={`text-slate-400 font-medium flex-shrink-0 tracking-wide ${isSmall ? 'w-28' : 'w-44 xl:w-48'}`}>Atas Nama</span>
-                                    <span className="text-cyan-400 font-bold mr-2.5">:</span>
-                                    <span className="text-slate-200 font-bold uppercase tracking-wide">{bankDetails.atasNama}</span>
-                                </div>
-                            )}
-                        </div>
+                        <BankDetailsCard
+                            bankName={bankDetails.bankName}
+                            nomorRekening={bankDetails.nomorRekening}
+                            atasNama={bankDetails.atasNama}
+                            isSmall={isSmall}
+                        />
                     )}
                 </div>
 
@@ -273,34 +210,13 @@ const MasjidQr: React.FC<MasjidQrProps> = ({ variant = 'main' }) => {
 
     // Default variant for main screen area (bottom corner usually)
     return (
-        <motion.div
+        <FloatingQrBadge
             key={qrLink}
-            initial={{ opacity: 0, y: 10, scale: 0.9 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -10, scale: 1.1 }}
-            transition={{ duration: 0.4 }}
-            className="flex flex-col items-center gap-1.5 pointer-events-auto"
-        >
-            <div className="relative group">
-                {/* Decorative glow */}
-                <div className="absolute inset-[-2px] bg-[var(--color-accent)]/20 blur-md rounded-xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
-
-                <div className="relative w-32 h-32 bg-white p-1.5 rounded-xl shadow-xl border border-white/10 flex items-center justify-center">
-                    <QRCode
-                        value={qrLink}
-                        size={116}
-                        viewBox={`0 0 256 256`}
-                        style={{ height: "100%", maxWidth: "100%", width: "100%" }}
-                        level="M"
-                    />
-                </div>
-            </div>
-            <div className="bg-black/70 backdrop-blur-md px-3 py-1 rounded-full border border-white/15 shadow-lg max-w-[220px] text-center">
-                <span className="text-[10px] font-black text-white uppercase tracking-[0.05em] whitespace-nowrap drop-shadow-sm truncate block">
-                    {qrLabel}
-                </span>
-            </div>
-        </motion.div>
+            value={qrLink}
+            label={qrLabel || 'INFAQ DIGITAL MASJID'}
+            interactiveGlow
+            className="pointer-events-auto"
+        />
     );
 };
 

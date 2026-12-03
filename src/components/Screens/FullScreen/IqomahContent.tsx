@@ -6,6 +6,7 @@
 import { useMemo } from 'react';
 import { OctagonX, Timer } from 'lucide-react';
 import FullscreenShell, { FullscreenTheme } from './shared/FullscreenShell';
+import FlipCountdown from '../Shared/FlipCountdown';
 import { motion, AnimatePresence } from 'framer-motion';
 import { DEFAULT_IQOMAH_HADITHS, IqomahHadithItem } from '../../../types/appState';
 
@@ -40,9 +41,9 @@ const IQOMAH_THEMES: Record<string, IqomahThemeConfig> = {
         accent: 'from-orange-400 to-rose-400'
     },
     maghrib: {
-        shell: { gradient: 'bg-gradient-to-br from-[#020617] via-[#4c0519] to-[#881337]', blurColors: ['bg-rose-500/20', 'bg-purple-600/10'], accentColor: 'rose' },
-        glow: 'rgba(244,63,94,0.3)',
-        accent: 'from-rose-400 to-pink-400'
+        shell: { gradient: 'bg-gradient-to-br from-[#020617] via-[#7c2d12] to-[#b45309]', blurColors: ['bg-amber-500/20', 'bg-red-700/15'], accentColor: 'amber' },
+        glow: 'rgba(245,158,11,0.3)',
+        accent: 'from-amber-300 to-orange-500'
     },
     isya: {
         shell: { gradient: 'bg-gradient-to-br from-[#020617] via-[#1e1b4b] to-[#312e81]', blurColors: ['bg-indigo-500/20', 'bg-blue-600/10'], accentColor: 'indigo' },
@@ -82,9 +83,11 @@ const IqomahContent = ({ countdown, prayerName, formatCountdown, totalDuration, 
     }, [countdown, totalDuration, activeHadiths.length]);
     const currentHadith = activeHadiths[hadithIndex];
 
+    const formattedTime = formatCountdown(countdown);
+
     return (
         <FullscreenShell theme={theme.shell}>
-            <div className="relative z-10 text-center w-full max-w-7xl px-8 flex flex-col items-center">
+            <div className="relative z-10 text-center w-full h-full max-w-[1800px] px-8 pt-36 md:pt-40 pb-6 flex flex-col items-center justify-start">
                 {/* Header Label */}
                 <motion.div
                     initial={{ opacity: 0, y: -20 }}
@@ -104,47 +107,52 @@ const IqomahContent = ({ countdown, prayerName, formatCountdown, totalDuration, 
                     initial={{ opacity: 0, scale: 0.9 }}
                     animate={{ opacity: 1, scale: 1 }}
                     transition={{ delay: 0.2, duration: 1 }}
-                    className="mb-1"
+                    className="mb-3"
                 >
-                    <h1 className="text-7xl md:text-9xl font-black text-white tracking-tighter drop-shadow-2xl flex flex-wrap justify-center items-center gap-x-6 uppercase leading-none">
+                    <h1 className="text-7xl md:text-8xl font-black text-white tracking-tighter drop-shadow-2xl flex flex-wrap justify-center items-center gap-x-6 uppercase leading-none">
                         IQOMAH <span className={`bg-gradient-to-r ${theme.accent} bg-clip-text text-transparent`}>{prayerName}</span>
                     </h1>
                 </motion.div>
 
-                {/* Massive Countdown Timer (1.2x larger, tighter gap with title) */}
-                <div className="relative group perspective-1000 mb-2">
-                    {/* Glass Circle Backdrop */}
-                    <div className="absolute inset-0 bg-white/5 rounded-full blur-3xl scale-110 opacity-30 group-hover:opacity-50 transition-opacity duration-1000" />
+                {/* Massive Split-Flap (Flip-Flop) Mechanical Countdown Timer */}
+                <div className="relative group perspective-1000 my-1">
+                    {/* Ambient Radial Glow Backdrop */}
+                    <div
+                        className="absolute -inset-12 rounded-full blur-3xl opacity-35 pointer-events-none transition-opacity duration-700"
+                        style={{
+                            background: showWarning
+                                ? 'radial-gradient(ellipse at center, rgba(239,68,68,0.45) 0%, transparent 70%)'
+                                : `radial-gradient(ellipse at center, ${theme.glow} 0%, transparent 70%)`,
+                        }}
+                    />
 
                     <motion.div
-                        initial={{ opacity: 0 }}
+                        initial={{ opacity: 0, scale: 0.96 }}
                         animate={showWarning ? {
-                            opacity: [1, 0.85, 1],
-                            scale: [1, 1.05, 1], // GPU-composited pulsing
+                            opacity: [1, 0.92, 1],
+                            scale: [1, 1.02, 1],
                         } : {
                             opacity: 1,
                             scale: 1,
                         }}
                         transition={showWarning ? {
-                            scale: { repeat: Infinity, duration: 1.5, ease: "easeInOut" },
-                            opacity: { repeat: Infinity, duration: 1.5, ease: "easeInOut" },
+                            scale: { repeat: Infinity, duration: 1.8, ease: "easeInOut" },
+                            opacity: { repeat: Infinity, duration: 1.8, ease: "easeInOut" },
                         } : {
                             duration: 0.5
                         }}
-                        style={{ textShadow: `0 0 30px ${theme.glow}` }}
-                        className="relative flex items-center justify-center font-black leading-[0.88] tabular-nums tracking-tighter text-white"
+                        className="relative z-10"
                     >
-                        {/* THE MASSIVE TIMER WITH SPACING */}
-                        <div className="text-[24rem] md:text-[31.2rem] flex items-center">
-                            <span>{formatCountdown(countdown).split(':')[0]}</span>
-                            <span className="mx-8 md:mx-16 opacity-80">:</span>
-                            <span>{formatCountdown(countdown).split(':')[1]}</span>
-                        </div>
+                        <FlipCountdown
+                            formattedTime={formattedTime}
+                            isWarning={showWarning}
+                            glowColor={theme.glow}
+                        />
                     </motion.div>
                 </div>
 
                 {/* Hadith Text Underneath Countdown (hidden when Warning appears at <= 120s) */}
-                <div className="w-full max-w-7xl mt-4 min-h-[140px] flex items-center justify-center">
+                <div className="w-full max-w-7xl mt-5 min-h-[130px] flex items-center justify-center">
                     <AnimatePresence mode="wait">
                         {!showWarning && currentHadith && (
                             <motion.div

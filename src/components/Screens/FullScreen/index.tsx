@@ -6,13 +6,12 @@
 
 import { lazy, Suspense, useMemo } from 'react';
 import { useSettings, useRuntimeStatus } from '../../../contexts/AppStateContext';
-import { resolveActiveSlideshowGroup } from '../../../types/appState';
+import { resolveFullscreenHudGroup } from '../../../types/appState';
 import { resolveGlobalFullscreenHudPolicy } from '../../../utils/fullscreenHudPriority';
 import { getPrayerLabel } from '../../../types/prayerSettings';
 import Brand from '../Header/Brand';
 import { usePrayerTimeData, usePrayerTimeTicker } from '../../../contexts/PrayerTimeContext';
-import { differenceInSeconds, format } from 'date-fns';
-import { getPrayerLabelWithFriday } from '../../../constants';
+import { differenceInSeconds } from 'date-fns';
 import PrayerTimesList from '../PrayerTimes/PrayerTimesList';
 import SmallClock from '../Header/SmallClock';
 import MasjidQr from '../../Utils/MasjidQr';
@@ -20,6 +19,7 @@ import OnlineFinanceSlide from './shared/OnlineFinanceSlide';
 import InfaqQrSlide from './shared/InfaqQrSlide';
 import FinanceQrSlide from './shared/FinanceQrSlide';
 import JumatQrSlide from './shared/JumatQrSlide';
+import NextPrayerCard from '../Shared/NextPrayerCard';
 import { AnimatePresence, motion } from 'framer-motion';
 
 // Import content components
@@ -48,7 +48,6 @@ export const formatCountdown = (seconds: number): string => {
 const StandbyNextPrayerCard = () => {
     const { settings } = useSettings();
     const { nextPrayer, countdown, now } = usePrayerTimeTicker();
-    const isJumatEnabled = settings.jumat?.enabled ?? true;
 
     const standbySettings = settings.standbySlideshow;
     const isEnabled = standbySettings?.showNextPrayerCard ?? true;
@@ -64,9 +63,6 @@ const StandbyNextPrayerCard = () => {
         return null;
     }
 
-    const prayerLabel = getPrayerLabelWithFriday(nextPrayer.name, now, isJumatEnabled);
-    const prayerTimeFormatted = format(nextPrayer.time, 'HH:mm');
-
     return (
         <motion.div
             initial={{ opacity: 0, scale: 0.9, y: 20 }}
@@ -75,30 +71,11 @@ const StandbyNextPrayerCard = () => {
             transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
             className="absolute right-10 bottom-8 z-[100] pointer-events-none"
         >
-            <div className="bg-black/85 backdrop-blur-md border-2 border-white/20 rounded-3xl px-10 py-7 shadow-2xl flex items-center gap-10 animate-border-shimmer">
-                <div className="flex flex-col items-center">
-                    <span className="text-[20px] font-bold uppercase tracking-[0.25em] text-white/60 leading-none mb-2">
-                        Menuju
-                    </span>
-                    <span className="text-4xl font-black uppercase tracking-wider text-[var(--color-accent)] drop-shadow-md leading-tight">
-                        {prayerLabel}
-                    </span>
-                    <span className="text-4xl font-semibold text-white/60 tracking-wider mt-1.5 items-center">
-                        {prayerTimeFormatted}
-                    </span>
-                </div>
-
-                <div className="h-20 w-[2px] bg-white/20" />
-
-                <div className="flex flex-col items-center">
-                    <span className="text-[18px] font-bold uppercase tracking-widest text-white/50 leading-none mb-2">
-                        Hitung Mundur
-                    </span>
-                    <span className="text-6xl font-black font-mono text-white tabular-nums tracking-tight drop-shadow-lg leading-none">
-                        {countdown || '--:--'}
-                    </span>
-                </div>
-            </div>
+            <NextPrayerCard
+                variant="floating"
+                nextPrayer={nextPrayer}
+                countdown={countdown}
+            />
         </motion.div>
     );
 };
@@ -114,7 +91,13 @@ export const FULLSCREEN_STATES = [
     'info_qurban', 'standby_slideshow', 'live', 'masjid_qr', 'finance_qr', 'jumat_qr', 'online_finance'
 ] as const;
 
-const FullScreen = ({ onOpenSettings }: { onOpenSettings: () => void }) => {
+const FullScreen = ({
+    onOpenSettings,
+    onOpenQuickAccess,
+}: {
+    onOpenSettings: () => void;
+    onOpenQuickAccess?: () => void;
+}) => {
     const { settings } = useSettings();
     const { 
         currentState, currentPrayer, countdown, 
@@ -125,15 +108,13 @@ const FullScreen = ({ onOpenSettings }: { onOpenSettings: () => void }) => {
 
     const isFullScreen = FULLSCREEN_STATES.includes(currentState as any);
 
-    const activeStandbyGroup = useMemo(
-        () => (currentState === 'standby_slideshow'
-            ? resolveActiveSlideshowGroup(settings.slideshowGroups, 'standby_slideshow')
-            : null),
+    const activeHudGroup = useMemo(
+        () => resolveFullscreenHudGroup(settings.slideshowGroups, currentState),
         [currentState, settings.slideshowGroups]
     );
     const globalHudPolicy = useMemo(
-        () => resolveGlobalFullscreenHudPolicy(currentState, activeStandbyGroup, activeSlideType),
-        [currentState, activeStandbyGroup, activeSlideType]
+        () => resolveGlobalFullscreenHudPolicy(currentState, activeHudGroup, activeSlideType),
+        [currentState, activeHudGroup, activeSlideType]
     );
 
     const prayerName = useMemo(() => {
@@ -172,19 +153,19 @@ const FullScreen = ({ onOpenSettings }: { onOpenSettings: () => void }) => {
             case 'khutbah_idul_adha':
                 return <SimpleStateOverlay {...contentProps} />;
             case 'waktu_jumat':
-                return <WaktuJumatContent {...contentProps} />;
+                return <WaktuJumatContent {...contentProps} onOpenSettings={onOpenSettings} onOpenQuickAccess={onOpenQuickAccess} />;
             
             case 'tarawih':
-                return <TarawihContent {...contentProps} />;
+                return <TarawihContent {...contentProps} onOpenSettings={onOpenSettings} onOpenQuickAccess={onOpenQuickAccess} />;
 
             case 'idul_fitri':
-                return <IdulFitriContent {...contentProps} />;
+                return <IdulFitriContent {...contentProps} onOpenSettings={onOpenSettings} onOpenQuickAccess={onOpenQuickAccess} />;
             case 'idul_adha':
             case 'info_qurban': 
-                return <IdulAdhaContent {...contentProps} />;
+                return <IdulAdhaContent {...contentProps} onOpenSettings={onOpenSettings} onOpenQuickAccess={onOpenQuickAccess} />;
 
             case 'standby_slideshow':
-                return <StandbySlideshowContent onOpenSettings={onOpenSettings} />;
+                return <StandbySlideshowContent onOpenSettings={onOpenSettings} onOpenQuickAccess={onOpenQuickAccess} />;
             case 'live':
                 return (
                     <div className="relative w-full h-full">
@@ -242,7 +223,7 @@ const FullScreen = ({ onOpenSettings }: { onOpenSettings: () => void }) => {
                                     transition={{ delay: 0.3, duration: 0.6 }}
                                     className="absolute top-4 left-4 z-20"
                                 >
-                                    <Brand onOpenSettings={onOpenSettings} variant="fullscreen" />
+                                    <Brand onOpenSettings={onOpenSettings} onOpenQuickAccess={onOpenQuickAccess} variant="fullscreen" />
                                 </motion.div>
                             )}
 

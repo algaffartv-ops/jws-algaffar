@@ -3,8 +3,8 @@
  * Handles: Text (with dynamic background), Image (with Ken Burns), Video, Live, and CCTV.
  */
 
-import { useState, useEffect, useRef } from 'react';
-import { getAssetFileUrl, getCachedAssetFileUrl, loadFallbackBlobUrl } from '../../../../utils/assetManager';
+import { useEffect, useRef } from 'react';
+import { useResolvedAssetUrl } from '../../../../hooks/useResolvedAssetUrl';
 import LiveSlide from '../../Shared/LiveSlide';
 import { motion } from 'framer-motion';
 import { useSettings } from '../../../../contexts/AppStateContext';
@@ -16,49 +16,12 @@ interface InfoImageSlideProps {
 const InfoImageSlide = ({ slide }: InfoImageSlideProps) => {
     const { settings } = useSettings();
     const videoRef = useRef<HTMLVideoElement>(null);
-    const hasTriedFallbackRef = useRef(false);
-    const [resolvedUrl, setResolvedUrl] = useState<string>(() => {
-        if (!slide?.content) return '';
-        if (slide.content.startsWith('/') || slide.content.startsWith('http') || slide.content.startsWith('file:') || slide.content.startsWith('asset:') || slide.content.startsWith('blob:')) {
-            return slide.content;
-        }
-        if (['image', 'video'].includes(slide.type)) {
-            return getCachedAssetFileUrl(slide.type, 'slides', slide.content) || '';
-        }
-        return '';
+    const assetType = slide?.type === 'image' || slide?.type === 'video' ? slide.type : null;
+    const { url, handleError } = useResolvedAssetUrl(assetType, 'slides', slide?.content, {
+        allowLeadingSlash: true,
+        enabled: assetType !== null,
     });
-
-    useEffect(() => {
-        hasTriedFallbackRef.current = false;
-        let active = true;
-        const resolve = async () => {
-            if (!slide?.content) return;
-            if (slide.content.startsWith('/') || slide.content.startsWith('http') || slide.content.startsWith('file:') || slide.content.startsWith('asset:') || slide.content.startsWith('blob:')) {
-                if (active) setResolvedUrl(slide.content);
-                return;
-            }
-            if (['image', 'video'].includes(slide.type)) {
-                try {
-                    const url = await getAssetFileUrl(slide.type, 'slides', slide.content);
-                    if (active) setResolvedUrl(url);
-                } catch {
-                    if (active) setResolvedUrl('');
-                }
-            }
-        };
-        resolve();
-        return () => { active = false; };
-    }, [slide]);
-
-    // Memory Leak Prevention: Revoke fallback blob URLs when changing or unmounting
-    useEffect(() => {
-        const currentUrl = resolvedUrl;
-        return () => {
-            if (currentUrl?.startsWith('blob:')) {
-                URL.revokeObjectURL(currentUrl);
-            }
-        };
-    }, [resolvedUrl]);
+    const resolvedUrl = url || '';
 
     // Release hardware video decoder buffer on unmount
     useEffect(() => {
@@ -71,17 +34,6 @@ const InfoImageSlide = ({ slide }: InfoImageSlideProps) => {
             }
         };
     }, []);
-
-    const handleError = async () => {
-        if (hasTriedFallbackRef.current || !slide?.content || resolvedUrl.startsWith('blob:')) {
-            setResolvedUrl('');
-            return;
-        }
-        hasTriedFallbackRef.current = true;
-        const type = slide.type === 'image' ? 'image' : 'video';
-        const blobUrl = await loadFallbackBlobUrl(type, 'slides', slide.content);
-        setResolvedUrl(blobUrl || '');
-    };
 
     // 1. TEXT SLIDE with Premium Gradient Background
     if (slide.type === 'text') {

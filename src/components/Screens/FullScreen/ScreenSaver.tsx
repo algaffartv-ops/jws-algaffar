@@ -1,23 +1,13 @@
 import { useState, useEffect } from 'react';
 import Brand from '../Header/Brand';
-import { ArtisticClock } from '../../Utils/ArtisticClocks';
-import { useSettings } from '../../../contexts/AppStateContext';
+import ClockHeader from '../Header/ClockHeader';
+import Tanggal from '../Header/Tanggal';
 
 interface ScreenSaverProps {
     onOpenSettings: () => void;
 }
 
 const ScreenSaver = ({ onOpenSettings }: ScreenSaverProps) => {
-    const { settings } = useSettings();
-    const [currentTime, setCurrentTime] = useState(new Date());
-
-    useEffect(() => {
-        const timer = setInterval(() => {
-            setCurrentTime(new Date());
-        }, 1000);
-        return () => clearInterval(timer);
-    }, []);
-
     // Floating animation position (kept within safe margins so Card Jam never clips)
     const [position, setPosition] = useState({ x: 50, y: 50 });
 
@@ -38,7 +28,7 @@ const ScreenSaver = ({ onOpenSettings }: ScreenSaverProps) => {
                 <Brand onOpenSettings={onOpenSettings} variant="fullscreen" />
             </div>
 
-            {/* Floating Active Clock Style Card */}
+            {/* Floating Active Clock Style Card + Reusable Date */}
             <div
                 className="absolute z-10 transition-all duration-[5000ms] ease-in-out"
                 style={{
@@ -48,22 +38,13 @@ const ScreenSaver = ({ onOpenSettings }: ScreenSaverProps) => {
                 }}
             >
                 <div className="flex flex-col items-center text-center opacity-90">
-                    {/* Card Jam sesuai Gaya Jam yang Aktif */}
-                    <ArtisticClock
-                        now={currentTime}
-                        style={settings.clockStyle || 'classic'}
-                        variant="header"
+                    <ClockHeader />
+                    <Tanggal
+                        align="center"
+                        variant="subtle"
+                        showHijri={false}
+                        className="mt-6"
                     />
-
-                    {/* Date */}
-                    <p className="text-2xl text-white/50 font-medium tracking-wide mt-6">
-                        {currentTime.toLocaleDateString('id-ID', {
-                            weekday: 'long',
-                            day: 'numeric',
-                            month: 'long',
-                            year: 'numeric',
-                        })}
-                    </p>
                 </div>
             </div>
 
