@@ -1,6 +1,12 @@
 import { useState } from 'react';
 import { useAppState } from '../../contexts/AppStateContext';
-import { SwitchSettings, SwitchConfig, SwitchSchedule } from '../../types/switchSettings';
+import {
+    SwitchSettings,
+    SwitchConfig,
+    SwitchSchedule,
+    getMaxRelayPins,
+    normalizeBoardProfile,
+} from '../../types/switchSettings';
 import { Zap, Tv, Volume2, Save, Play } from 'lucide-react';
 import { PrayerId } from '../../types/appState';
 import { invoke } from '@tauri-apps/api/core';
@@ -38,6 +44,7 @@ const SwitchSettingsForm = () => {
                 ip: switchSettings.relayIp,
                 port: switchSettings.usbPort,
                 baud: switchSettings.baudRate,
+                boardProfile: normalizeBoardProfile(switchSettings.boardProfile),
             });
 
             setTimeout(async () => {
@@ -49,6 +56,7 @@ const SwitchSettingsForm = () => {
                         ip: switchSettings.relayIp,
                         port: switchSettings.usbPort,
                         baud: switchSettings.baudRate,
+                        boardProfile: normalizeBoardProfile(switchSettings.boardProfile),
                     });
                     setIsTesting(false);
                 } catch (err) {
@@ -82,8 +90,19 @@ const SwitchSettingsForm = () => {
         });
     };
 
-    const selectedSwitch = switchSettings.switches.find((sw) => sw.id === selectedSwitchId);
+    const maxPins = getMaxRelayPins(switchSettings.boardProfile);
+    const visibleSwitches = switchSettings.switches.filter((sw) => sw.pin >= 1 && sw.pin <= maxPins);
+    const selectedSwitch = visibleSwitches.find((sw) => sw.id === selectedSwitchId);
     const isMasterEnabled = switchSettings.enabled ?? true;
+
+    const handleHardwareChange = (next: SwitchSettings) => {
+        const nextMax = getMaxRelayPins(next.boardProfile);
+        const currentSelected = next.switches.find((sw) => sw.id === selectedSwitchId);
+        if (currentSelected && currentSelected.pin > nextMax) {
+            setSelectedSwitchId('hardware');
+        }
+        setSwitchSettings(next);
+    };
 
     const handleToggleMaster = () => {
         const nextEnabled = !isMasterEnabled;
@@ -127,7 +146,7 @@ const SwitchSettingsForm = () => {
                             </span>
                         </div>
                         <p className="text-xs text-[var(--color-text-secondary)]">
-                            Aktifkan untuk mengelola koneksi USB Serial / WiFi ESP32 dan jadwal otomasi 8 channel relay.
+                            Aktifkan untuk mengelola koneksi USB / WiFi dan jadwal otomasi {maxPins} channel relay.
                         </p>
                     </div>
                 </div>
@@ -176,7 +195,10 @@ const SwitchSettingsForm = () => {
                         </button>
 
                         <div className="h-px bg-white/10 my-2" />
-                        {switchSettings.switches.map((sw) => (
+                        <div className="px-2 text-[10px] font-bold uppercase tracking-wider text-white/40">
+                            Channel ({visibleSwitches.length}/{maxPins})
+                        </div>
+                        {visibleSwitches.map((sw) => (
                             <button
                                 key={sw.id}
                                 type="button"
@@ -250,7 +272,7 @@ const SwitchSettingsForm = () => {
                                 <SwitchHardwarePanel
                                     switchSettings={switchSettings}
                                     isAndroid={isAndroid}
-                                    onChange={setSwitchSettings}
+                                    onChange={handleHardwareChange}
                                 />
                             ) : (
                                 <div className="flex-1 flex flex-col items-center justify-center text-white/20">

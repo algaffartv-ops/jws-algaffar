@@ -3,7 +3,7 @@ import { useSettings, useRuntimeStatus } from '../contexts/AppStateContext';
 import { usePrayerTimeData } from '../contexts/PrayerTimeContext';
 import { invoke } from '@tauri-apps/api/core';
 import { PrayerId } from '../types/appState';
-import { SwitchConfig } from '../types/switchSettings';
+import { SwitchConfig, getMaxRelayPins, normalizeBoardProfile } from '../types/switchSettings';
 import { differenceInSeconds } from 'date-fns';
 import { logger } from '../utils/logger';
 
@@ -68,24 +68,27 @@ export const evaluatePrayerSwitchState = (
     return latestState;
 };
 
+const DISPATCH_RETRY_BACKOFF_MS = 5000;
+
 const SwitchController = () => {
     const { settings } = useSettings();
     const { currentState, countdown } = useRuntimeStatus();
     const { prayerItems } = usePrayerTimeData();
     const switchSettings = settings.switches;
 
-    // Track current state of each pin to avoid redundant commands
+    // Track confirmed hardware state of each pin (committed only on dispatch success)
     const pinStateRef = useRef<Record<number, boolean>>({});
-    const stateTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+    const lastDispatchFailureAtRef = useRef<number>(0);
+    const lastObservedStateRef = useRef<string | null>(null);
+    const stateEnteredAtMsRef = useRef<number>(Date.now());
     const countdownRef = useRef(countdown);
     useEffect(() => {
         countdownRef.current = countdown;
     }, [countdown]);
 
     const triggerRelay = useCallback(
-        async (pin: number, status: boolean) => {
-            if (pinStateRef.current[pin] === status) return;
-            pinStateRef.current[pin] = status;
+        async (pin: number, status: boolean): Promise<boolean> => {
+            if (pinStateRef.current[pin] === status) return true;
 
             try {
                 logger.info(`Switching Relay PIN ${pin} to ${status ? 'ON' : 'OFF'}`, { pin, status });
@@ -96,140 +99,53 @@ const SwitchController = () => {
                     ip: settings.switches.relayIp,
                     port: settings.switches.usbPort,
                     baud: settings.switches.baudRate,
+                    boardProfile: normalizeBoardProfile(settings.switches.boardProfile),
                 });
+                pinStateRef.current[pin] = status;
+                lastDispatchFailureAtRef.current = 0;
+                return true;
             } catch (err) {
+                lastDispatchFailureAtRef.current = Date.now();
                 logger.error(
                     'Failed to trigger relay',
                     err instanceof Error ? err : new Error(String(err)),
                     { pin, status }
                 );
+                return false;
             }
         },
         [settings.switches.relayMode, settings.switches.relayIp, settings.switches.usbPort, settings.switches.baudRate]
     );
 
     const isMasterEnabled = switchSettings.enabled ?? true;
-
-    const hasEnabledPrayerSwitch = useMemo(
-        () => isMasterEnabled && switchSettings.switches.some((sw) => sw.enabled && sw.triggerType === 'prayer'),
+    const hasEnabledSwitch = useMemo(
+        () => isMasterEnabled && switchSettings.switches.some((sw) => sw.enabled),
         [isMasterEnabled, switchSettings.switches]
     );
 
-    const hasNegativeOffsetStateSwitch = useMemo(
-        () =>
-            isMasterEnabled &&
-            switchSettings.switches.some(
-                (sw) =>
-                    sw.enabled &&
-                    sw.triggerType === 'state' &&
-                    ((sw.onState && sw.onState.offset < 0) || (sw.offState && sw.offState.offset < 0))
-            ),
-        [isMasterEnabled, switchSettings.switches]
-    );
-
-    // 1. Prayer-scheduled switches (checked every 5 seconds only when at least one is enabled)
+    // Unified 1Hz evaluation & hardware dispatch (mirrors alGaffar_tv SwitchController.kt)
     useEffect(() => {
-        if (!hasEnabledPrayerSwitch) return;
-
-        const checkPrayerSwitches = () => {
-            const nowTime = Date.now();
-            const desiredPinStates: Record<number, boolean> = {};
-
-            switchSettings.switches.forEach((sw) => {
-                if (!sw.enabled || sw.triggerType !== 'prayer') return;
-                const shouldBeOn = evaluatePrayerSwitchState(sw, prayerItems, nowTime);
-                if (shouldBeOn) {
-                    desiredPinStates[sw.pin] = true;
-                } else if (desiredPinStates[sw.pin] === undefined) {
-                    desiredPinStates[sw.pin] = false;
-                }
-            });
-
-            Object.entries(desiredPinStates).forEach(([pinStr, shouldBeOn]) => {
-                const pin = parseInt(pinStr, 10);
-                triggerRelay(pin, shouldBeOn);
-            });
-        };
-
-        checkPrayerSwitches();
-        const interval = setInterval(checkPrayerSwitches, 5000);
-        return () => clearInterval(interval);
-    }, [hasEnabledPrayerSwitch, switchSettings, prayerItems, triggerRelay]);
-
-    // 2. State-based switches with positive/zero offset (when entering a state)
-    useEffect(() => {
-        if (!isMasterEnabled) return;
-        switchSettings.switches.forEach((sw) => {
-            if (!sw.enabled || sw.triggerType !== 'state') return;
-
-            // Check ON trigger on state entry
-            if (sw.onState?.state === currentState) {
-                const offsetMin = sw.onState.offset || 0;
-                const timerKey = `${sw.id}-on`;
-                if (stateTimersRef.current[timerKey]) {
-                    clearTimeout(stateTimersRef.current[timerKey]);
-                    delete stateTimersRef.current[timerKey];
-                }
-
-                if (offsetMin <= 0) {
-                    triggerRelay(sw.pin, true);
-                } else {
-                    stateTimersRef.current[timerKey] = setTimeout(() => {
-                        triggerRelay(sw.pin, true);
-                        delete stateTimersRef.current[timerKey];
-                    }, offsetMin * MINUTE_MS);
-                }
-            }
-
-            // Check OFF trigger on state entry
-            if (sw.offState?.state === currentState) {
-                const offsetMin = sw.offState.offset || 0;
-                const timerKey = `${sw.id}-off`;
-                if (stateTimersRef.current[timerKey]) {
-                    clearTimeout(stateTimersRef.current[timerKey]);
-                    delete stateTimersRef.current[timerKey];
-                }
-
-                if (offsetMin <= 0) {
-                    triggerRelay(sw.pin, false);
-                } else {
-                    stateTimersRef.current[timerKey] = setTimeout(() => {
-                        triggerRelay(sw.pin, false);
-                        delete stateTimersRef.current[timerKey];
-                    }, offsetMin * MINUTE_MS);
-                }
-            }
-        });
-    }, [isMasterEnabled, currentState, switchSettings, triggerRelay]);
-
-    // 3. State-based switches with negative offset (N minutes BEFORE a state starts)
-    useEffect(() => {
-        if (!hasNegativeOffsetStateSwitch) return;
+        if (!hasEnabledSwitch) return;
 
         const obligatoryIds: PrayerId[] = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
 
-        const checkPreStateTriggers = (
+        const evaluatePreStateTrigger = (
             now: Date,
             currentCountdown: number,
-            targetCfg: { state: string; offset: number } | undefined,
-            sw: SwitchConfig,
-            desiredStatus: boolean
-        ) => {
-            if (!targetCfg || targetCfg.offset >= 0) return;
+            targetCfg: { state: string; offset: number } | undefined
+        ): boolean => {
+            if (!targetCfg || targetCfg.offset >= 0) return false;
             const leadSeconds = Math.abs(targetCfg.offset) * 60;
 
-            // Case A: N minutes before 'pelaksanaan_sholat' -> happens during 'menunggu_iqomah' or 'khutbah'
             if (
                 targetCfg.state === 'pelaksanaan_sholat' &&
                 (currentState === 'menunggu_iqomah' || currentState === 'khutbah') &&
                 currentCountdown > 0 &&
                 currentCountdown <= leadSeconds
             ) {
-                triggerRelay(sw.pin, desiredStatus);
-                return;
+                return true;
             }
 
-            // Case B: N minutes before 'adzan' or 'tartil' -> check against upcoming obligatory prayer time
             for (const item of prayerItems) {
                 if (!obligatoryIds.includes(item.id as PrayerId)) continue;
                 const prayerId = item.id as PrayerId;
@@ -240,37 +156,80 @@ const SwitchController = () => {
                 if (secsToPrayer <= 0) continue;
 
                 if (targetCfg.state === 'adzan' && secsToPrayer <= leadSeconds) {
-                    triggerRelay(sw.pin, desiredStatus);
-                } else if (targetCfg.state === 'tartil') {
+                    return true;
+                }
+                if (targetCfg.state === 'tartil') {
                     const tartilStartSecs = pSettings.tartilDuration * 60;
                     if (secsToPrayer <= tartilStartSecs + leadSeconds && secsToPrayer > tartilStartSecs) {
-                        triggerRelay(sw.pin, desiredStatus);
+                        return true;
                     }
+                }
+            }
+            return false;
+        };
+
+        const evaluateAndDispatch = async () => {
+            const nowMs = Date.now();
+            if (lastObservedStateRef.current !== currentState) {
+                lastObservedStateRef.current = currentState;
+                stateEnteredAtMsRef.current = nowMs;
+            }
+
+            if (
+                lastDispatchFailureAtRef.current > 0 &&
+                nowMs - lastDispatchFailureAtRef.current < DISPATCH_RETRY_BACKOFF_MS
+            ) {
+                return;
+            }
+
+            const now = new Date(nowMs);
+            const stateElapsedSec = Math.max(0, Math.floor((nowMs - stateEnteredAtMsRef.current) / 1000));
+            const currentCountdown = countdownRef.current;
+            const desiredPinStates: Record<number, boolean> = {};
+
+            const maxPins = getMaxRelayPins(switchSettings.boardProfile);
+            for (const sw of switchSettings.switches) {
+                if (!sw.enabled || sw.pin < 1 || sw.pin > maxPins) continue;
+
+                if (sw.triggerType === 'prayer') {
+                    const shouldBeOn = evaluatePrayerSwitchState(sw, prayerItems, nowMs);
+                    desiredPinStates[sw.pin] = Boolean(desiredPinStates[sw.pin]) || shouldBeOn;
+                } else if (sw.triggerType === 'state') {
+                    const onOffset = sw.onState?.offset ?? 0;
+                    const offOffset = sw.offState?.offset ?? 0;
+
+                    const onMatched =
+                        (sw.onState?.state === currentState && onOffset >= 0 && stateElapsedSec >= onOffset * 60) ||
+                        evaluatePreStateTrigger(now, currentCountdown, sw.onState);
+                    const offMatched =
+                        (sw.offState?.state === currentState && offOffset >= 0 && stateElapsedSec >= offOffset * 60) ||
+                        evaluatePreStateTrigger(now, currentCountdown, sw.offState);
+
+                    if (onMatched) {
+                        desiredPinStates[sw.pin] = true;
+                    } else if (offMatched) {
+                        desiredPinStates[sw.pin] = false;
+                    } else if (pinStateRef.current[sw.pin] !== undefined) {
+                        desiredPinStates[sw.pin] = pinStateRef.current[sw.pin];
+                    }
+                }
+            }
+
+            for (const [pinStr, shouldBeOn] of Object.entries(desiredPinStates)) {
+                const pin = parseInt(pinStr, 10);
+                if (pinStateRef.current[pin] !== shouldBeOn) {
+                    const ok = await triggerRelay(pin, shouldBeOn);
+                    if (!ok) break; // Apply 5s retry backoff before next dispatch attempt
                 }
             }
         };
 
-        const runCheck = () => {
-            const now = new Date();
-            const currentCountdown = countdownRef.current;
-            switchSettings.switches.forEach((sw) => {
-                if (!sw.enabled || sw.triggerType !== 'state') return;
-                checkPreStateTriggers(now, currentCountdown, sw.onState, sw, true);
-                checkPreStateTriggers(now, currentCountdown, sw.offState, sw, false);
-            });
-        };
-
-        runCheck();
-        const timer = setInterval(runCheck, 1000);
-        return () => clearInterval(timer);
-    }, [hasNegativeOffsetStateSwitch, currentState, switchSettings, prayerItems, settings.prayerSettings, triggerRelay]);
-
-    // Cleanup all timers on unmount
-    useEffect(() => {
-        return () => {
-            Object.values(stateTimersRef.current).forEach(clearTimeout);
-        };
-    }, []);
+        void evaluateAndDispatch();
+        const interval = setInterval(() => {
+            void evaluateAndDispatch();
+        }, 1000);
+        return () => clearInterval(interval);
+    }, [hasEnabledSwitch, currentState, switchSettings, prayerItems, settings.prayerSettings, triggerRelay]);
 
     return null;
 };

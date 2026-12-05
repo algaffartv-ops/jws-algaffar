@@ -19,6 +19,7 @@ import { DEFAULT_APP_STATE_SETTINGS } from '../../types/appState';
 import {
     checkForDesktopUpdate,
     downloadAndInstallDesktopUpdate,
+    FALLBACK_APP_VERSION,
     getCurrentAppVersion,
     type DesktopUpdateCheckResult,
     type DesktopUpdateDownloadProgress,
@@ -27,7 +28,7 @@ import {
 const BackupSettingsForm: React.FC = () => {
     const [isBackingUp, setIsBackingUp] = useState(false);
     const [isRestoring, setIsRestoring] = useState(false);
-    const [appVersion, setAppVersion] = useState('1.0.0');
+    const [appVersion, setAppVersion] = useState(FALLBACK_APP_VERSION);
     const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
     const [isInstallingUpdate, setIsInstallingUpdate] = useState(false);
     const [updateResult, setUpdateResult] = useState<DesktopUpdateCheckResult | null>(null);

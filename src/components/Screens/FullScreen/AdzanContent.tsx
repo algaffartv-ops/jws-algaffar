@@ -2,10 +2,11 @@
  * Adzan Content Component - Mosque Horizon Theme (Multi-Theme Support)
  */
 
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { Volume2, User } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { useSettings } from '../../../contexts/AppStateContext';
-import { PrayerId } from '../../../types/appState';
+import { DEFAULT_ADZAN_HADITHS, PrayerId } from '../../../types/appState';
 import FullscreenShell, { FullscreenTheme } from './shared/FullscreenShell';
 import { MosqueSilhouette as SharedMosqueSilhouette } from './shared/MosqueSilhouette';
 
@@ -141,9 +142,27 @@ const AdzanContent = ({ countdown, prayerName, formatCountdown }: AdzanContentPr
     const prayerId = themeToPrayerId(themeKey);
     const prayerSettings = settings.prayerSettings[prayerId];
     const displayTagline = prayerSettings?.adzanTagline || 'Panggilan Suci';
-    const displayMessage = prayerSettings?.adzanMessage || theme.desc;
     const muadzinName = (prayerSettings?.muadzinName || prayerSettings?.muadzin || '').trim();
     const showMuadzinCard = Boolean(muadzinName && !prayerSettings?.isAdzan);
+
+    // Filter active adzan hadiths (fallback to defaults if undefined)
+    const activeHadiths = useMemo(
+        () => (settings.adzanHadiths ?? DEFAULT_ADZAN_HADITHS).filter((h) => h.enabled !== false && h.translation.trim().length > 0),
+        [settings.adzanHadiths]
+    );
+
+    // Track initial countdown so slide rotation always starts at index 0 and advances every 15s
+    const startCountdownRef = useRef<number>(countdown);
+    if (countdown > startCountdownRef.current) {
+        startCountdownRef.current = countdown;
+    }
+    const totalDuration = Math.max(startCountdownRef.current, (prayerSettings?.adzanDuration || 0) * 60);
+    const hadithIndex = useMemo(() => {
+        if (activeHadiths.length === 0) return 0;
+        const elapsed = totalDuration > 0 ? Math.max(0, totalDuration - countdown) : 0;
+        return Math.floor(elapsed / 15) % activeHadiths.length;
+    }, [countdown, totalDuration, activeHadiths.length]);
+    const currentHadith = activeHadiths[hadithIndex];
 
     // 2. Memoize random particles per theme so they are not regenerated on every countdown tick
     const particles = useMemo(() => {
@@ -224,13 +243,29 @@ const AdzanContent = ({ countdown, prayerName, formatCountdown }: AdzanContentPr
                     </h1>
                 </div>
 
-                {/* Quote / Message */}
-                <div className="mt-8 flex flex-col items-center gap-4 max-w-4xl">
-                    <div className="h-[2px] w-72 md:w-96 bg-gradient-to-r from-transparent via-white/40 to-transparent" />
-                    <span className="text-2xl md:text-3xl lg:text-4xl font-serif italic font-medium text-white/90 tracking-wide text-center px-6 leading-relaxed">
-                        "{displayMessage}"
-                    </span>
-                    <div className="h-[2px] w-72 md:w-96 bg-gradient-to-r from-transparent via-white/40 to-transparent" />
+                {/* Rotating Hadith Slide (every 15 seconds, matching IqomahContent) */}
+                <div className="w-full max-w-6xl mt-8 min-h-[140px] flex items-center justify-center">
+                    <AnimatePresence mode="wait">
+                        {currentHadith && (
+                            <motion.div
+                                key={currentHadith.id || hadithIndex}
+                                initial={{ opacity: 0, y: 12 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={{ opacity: 0, y: -12 }}
+                                transition={{ duration: 0.5 }}
+                                className="w-full bg-white/5 backdrop-blur-xl border border-white/10 rounded-3xl px-8 py-6 shadow-2xl space-y-3 text-center"
+                            >
+                                <p className="text-3xl md:text-4xl lg:text-5xl text-white/90 font-medium leading-snug">
+                                    {currentHadith.translation}
+                                </p>
+                                {currentHadith.source.trim() && (
+                                    <p className={`text-lg md:text-[1.3125rem] font-bold uppercase tracking-widest bg-gradient-to-r ${theme.accent} bg-clip-text text-transparent`}>
+                                        — {currentHadith.source}
+                                    </p>
+                                )}
+                            </motion.div>
+                        )}
+                    </AnimatePresence>
                 </div>
             </div>
 

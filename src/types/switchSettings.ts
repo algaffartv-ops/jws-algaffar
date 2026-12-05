@@ -30,8 +30,50 @@ export interface SwitchConfig {
     };
 }
 
+export type BoardProfile = 'esp32' | 'wemos_d1' | 'usb_relay';
+
+export const BOARD_PROFILES: ReadonlyArray<{
+    id: BoardProfile;
+    label: string;
+    channels: number;
+    description: string;
+}> = [
+    { id: 'esp32', label: 'ESP32 (8 Channel)', channels: 8, description: 'Board relay WiFi / USB Serial 8 channel (PIN 1–8)' },
+    { id: 'wemos_d1', label: 'Wemos (4 Channel)', channels: 4, description: 'Board relay WiFi / USB Serial 4 channel (PIN 1–4)' },
+    { id: 'usb_relay', label: 'USB HID (2 Channel)', channels: 2, description: 'Modul USB Relay HID Plug & Play 2 channel (PIN 1–2)' },
+];
+
+export function normalizeBoardProfile(profile?: string | null): BoardProfile {
+    switch (profile?.trim().toLowerCase()) {
+        case 'usb_relay':
+        case 'usb_relay_1':
+        case 'usb_relay_2':
+        case 'usb_hid':
+            return 'usb_relay';
+        case 'wemos_d1':
+        case 'wemos_4':
+        case 'wemos_2':
+        case 'wemos':
+            return 'wemos_d1';
+        default:
+            return 'esp32';
+    }
+}
+
+export function getMaxRelayPins(profile?: string | null): number {
+    switch (normalizeBoardProfile(profile)) {
+        case 'usb_relay':
+            return 2;
+        case 'wemos_d1':
+            return 4;
+        default:
+            return 8;
+    }
+}
+
 export interface SwitchSettings {
     enabled?: boolean; // Master toggle for entire Hardware Saklar feature (defaults true if undefined)
+    boardProfile?: BoardProfile;
     relayMode: 'serial' | 'wifi';
     relayIp: string;
     usbPort: string;
@@ -43,6 +85,7 @@ const emptySchedule = (): SwitchSchedule => ({ onOffset: null, offOffset: null }
 
 export const DEFAULT_SWITCH_SETTINGS: SwitchSettings = {
     enabled: true,
+    boardProfile: 'esp32',
     relayMode: 'serial',
     relayIp: '192.168.1.50',
     usbPort: '/dev/ttyUSB0',

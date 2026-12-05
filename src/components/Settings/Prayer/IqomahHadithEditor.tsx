@@ -6,9 +6,20 @@ import DebouncedTextInput from '../Shared/DebouncedTextInput';
 export interface IqomahHadithEditorProps {
     hadiths: IqomahHadithItem[];
     onChange: (next: IqomahHadithItem[]) => void;
+    title?: string;
+    subtitle?: string;
+    defaultHadiths?: IqomahHadithItem[];
+    emptyText?: string;
 }
 
-export const IqomahHadithEditor: React.FC<IqomahHadithEditorProps> = ({ hadiths, onChange }) => {
+export const IqomahHadithEditor: React.FC<IqomahHadithEditorProps> = ({
+    hadiths,
+    onChange,
+    title = 'Teks Hadits Menunggu Iqomah',
+    subtitle = 'Ditampilkan bergantian setiap 15 detik di bawah countdown Iqomah, dan otomatis tersembunyi saat peringatan 2 menit terakhir muncul.',
+    defaultHadiths = DEFAULT_IQOMAH_HADITHS,
+    emptyText = 'Belum ada teks hadits iqomah. Klik "Tambah Hadits" atau "Reset Default".',
+}) => {
     const addHadith = () => {
         onChange([
             ...hadiths,
@@ -30,7 +41,7 @@ export const IqomahHadithEditor: React.FC<IqomahHadithEditorProps> = ({ hadiths,
     };
 
     const resetHadiths = () => {
-        onChange(DEFAULT_IQOMAH_HADITHS.map((item) => ({ ...item })));
+        onChange(defaultHadiths.map((item) => ({ ...item })));
     };
 
     return (
@@ -39,10 +50,10 @@ export const IqomahHadithEditor: React.FC<IqomahHadithEditorProps> = ({ hadiths,
                 <div>
                     <h4 className="text-lg font-bold text-[var(--color-text-primary)] flex items-center gap-2">
                         <BookOpen className="w-5 h-5 text-[var(--color-accent)]" />
-                        Teks Hadits Menunggu Iqomah
+                        {title}
                     </h4>
                     <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">
-                        Ditampilkan bergantian setiap 15 detik di bawah countdown Iqomah, dan otomatis tersembunyi saat peringatan 2 menit terakhir muncul.
+                        {subtitle}
                     </p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -69,7 +80,7 @@ export const IqomahHadithEditor: React.FC<IqomahHadithEditorProps> = ({ hadiths,
             {hadiths.length === 0 ? (
                 <div className="text-center py-8 bg-[var(--color-bg-secondary)]/50 rounded-xl border border-dashed border-[var(--color-border)]">
                     <p className="text-sm text-[var(--color-text-secondary)]">
-                        Belum ada teks hadits iqomah. Klik &ldquo;Tambah Hadits&rdquo; atau &ldquo;Reset Default&rdquo;.
+                        {emptyText}
                     </p>
                 </div>
             ) : (

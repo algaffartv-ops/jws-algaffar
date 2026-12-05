@@ -190,9 +190,6 @@ export const useRemoteControl = ({
                     case 'play_finance_qr':
                         forceState('finance_qr');
                         break;
-                    case 'play_jumat_qr':
-                        forceState('jumat_qr');
-                        break;
                     case 'play_online_finance':
                         forceState('online_finance');
                         break;

@@ -1,6 +1,7 @@
 import { Timer } from 'lucide-react';
 import { useAppState } from '../../contexts/AppStateContext';
 import {
+    DEFAULT_ADZAN_HADITHS,
     DEFAULT_IQOMAH_HADITHS,
     IqomahHadithItem,
     PrayerId,
@@ -60,7 +61,15 @@ const PrayerSettingsForm = ({
         });
     };
 
+    const adzanHadiths = appStateSettings.adzanHadiths ?? DEFAULT_ADZAN_HADITHS;
     const iqomahHadiths = appStateSettings.iqomahHadiths ?? DEFAULT_IQOMAH_HADITHS;
+
+    const setAdzanHadiths = (next: IqomahHadithItem[]) => {
+        setAppStateSettings({
+            ...appStateSettings,
+            adzanHadiths: next,
+        });
+    };
 
     const setIqomahHadiths = (next: IqomahHadithItem[]) => {
         setAppStateSettings({
@@ -121,6 +130,15 @@ const PrayerSettingsForm = ({
                             />
                         ))}
                     </div>
+
+                    <IqomahHadithEditor
+                        hadiths={adzanHadiths}
+                        onChange={setAdzanHadiths}
+                        title="Teks Hadits Layar Adzan"
+                        subtitle="Ditampilkan bergantian setiap 15 detik pada layar Adzan berlangsung."
+                        defaultHadiths={DEFAULT_ADZAN_HADITHS}
+                        emptyText='Belum ada teks hadits adzan. Klik "Tambah Hadits" atau "Reset Default".'
+                    />
 
                     <IqomahHadithEditor hadiths={iqomahHadiths} onChange={setIqomahHadiths} />
                 </section>

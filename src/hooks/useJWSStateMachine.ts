@@ -194,8 +194,6 @@ export const useJWSStateMachine = ({
             setCountdownSync((settings.idulAdha?.sholatIdulAdhaDuration || 45) * 60);
         } else if (state === 'khutbah_idul_adha') {
             setCountdownSync((settings.idulAdha?.khutbahIdulAdhaDuration || 30) * 60);
-        } else if (state === 'info_qurban_standby') {
-            setCountdownSync(settings.standbySlideshow.durationMain);
         } else if (state === 'live') {
             // Priority: 1. Manual ID passed, 2. Direct Live settings, 3. Manual settings, 4. Automated slots, 5. Presets
             let videoId = id ? extractYouTubeId(id) : null;
@@ -238,7 +236,7 @@ export const useJWSStateMachine = ({
             } else {
                 setCountdownSync(356400); // 99 hours (virtually indefinite until manual stop)
             }
-        } else if (state === 'masjid_qr' || state === 'finance_qr' || state === 'jumat_qr' || state === 'online_finance') {
+        } else if (state === 'masjid_qr' || state === 'finance_qr' || state === 'online_finance') {
             setCountdownSync(356400); // 99 hours (virtually indefinite)
         } else if (prayerToUse) {
             const result = settings.prayerSettings[prayerToUse];

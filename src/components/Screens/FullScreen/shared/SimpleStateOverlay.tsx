@@ -1,15 +1,18 @@
 import React from 'react';
-import FullscreenShell from './FullscreenShell';
-import { FullscreenBackground } from './BackgroundDecor';
 import { useSettings, useRuntimeState } from '../../../../contexts/AppStateContext';
 import { usePrayerTime } from '../../../../contexts/PrayerTimeContext';
 import { getRamadhanNightFromHijri } from '../../../../utils/hijri';
+import { useResolvedAssetUrl } from '../../../../hooks/useResolvedAssetUrl';
+import StateCountdownCard from '../../Shared/StateCountdownCard';
+import DiagonalSplitLayout, { SIMPLE_STATE_SPLIT_GEOMETRY } from './DiagonalSplitLayout';
 import { LucideIcon, BookOpen, User, Clock, Moon, Sparkles } from 'lucide-react';
 
 interface SimpleStateOverlayProps {
     countdown: number;
     prayerName: string;
     formatCountdown: (sec: number) => string;
+    onOpenSettings?: () => void;
+    onOpenQuickAccess?: () => void;
 }
 
 interface OfficerInfo {
@@ -18,82 +21,117 @@ interface OfficerInfo {
     icon: LucideIcon;
 }
 
+function splitStageTitle(stageTitle: string): { prefixTitle: string; mainNameTitle: string } {
+    const trimmed = stageTitle.trim();
+    if (trimmed.includes('\n')) {
+        const [first, ...rest] = trimmed.split('\n');
+        return { prefixTitle: first.trim(), mainNameTitle: rest.join(' ').trim() };
+    }
+    const prefixes = ['Pelaksanaan Sholat ', 'Khutbah ', 'Sholat ', 'Ceramah '];
+    const matched = prefixes.find((p) => trimmed.toLowerCase().startsWith(p.toLowerCase()));
+    if (matched) {
+        return {
+            prefixTitle: trimmed.slice(0, matched.length).trim(),
+            mainNameTitle: trimmed.slice(matched.length).trim(),
+        };
+    }
+    return { prefixTitle: '', mainNameTitle: trimmed };
+}
+
 const SimpleStateOverlay: React.FC<SimpleStateOverlayProps> = ({
     countdown,
-    prayerName: _prayerName,
-    formatCountdown
+    prayerName,
+    formatCountdown,
+    onOpenSettings,
+    onOpenQuickAccess,
 }) => {
     const { settings } = useSettings();
     const { currentState, currentPrayer } = useRuntimeState();
     const { prayerItems, prayerSettings } = usePrayerTime();
 
-    // 1. Determine Label, Icon, Message, and Image based on state
-    let label = "Pelaksanaan Sholat";
+    let stageTitle = 'Pelaksanaan Sholat';
+    let countdownLabel = 'Pelaksanaan Sholat';
+    let badgeLabel = 'Pelaksanaan Sholat';
+    let accentHex = '#10B981';
     let Icon: LucideIcon = Clock;
-    let message = (currentPrayer && settings.prayerSettings?.[currentPrayer]?.sholatMessage) 
-        || "Rapatkan Shaf dan Matikan Gadget";
+    let message =
+        (currentPrayer && settings.prayerSettings?.[currentPrayer]?.sholatMessage) ||
+        'Rapatkan Shaf dan Matikan Gadget';
     let imageUrl: string | undefined = undefined;
-
     const officers: OfficerInfo[] = [];
 
     if (currentState === 'khutbah') {
-        label = "Khutbah Jumat";
+        stageTitle = "Khutbah Jum'at";
+        countdownLabel = "Khutbah Jum'at";
+        badgeLabel = "Khutbah Jum'at";
+        accentHex = '#F59E0B';
         Icon = BookOpen;
-        message = settings.jumat?.khutbahMessage || "Harap Tenang dan Menyimak Khutbah";
+        message = settings.jumat?.khutbahMessage || 'Harap Tenang dan Menyimak Khutbah';
         imageUrl = settings.media?.khutbahJumatImage;
 
         const petugasJumat = settings.jumat?.petugas;
         const activeDate = petugasJumat?.selectedDate;
-        const record = (activeDate && petugasJumat?.records?.[activeDate])
-            ? petugasJumat.records[activeDate]
-            : petugasJumat;
-
+        const record =
+            activeDate && petugasJumat?.records?.[activeDate]
+                ? petugasJumat.records[activeDate]
+                : petugasJumat;
         const khotibName = record?.khotib?.trim() || settings.jumat?.petugas?.khotib?.trim() || 'Ust. Fulan Khotib';
         officers.push({ role: 'Khotib', name: khotibName, icon: BookOpen });
-
     } else if (currentState === 'pelaksanaan_jumat') {
-        label = "Sholat Jumat";
+        stageTitle = "Sholat Jum'at";
+        countdownLabel = "Sholat Jum'at";
+        badgeLabel = "Sholat Jum'at";
+        accentHex = '#10B981';
         Icon = User;
-        message = settings.jumat?.sholatMessage || "Rapatkan Shaf dan Matikan Gadget";
+        message = settings.jumat?.sholatMessage || 'Rapatkan Shaf dan Matikan Gadget';
         imageUrl = settings.media?.sholatJumatImage;
 
         const petugasJumat = settings.jumat?.petugas;
         const activeDate = petugasJumat?.selectedDate;
-        const record = (activeDate && petugasJumat?.records?.[activeDate])
-            ? petugasJumat.records[activeDate]
-            : petugasJumat;
-
+        const record =
+            activeDate && petugasJumat?.records?.[activeDate]
+                ? petugasJumat.records[activeDate]
+                : petugasJumat;
         const imamName = record?.imam?.trim() || settings.jumat?.petugas?.imam?.trim() || 'Ust. Fulan Imam';
         officers.push({ role: 'Imam', name: imamName, icon: User });
-
     } else if (currentState === 'pelaksanaan_sholat') {
-        label = "Pelaksanaan Sholat";
+        const resolvedPrayer = prayerName?.trim() || 'Fardu';
+        stageTitle = `Pelaksanaan Sholat ${resolvedPrayer}`;
+        countdownLabel = `Sholat ${resolvedPrayer}`;
+        badgeLabel = 'SHOLAT FARDU';
+        accentHex = '#10B981';
         Icon = Clock;
         imageUrl = settings.media?.sholat5WaktuImage;
 
         const imam = (currentPrayer && settings.prayerSettings?.[currentPrayer]?.imamName?.trim()) || 'Ust. Fulan Imam';
         officers.push({ role: 'Imam', name: imam, icon: User });
-
     } else if (currentState === 'sholat_tarawih') {
-        label = "Sholat Tarawih & Witir";
+        const maghribTime = prayerItems.find((p) => p.id === 'maghrib')?.time;
+        const nightInfo = getRamadhanNightFromHijri(
+            new Date(),
+            prayerSettings?.hijriAdjustment || 0,
+            maghribTime,
+            settings.ramadhan?.keuangan?.malamKe || 1
+        );
+        stageTitle = 'SHOLAT\nTARAWIH & WITIR';
+        countdownLabel = 'Sholat Tarawih & Witir';
+        badgeLabel = `MALAM RAMADHAN KE-${nightInfo.malamKe}`;
+        accentHex = '#818CF8';
         Icon = Moon;
-        message = settings.ramadhan?.sholatMessage || "Khusyuk dalam Melaksanakan Sholat";
+        message = settings.ramadhan?.sholatMessage || 'Khusyuk dalam Melaksanakan Sholat';
         imageUrl = settings.media?.sholatTarawihWitirImage || settings.media?.ceramahTarawihImage;
 
         const p = settings.ramadhan?.petugas;
         const imamTarawih = p?.imamTarawih?.trim() || 'Ust. Fulan Imam';
-        officers.push({ role: 'Imam Tarawih', name: imamTarawih, icon: User });
-        if (p?.imamWitir?.trim() && p.imamWitir.trim() !== imamTarawih) {
-            officers.push({ role: 'Imam Witir', name: p.imamWitir.trim(), icon: User });
+        const imamWitir = p?.imamWitir?.trim() || '';
+        if (imamWitir && imamWitir !== imamTarawih) {
+            officers.push({ role: 'Imam Tarawih', name: imamTarawih, icon: User });
+            officers.push({ role: 'Imam Witir', name: imamWitir, icon: User });
+        } else {
+            officers.push({ role: 'Imam Tarawih & Witir', name: imamTarawih, icon: User });
         }
-
-    } else if ((currentState as string) === 'ceramah_tarawih') {
-        label = "Ceramah Tarawih";
-        Icon = BookOpen;
-        message = settings.ramadhan?.ceramahMessage || "Harap Tenang dan Menyimak Ceramah";
-        imageUrl = settings.media?.ceramahTarawihImage;
-
-        const maghribTime = prayerItems.find(p => p.id === 'maghrib')?.time;
+    } else if (currentState === 'ceramah_tarawih') {
+        const maghribTime = prayerItems.find((p) => p.id === 'maghrib')?.time;
         const nightInfo = getRamadhanNightFromHijri(
             new Date(),
             prayerSettings?.hijriAdjustment || 0,
@@ -101,115 +139,155 @@ const SimpleStateOverlay: React.FC<SimpleStateOverlayProps> = ({
             settings.ramadhan?.keuangan?.malamKe || 1
         );
         const malamKe = nightInfo.malamKe;
+        stageTitle = 'Ceramah Tarawih';
+        countdownLabel = 'Ceramah Tarawih';
+        badgeLabel = `MALAM RAMADHAN KE-${malamKe}`;
+        accentHex = '#F59E0B';
+        Icon = BookOpen;
+        message = settings.ramadhan?.ceramahMessage || 'Harap Tenang dan Menyimak Ceramah';
+        imageUrl = settings.media?.ceramahTarawihImage;
+
         const penceramah = settings.ramadhan?.petugas?.penceramah?.[malamKe]?.trim() || 'Ust. Fulan';
         officers.push({ role: 'Penceramah', name: penceramah, icon: BookOpen });
-
     } else if (currentState === 'khutbah_idul_fitri') {
-        label = "Khutbah Idul Fitri";
+        stageTitle = 'Khutbah Idul Fitri';
+        countdownLabel = 'Khutbah Idul Fitri';
+        badgeLabel = 'Khutbah Idul Fitri';
+        accentHex = '#F59E0B';
         Icon = BookOpen;
-        message = settings.idulFitri?.khutbahMessage || "Menyimak Khutbah Hari Raya";
+        message = settings.idulFitri?.khutbahMessage || 'Menyimak Khutbah Hari Raya';
         imageUrl = settings.media?.khutbahIdulFitriImage;
 
-        const p = settings.idulFitri?.petugas;
-        const khotibName = p?.khotib?.trim() || 'Ust. Fulan Khotib';
+        const khotibName = settings.idulFitri?.petugas?.khotib?.trim() || 'Ust. Fulan Khotib';
         officers.push({ role: 'Khotib', name: khotibName, icon: BookOpen });
-
     } else if (currentState === 'sholat_idul_fitri') {
-        label = "Sholat Idul Fitri";
+        stageTitle = 'Sholat Idul Fitri';
+        countdownLabel = 'Sholat Idul Fitri';
+        badgeLabel = 'Sholat Idul Fitri';
+        accentHex = '#10B981';
         Icon = Sparkles;
-        message = settings.idulFitri?.sholatMessage || "Gema Idul Fitri - Raih Kemenangan";
+        message = settings.idulFitri?.sholatMessage || 'Gema Idul Fitri - Raih Kemenangan';
         imageUrl = settings.media?.sholatIdulFitriImage;
 
-        const p = settings.idulFitri?.petugas;
-        const imamName = p?.imam?.trim() || 'Ust. Fulan Imam';
+        const imamName = settings.idulFitri?.petugas?.imam?.trim() || 'Ust. Fulan Imam';
         officers.push({ role: 'Imam', name: imamName, icon: User });
-
     } else if (currentState === 'khutbah_idul_adha') {
-        label = "Khutbah Idul Adha";
+        stageTitle = 'Khutbah Idul Adha';
+        countdownLabel = 'Khutbah Idul Adha';
+        badgeLabel = 'Khutbah Idul Adha';
+        accentHex = '#F59E0B';
         Icon = BookOpen;
-        message = settings.idulAdha?.khutbahMessage || "Menyimak Khutbah Hari Raya";
+        message = settings.idulAdha?.khutbahMessage || 'Menyimak Khutbah Hari Raya';
         imageUrl = settings.media?.khutbahIdulAdhaImage;
 
-        const p = settings.idulAdha?.petugas;
-        const khotibName = p?.khotib?.trim() || 'Ust. Fulan Khotib';
+        const khotibName = settings.idulAdha?.petugas?.khotib?.trim() || 'Ust. Fulan Khotib';
         officers.push({ role: 'Khotib', name: khotibName, icon: BookOpen });
-
     } else if (currentState === 'sholat_idul_adha') {
-        label = "Sholat Idul Adha";
+        stageTitle = 'Sholat Idul Adha';
+        countdownLabel = 'Sholat Idul Adha';
+        badgeLabel = 'Sholat Idul Adha';
+        accentHex = '#10B981';
         Icon = Sparkles;
-        message = settings.idulAdha?.sholatMessage || "Semangat Qurban dan Ketaatan";
+        message = settings.idulAdha?.sholatMessage || 'Semangat Qurban dan Ketaatan';
         imageUrl = settings.media?.sholatIdulAdhaImage;
 
-        const p = settings.idulAdha?.petugas;
-        const imamName = p?.imam?.trim() || 'Ust. Fulan Imam';
+        const imamName = settings.idulAdha?.petugas?.imam?.trim() || 'Ust. Fulan Imam';
         officers.push({ role: 'Imam', name: imamName, icon: User });
     }
 
-    const theme = {
-        gradient: 'bg-gradient-to-br from-gray-950 via-slate-900 to-black',
-        blurColors: ['bg-emerald-500/10', 'bg-teal-500/10'],
-        accentColor: 'emerald'
-    };
+    const { url: resolvedBgUrl } = useResolvedAssetUrl('image', 'custom', imageUrl || undefined);
+    const { prefixTitle, mainNameTitle } = splitStageTitle(stageTitle);
+    const isLongMainTitle = mainNameTitle.length > 9;
 
-    const background: FullscreenBackground = imageUrl ? { type: 'image', url: imageUrl } : null;
+    const middleContent = (
+        <div className="w-full flex flex-col gap-1.5">
+            {prefixTitle && (
+                <span className="text-4xl xl:text-5xl font-sans font-bold uppercase tracking-[0.14em] text-white/90 leading-tight">
+                    {prefixTitle}
+                </span>
+            )}
+            <h2
+                className={`font-serif font-black uppercase tracking-tight leading-[0.98] drop-shadow-2xl ${
+                    isLongMainTitle ? 'text-7xl xl:text-[112px]' : 'text-8xl xl:text-[148px]'
+                }`}
+                style={{ color: 'var(--color-accent, #fbbf24)' }}
+            >
+                {mainNameTitle}
+            </h2>
+            <p className="text-2xl xl:text-4xl font-medium italic text-white/85 leading-snug max-w-[92%] mt-2.5 line-clamp-3">
+                “{message}”
+            </p>
+        </div>
+    );
 
-    return (
-        <FullscreenShell
-            theme={theme}
-            background={background}
+    const bottomLeftContent = (
+        <StateCountdownCard
             countdown={countdown}
             formatCountdown={formatCountdown}
-            countdownLabel={label}
-            countdownIcon={Icon}
-        >
-            <div className="flex flex-col items-center justify-center text-center p-8 max-w-7xl w-full z-10 -translate-y-12 md:-translate-y-16">
-                <div className="mb-4 md:mb-5 p-4 md:p-5 rounded-3xl bg-white/10 backdrop-blur-md border border-white/20 shadow-2xl">
-                    <Icon className="w-14 h-14 md:w-18 md:h-18 text-[var(--color-accent)] animate-pulse" />
-                </div>
+            label={countdownLabel}
+            icon={Icon}
+            variant="inline"
+        />
+    );
 
-                <h2 className="text-6xl md:text-7xl xl:text-8xl font-bold font-cinzel text-white mb-3 md:mb-4 uppercase tracking-wider drop-shadow-2xl leading-tight">
-                    {currentState === 'sholat_tarawih' ? (
-                        <>
-                            <span className="block">SHOLAT</span>
-                            <span className="block whitespace-nowrap">TARAWIH & WITIR</span>
-                        </>
-                    ) : (
-                        label
-                    )}
-                </h2>
-
-                <p className="text-2xl md:text-3xl font-medium text-white/90 max-w-4xl leading-relaxed italic drop-shadow">
-                    "{message}"
-                </p>
-            </div>
-
-            {/* Officer Card (Nama Imam / Khotib) - Bottom-Left Corner (3x Size, 1 Baris, Lebar Mengikuti Teks) */}
-            {officers.length > 0 && (
-                <div className="absolute bottom-8 left-8 z-20 flex flex-col items-start gap-4 animate-fade-in pointer-events-none">
-                    {officers.map((officer, idx) => {
-                        const OfficerIcon = officer.icon;
-                        return (
+    const rightOverlayContent =
+        officers.length > 0 ? (
+            <div className="absolute bottom-8 right-9 z-20 flex flex-col items-end gap-4 pointer-events-none">
+                {officers.map((officer, idx) => {
+                    const OfficerIcon = officer.icon;
+                    return (
+                        <div key={idx} className="flex flex-col items-end gap-2">
+                            <div className="flex items-center gap-3 pr-6">
+                                <span
+                                    className="w-9 h-[3px] rounded-full"
+                                    style={{ backgroundColor: 'var(--color-accent, #fbbf24)' }}
+                                />
+                                <span
+                                    className="text-2xl font-extrabold uppercase tracking-[0.2em] drop-shadow-md"
+                                    style={{ color: 'var(--color-accent, #fbbf24)' }}
+                                >
+                                    {officer.role}
+                                </span>
+                            </div>
                             <div
-                                key={idx}
-                                className="flex items-center gap-6 px-10 py-6 bg-black/60 backdrop-blur-2xl border-2 border-white/20 rounded-3xl shadow-2xl w-fit text-left pointer-events-auto"
+                                className="flex items-center gap-5 px-8 py-4 rounded-full border-2 backdrop-blur-xl shadow-2xl pointer-events-auto"
+                                style={{
+                                    backgroundColor: 'color-mix(in srgb, var(--color-bg-primary, #0f172a) 88%, transparent)',
+                                    borderColor: 'color-mix(in srgb, var(--color-accent, #fbbf24) 60%, transparent)',
+                                }}
                             >
-                                <div className="p-4 md:p-5 rounded-2xl bg-white/15 text-emerald-400 shrink-0 shadow-inner">
-                                    <OfficerIcon className="w-12 h-12 md:w-14 md:h-14" />
-                                </div>
-                                <div className="flex flex-col justify-center whitespace-nowrap pr-2">
-                                    <span className="block text-lg md:text-xl uppercase font-black tracking-[0.25em] text-emerald-400 opacity-95 mb-1 drop-shadow">
-                                        {officer.role}
-                                    </span>
-                                    <span className="block text-4xl md:text-5xl font-black font-roboto text-white drop-shadow-xl whitespace-nowrap leading-tight">
-                                        {officer.name}
-                                    </span>
+                                <span className="text-4xl xl:text-5xl font-black text-white tracking-tight max-w-[760px] truncate">
+                                    {officer.name}
+                                </span>
+                                <div
+                                    className="p-3.5 rounded-full shrink-0"
+                                    style={{
+                                        backgroundColor: 'color-mix(in srgb, var(--color-accent, #fbbf24) 18%, transparent)',
+                                        color: 'var(--color-accent, #fbbf24)',
+                                    }}
+                                >
+                                    <OfficerIcon className="w-10 h-10" />
                                 </div>
                             </div>
-                        );
-                    })}
-                </div>
-            )}
-        </FullscreenShell>
+                        </div>
+                    );
+                })}
+            </div>
+        ) : null;
+
+    return (
+        <DiagonalSplitLayout
+            geometry={SIMPLE_STATE_SPLIT_GEOMETRY}
+            accentHex={accentHex}
+            badgeLabel={badgeLabel}
+            badgeIcon={Icon}
+            rightBackgroundImage={resolvedBgUrl || undefined}
+            onOpenSettings={onOpenSettings}
+            onOpenQuickAccess={onOpenQuickAccess}
+            middleContent={middleContent}
+            bottomLeftContent={bottomLeftContent}
+            rightOverlayContent={rightOverlayContent}
+        />
     );
 };
 

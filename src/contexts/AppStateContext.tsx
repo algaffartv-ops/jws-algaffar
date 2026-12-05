@@ -380,6 +380,14 @@ export const AppStateProvider = ({ children }: { children: ReactNode }) => {
         now, prayerItems, prayerContextNextPrayer, settings, isLoaded, tarhimDuration, adzanFileDuration, jumatStateLoaded
     });
 
+    const prevMachineStateRef = useRef<AppState>(currentState);
+    if (prevMachineStateRef.current !== currentState) {
+        prevMachineStateRef.current = currentState;
+        if (activeSlideType !== null) {
+            setActiveSlideType(null);
+        }
+    }
+
     const handleAudioEnd = useCallback((t: 'tartil' | 'tarhim' | 'adzan') => {
         setAudioPlaying(false);
         handleMachineAudioEnd(t);

@@ -101,7 +101,7 @@ export const processHolidayTransitions = (ctx: StateMachineContext): StateMachin
     const postIdulAdha = getPostIdulAdhaSequence(now, settings);
 
     if (activeIdulAdhaSlotKey) {
-        if ((currentState === 'standby' || currentState === 'info_qurban' || currentState === 'info_qurban_standby')
+        if ((currentState === 'standby' || currentState === 'info_qurban')
             && completedIdulAdhaSlotKey !== activeIdulAdhaSlotKey) {
             return { newState: 'idul_adha', shouldTransition: true };
         }
@@ -123,7 +123,7 @@ export const processHolidayTransitions = (ctx: StateMachineContext): StateMachin
     const postIdulFitri = getPostIdulFitriSequence(now, settings);
 
     if (activeIdulFitriSlotKey) {
-        if ((currentState === 'standby' || currentState === 'info_qurban' || currentState === 'info_qurban_standby')
+        if ((currentState === 'standby' || currentState === 'info_qurban')
             && completedIdulFitriSlotKey !== activeIdulFitriSlotKey) {
             return { newState: 'idul_fitri', shouldTransition: true };
         }

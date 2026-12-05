@@ -181,7 +181,7 @@ const Slide = ({ now }: SlideProps) => {
         }
     }, [currentState]);
 
-    // Sync active slide type to global state for UI adaptation (like QR position)
+    // Sync active slide type to global state for UI adaptation (like QR position & Clock hiding)
     useEffect(() => {
         const currentSlide = enabledSlides[currentSlideIndex];
         if (currentSlide) {
@@ -189,8 +189,6 @@ const Slide = ({ now }: SlideProps) => {
         } else {
             setActiveSlideType(null);
         }
-
-        return () => setActiveSlideType(null);
     }, [currentSlideIndex, enabledSlides, setActiveSlideType]);
 
     // Preload media assets for enabled slides into cache/memory

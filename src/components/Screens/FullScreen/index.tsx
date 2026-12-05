@@ -18,7 +18,6 @@ import MasjidQr from '../../Utils/MasjidQr';
 import OnlineFinanceSlide from './shared/OnlineFinanceSlide';
 import InfaqQrSlide from './shared/InfaqQrSlide';
 import FinanceQrSlide from './shared/FinanceQrSlide';
-import JumatQrSlide from './shared/JumatQrSlide';
 import NextPrayerCard from '../Shared/NextPrayerCard';
 import { AnimatePresence, motion } from 'framer-motion';
 
@@ -88,7 +87,7 @@ export const FULLSCREEN_STATES = [
     'tarawih', 'ceramah_tarawih', 'sholat_tarawih',
     'idul_fitri', 'sholat_idul_fitri', 'khutbah_idul_fitri',
     'idul_adha', 'sholat_idul_adha', 'khutbah_idul_adha',
-    'info_qurban', 'standby_slideshow', 'live', 'masjid_qr', 'finance_qr', 'jumat_qr', 'online_finance'
+    'info_qurban', 'standby_slideshow', 'live', 'masjid_qr', 'finance_qr', 'online_finance'
 ] as const;
 
 const FullScreen = ({
@@ -151,7 +150,7 @@ const FullScreen = ({
             case 'khutbah_idul_fitri':
             case 'sholat_idul_adha':
             case 'khutbah_idul_adha':
-                return <SimpleStateOverlay {...contentProps} />;
+                return <SimpleStateOverlay {...contentProps} onOpenSettings={onOpenSettings} onOpenQuickAccess={onOpenQuickAccess} />;
             case 'waktu_jumat':
                 return <WaktuJumatContent {...contentProps} onOpenSettings={onOpenSettings} onOpenQuickAccess={onOpenQuickAccess} />;
             
@@ -180,11 +179,9 @@ const FullScreen = ({
                     </div>
                 );
             case 'masjid_qr':
-                return <InfaqQrSlide />;
+                return <InfaqQrSlide onOpenSettings={onOpenSettings} onOpenQuickAccess={onOpenQuickAccess} />;
             case 'finance_qr':
-                return <FinanceQrSlide />;
-            case 'jumat_qr':
-                return <JumatQrSlide />;
+                return <FinanceQrSlide onOpenSettings={onOpenSettings} onOpenQuickAccess={onOpenQuickAccess} />;
             case 'online_finance':
                 return <OnlineFinanceSlide />;
             default:

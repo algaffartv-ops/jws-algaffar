@@ -109,7 +109,6 @@ export const processStateMachine = (ctx: StateMachineContext): StateMachineResul
                 return { newState: 'idul_adha_standby', newCountdown: settings.standbySlideshow.durationMain, shouldTransition: true };
             case 'online_finance':
             case 'finance_qr':
-            case 'jumat_qr':
             case 'masjid_qr':
             case 'live':
                 return { newState: 'standby', newCountdown: 0, shouldTransition: true };

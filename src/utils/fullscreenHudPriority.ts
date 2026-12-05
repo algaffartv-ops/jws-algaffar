@@ -34,10 +34,25 @@ export interface GlobalFullscreenHudPolicy {
     showLegacyNextPrayer: boolean;
 }
 
+const LEGACY_BRAND_HIDDEN_STATES: ReadonlySet<string> = new Set([
+    'pelaksanaan_sholat',
+    'khutbah',
+    'pelaksanaan_jumat',
+    'ceramah_tarawih',
+    'sholat_tarawih',
+    'sholat_idul_fitri',
+    'khutbah_idul_fitri',
+    'sholat_idul_adha',
+    'khutbah_idul_adha',
+    'masjid_qr',
+    'finance_qr',
+]);
+
 const LEGACY_CLOCK_HIDDEN_STATES: ReadonlySet<string> = new Set([
     'tartil',
     'tarhim',
     'doa_adzan',
+    'pelaksanaan_sholat',
     'waktu_jumat',
     'khutbah',
     'pelaksanaan_jumat',
@@ -51,6 +66,8 @@ const LEGACY_CLOCK_HIDDEN_STATES: ReadonlySet<string> = new Set([
     'sholat_idul_adha',
     'khutbah_idul_adha',
     'info_qurban',
+    'masjid_qr',
+    'finance_qr',
 ]);
 
 const LEGACY_QR_HIDDEN_STATES: ReadonlySet<string> = new Set([
@@ -58,7 +75,6 @@ const LEGACY_QR_HIDDEN_STATES: ReadonlySet<string> = new Set([
     'tarhim',
     'masjid_qr',
     'finance_qr',
-    'jumat_qr',
     'online_finance',
     'adzan',
     'doa_adzan',
@@ -138,7 +154,7 @@ export function resolveGlobalFullscreenHudPolicy(
     const isQrBlockedBySlide = isQrSuppressedBySlide(activeSlideType);
 
     return {
-        showLegacyBrand: true,
+        showLegacyBrand: !LEGACY_BRAND_HIDDEN_STATES.has(currentState),
         showLegacySmallClock: !LEGACY_CLOCK_HIDDEN_STATES.has(currentState) && !isClockBlockedBySlide,
         showLegacyMasjidQr: !LEGACY_QR_HIDDEN_STATES.has(currentState) && !isQrBlockedBySlide,
         showLegacyNextPrayer: currentState === 'standby_slideshow',

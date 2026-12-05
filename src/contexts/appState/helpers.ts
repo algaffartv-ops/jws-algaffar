@@ -243,12 +243,10 @@ export const COUNTDOWN_STATES: AppState[] = [
     'khutbah_idul_adha',
     'idul_adha_standby',
     'info_qurban',
-    'info_qurban_standby',
     'standby_slideshow',
     'live',
     'masjid_qr',
     'finance_qr',
-    'jumat_qr',
     'online_finance'
 ];
 

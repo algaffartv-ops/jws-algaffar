@@ -43,6 +43,7 @@ import VirtualKeyboardOverlay from './VirtualKeyboardOverlay';
 import { VirtualKeyboardModeCard } from './Panels/VirtualKeyboardModeCard';
 import { OfflinePinRecoveryCard } from './Panels/OfflinePinRecoveryCard';
 import { AudioFolderInfoCard, KeyboardShortcutsCard } from './Panels/DeviceInfoCards';
+import { FALLBACK_APP_VERSION, getCurrentAppVersion } from '../../utils/otaUpdater';
 
 interface SettingsModalProps {
     isOpen: boolean;
@@ -126,6 +127,12 @@ const SettingsModal = ({
         invoke<string>('get_remote_token')
             .then(setRemoteToken)
             .catch((err) => setRemoteToken(`Error: ${err}`));
+    }, []);
+
+    const [appVersion, setAppVersion] = useState(FALLBACK_APP_VERSION);
+
+    useEffect(() => {
+        getCurrentAppVersion().then(setAppVersion);
     }, []);
 
     useEffect(() => {
@@ -217,7 +224,7 @@ const SettingsModal = ({
                                     Pengaturan JWS
                                 </h2>
                                 <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-400">
-                                    <Monitor className="w-3 h-3" /> Desktop Edition (v1.0.0)
+                                    <Monitor className="w-3 h-3" /> Desktop Edition (v{appVersion})
                                 </span>
                             </div>
                         </div>

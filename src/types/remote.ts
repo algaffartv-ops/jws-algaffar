@@ -39,7 +39,6 @@ export type RemoteCommandAction =
     | 'play_idul_adha'
     | 'play_infaq'
     | 'play_finance_qr'
-    | 'play_jumat_qr'
     | 'play_online_finance'
     | 'open_settings'
     | 'reboot'

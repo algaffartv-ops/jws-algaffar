@@ -240,14 +240,28 @@ async fn control_relay(
     ip: String,
     port: String,
     baud: u32,
+    board_profile: Option<String>,
 ) -> Result<(), String> {
-    if mode == "wifi" {
-        return send_wifi_relay(ip, pin, status).await;
+    let profile = board_profile
+        .as_deref()
+        .unwrap_or("esp32")
+        .trim()
+        .to_lowercase();
+    let max_pins: u8 = match profile.as_str() {
+        "usb_relay" | "usb_relay_1" | "usb_relay_2" | "usb_hid" => 2,
+        "wemos_d1" | "wemos_4" | "wemos_2" | "wemos" => 4,
+        _ => 8,
+    };
+
+    if pin == 0 || pin > max_pins {
+        return Err(format!(
+            "Invalid pin: {}. Must be 1-{} for board profile '{}'",
+            pin, max_pins, profile
+        ));
     }
 
-    // USB Serial mode
-    if pin == 0 || pin > 8 {
-        return Err(format!("Invalid pin: {}. Must be 1-8", pin));
+    if mode == "wifi" && profile != "usb_relay" {
+        return send_wifi_relay(ip, pin, status).await;
     }
 
     use std::io::Write;
@@ -257,10 +271,20 @@ async fn control_relay(
         .open()
         .map_err(|e| format!("Failed to open port {}: {}", port, e))?;
 
-    let cmd = format!("{}:{}\n", pin, if status { 1 } else { 0 });
-    serial_port
-        .write_all(cmd.as_bytes())
-        .map_err(|e| format!("Failed to write to serial port: {}", e))?;
+    if profile == "usb_relay" {
+        // LCUS 4-byte binary frame: [0xA0, pin, state, checksum]
+        let state_byte: u8 = if status { 0x01 } else { 0x00 };
+        let checksum: u8 = 0xA0u8.wrapping_add(pin).wrapping_add(state_byte);
+        let frame = [0xA0u8, pin, state_byte, checksum];
+        serial_port
+            .write_all(&frame)
+            .map_err(|e| format!("Failed to write USB relay frame: {}", e))?;
+    } else {
+        let cmd = format!("{}:{}\n", pin, if status { 1 } else { 0 });
+        serial_port
+            .write_all(cmd.as_bytes())
+            .map_err(|e| format!("Failed to write to serial port: {}", e))?;
+    }
 
     Ok(())
 }

@@ -1,29 +1,40 @@
 import React from 'react';
 import { useAppState } from '../../../../contexts/AppStateContext';
-import { QrDisplayBox } from '../../../Utils/MasjidQr';
-import IslamicPatternBg from '../../../Utils/IslamicPatternBg';
+import { QrCode } from 'lucide-react';
+import QrSplitOverlay from './QrSplitOverlay';
 
 interface InfaqQrSlideProps {
     isSmall?: boolean;
+    onOpenSettings?: () => void;
+    onOpenQuickAccess?: () => void;
 }
 
-const InfaqQrSlide: React.FC<InfaqQrSlideProps> = ({ isSmall = false }) => {
+const InfaqQrSlide: React.FC<InfaqQrSlideProps> = ({
+    isSmall = false,
+    onOpenSettings,
+    onOpenQuickAccess,
+}) => {
     const { settings } = useAppState();
     const qrSettings = settings.masjidQr;
-    const qrLink = qrSettings?.link || 'https://al-gaffar.com/donasi';
+    const finance = settings.onlineFinance;
+    const brandName = settings.brand?.name || 'Masjid';
 
     return (
-        <div className={`w-full h-full flex items-center justify-center relative overflow-hidden bg-gradient-to-br from-[#040e1d] via-[#07172c] to-[#040d1a] ${isSmall ? 'p-2' : 'p-8'}`}>
-            {/* Subtle Islamic Geometric Arabesque Star Watermark */}
-            <IslamicPatternBg />
-
-            <QrDisplayBox 
-                qrLink={qrLink} 
-                qrLabel={qrSettings?.label || 'QR INFAQ'} 
-                isInfaq={true} 
-                isSmall={isSmall}
-            />
-        </div>
+        <QrSplitOverlay
+            badgeLabel="INFAQ & QRIS MASJID"
+            badgeIcon={QrCode}
+            title={qrSettings?.label?.trim() || `Infaq & Sedekah Digital ${brandName}`}
+            guidance="Mari salurkan infaq & sedekah terbaik untuk kemakmuran masjid"
+            qrPayload={qrSettings?.link || 'https://al-gaffar.com/donasi'}
+            bankName={qrSettings?.bankName || finance?.bankName || ''}
+            nomorRekening={qrSettings?.nomorRekening || finance?.nomorRekening || ''}
+            atasNama={qrSettings?.atasNama || finance?.atasNama || ''}
+            brandName={brandName}
+            accentHex="#10B981"
+            isCompactSlide={isSmall}
+            onOpenSettings={onOpenSettings}
+            onOpenQuickAccess={onOpenQuickAccess}
+        />
     );
 };
 

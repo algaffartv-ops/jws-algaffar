@@ -48,7 +48,7 @@ const StateCountdownCard: React.FC<StateCountdownCardProps> = memo(({
         <div
             data-testid="state-countdown-card"
             data-countdown-variant={variant}
-            className={`min-w-[270px] flex items-center gap-5 px-7 py-4 rounded-3xl bg-slate-950/85 backdrop-blur-xl border-2 border-[var(--color-accent)]/45 shadow-[0_16px_48px_rgba(0,0,0,0.55)] animate-roll-in ${className}`.trim()}
+            className={`w-fit min-w-[270px] flex items-center gap-5 px-7 py-4 rounded-3xl bg-slate-950/85 backdrop-blur-xl border-2 border-[var(--color-accent)]/45 shadow-[0_16px_48px_rgba(0,0,0,0.55)] animate-roll-in ${className}`.trim()}
         >
             <div className="p-3.5 rounded-2xl bg-[var(--color-accent)]/15 border border-[var(--color-accent)]/30 text-[var(--color-accent)] shrink-0">
                 <Icon className="w-8 h-8" />

@@ -149,8 +149,8 @@ const IdulAdhaContent = ({
 
     const handleCycleComplete = useCallback(
         (totalCycles: number) => {
-            if (settings.standbySlideshow?.repeatCount && totalCycles >= settings.standbySlideshow.repeatCount) {
-                forceState(currentState === 'info_qurban' ? 'info_qurban_standby' : 'idul_adha_standby');
+            if (currentState === 'idul_adha' && settings.standbySlideshow?.repeatCount && totalCycles >= settings.standbySlideshow.repeatCount) {
+                forceState('idul_adha_standby');
             }
         },
         [settings.standbySlideshow?.repeatCount, currentState, forceState]

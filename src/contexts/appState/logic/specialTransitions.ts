@@ -137,8 +137,7 @@ export const processSpecialTransitions = (ctx: StateMachineContext): StateMachin
     // 1. Info Qurban
     if (isInInfoQurbanTime(now, settings)) {
         if (currentState === 'standby') return { newState: 'info_qurban', shouldTransition: true };
-        if (currentState === 'info_qurban_standby' && countdown <= 0) return { newState: 'info_qurban', shouldTransition: true };
-    } else if (currentState === 'info_qurban' || currentState === 'info_qurban_standby') {
+    } else if (currentState === 'info_qurban') {
         return { newState: 'standby', shouldTransition: true };
     }
 

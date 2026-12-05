@@ -2,6 +2,9 @@ import { invoke } from '@tauri-apps/api/core';
 import { getVersion } from '@tauri-apps/api/app';
 import { check, type Update } from '@tauri-apps/plugin-updater';
 import { relaunch } from '@tauri-apps/plugin-process';
+import packageJson from '../../package.json';
+
+export const FALLBACK_APP_VERSION: string = packageJson.version || '1.0.4';
 
 /**
  * Shared single-repo manifest endpoint for JWS Al-Gaffar Desktop (Tauri v2).
@@ -33,11 +36,11 @@ export function isTauriRuntime(): boolean {
 }
 
 export async function getCurrentAppVersion(): Promise<string> {
-    if (!isTauriRuntime()) return '1.0.0';
+    if (!isTauriRuntime()) return FALLBACK_APP_VERSION;
     try {
         return await getVersion();
     } catch {
-        return '1.0.0';
+        return FALLBACK_APP_VERSION;
     }
 }
 

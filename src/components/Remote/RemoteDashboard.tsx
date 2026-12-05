@@ -304,12 +304,6 @@ const RemoteDashboard = () => {
                         >
                             <span>📱</span> QR Keuangan
                         </button>
-                        <button
-                            onClick={() => sendCommand('play_jumat_qr')}
-                            className="flex items-center justify-center gap-2 bg-teal-950/60 text-teal-300 p-4 rounded-2xl text-sm font-bold border border-teal-500/40 active:scale-95 transition-all shadow-lg shadow-teal-950/40 col-span-2 sm:col-span-1"
-                        >
-                            <span>🕌</span> QR Jum'at
-                        </button>
                     </div>
                 </section>
             </div>

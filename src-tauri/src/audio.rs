@@ -95,16 +95,16 @@ fn find_pipewire_hdmi_sink() -> Option<String> {
     None
 }
 
-/// Generate a WAV beep file (1000Hz sine wave, 300ms, with fade-in/out)
-/// Volume amplitude = 0.95 (maximum without clipping) for consistent loudness
+/// Generate a WAV beep file (1500Hz sine wave, 600ms, with 15ms fade-in/out)
+/// Aligned with alGaffar_tv BeepGenerator (1500Hz, 600ms, 0.85 amplitude)
 fn generate_beep_wav(path: &str) -> bool {
     use std::io::Write;
 
     let sample_rate: u32 = 44100;
-    let duration_ms: u32 = 300;  // 300ms: durasi yang tegas dan tidak mengambang
-    let frequency: f64 = 1000.0;
-    let amplitude: f64 = 0.95;   // Maksimum tanpa clipping untuk volume konsisten
-    let fade_samples: usize = (sample_rate as usize * 20) / 1000; // 20ms fade
+    let duration_ms: u32 = 600;
+    let frequency: f64 = 1500.0;
+    let amplitude: f64 = 0.85;
+    let fade_samples: usize = (sample_rate as usize * 15) / 1000; // 15ms fade
     let num_samples = (sample_rate * duration_ms / 1000) as usize;
     let bits_per_sample: u16 = 16;
     let num_channels: u16 = 1;

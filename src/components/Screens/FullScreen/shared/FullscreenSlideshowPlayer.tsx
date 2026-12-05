@@ -73,9 +73,6 @@ export function FullscreenSlideshowPlayer<T extends { type?: string; duration?: 
         } else {
             setActiveSlideType(null);
         }
-        return () => {
-            setActiveSlideType(null);
-        };
     }, [currentSlide, setActiveSlideType]);
 
     const currentType = (currentSlide as any)?.type || '';

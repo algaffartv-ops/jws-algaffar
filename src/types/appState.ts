@@ -28,12 +28,10 @@ export type AppState =
     | 'khutbah_idul_adha' // Fullscreen Khutbah Idul Adha (after sholat)
     | 'idul_adha_standby' // Standby display during Idul Adha rotation
     | 'info_qurban'       // Fullscreen Info Qurban slideshow
-    | 'info_qurban_standby' // Standby display during Info Qurban rotation
     | 'standby_slideshow' // Fullscreen slideshow alternating with main screen
     | 'live'              // Fullscreen Live YouTube stream
     | 'masjid_qr'         // Fullscreen QR Code for donations
     | 'finance_qr'        // Fullscreen QR Code for financial report
-    | 'jumat_qr'          // Fullscreen QR Code for Friday financial report
     | 'online_finance'    // Fullscreen Online Finance report
     | 'screensaver';      // Fullscreen screensaver (night mode)
 
@@ -1057,6 +1055,33 @@ export interface IqomahHadithItem {
     enabled?: boolean;
 }
 
+export const DEFAULT_ADZAN_HADITHS: IqomahHadithItem[] = [
+    {
+        id: '1',
+        translation: '“Barangsiapa ketika mendengar adzan mengucapkan doa setelah adzan, maka ia berhak mendapatkan syafa\'atku pada hari kiamat.”',
+        source: 'HR. Bukhari',
+        enabled: true,
+    },
+    {
+        id: '2',
+        translation: '“Apabila kalian mendengar muadzin, maka ucapkanlah seperti apa yang diucapkan muadzin, kemudian bershalawatlah kepadaku.”',
+        source: 'HR. Muslim',
+        enabled: true,
+    },
+    {
+        id: '3',
+        translation: '“Jika panggilan sholat (adzan) dikumandangkan, maka setan akan lari terbirit-birit hingga tidak mendengar adzan.”',
+        source: 'HR. Bukhari & Muslim',
+        enabled: true,
+    },
+    {
+        id: '4',
+        translation: '“Sesungguhnya para muadzin adalah orang-orang yang paling mulia dan paling panjang lehernya pada hari kiamat.”',
+        source: 'HR. Muslim',
+        enabled: true,
+    },
+];
+
 export const DEFAULT_IQOMAH_HADITHS: IqomahHadithItem[] = [
     {
         id: '1',
@@ -1086,6 +1111,7 @@ export const DEFAULT_IQOMAH_HADITHS: IqomahHadithItem[] = [
 
 export interface AppStateSettings {
     prayerSettings: Record<PrayerId, PrayerStateSettings>;
+    adzanHadiths?: IqomahHadithItem[];
     iqomahHadiths?: IqomahHadithItem[];
     screensaver: ScreensaverSettings;
     jumat: JumatSettings;
@@ -1166,6 +1192,7 @@ export const DEFAULT_APP_STATE_SETTINGS: AppStateSettings = {
     defaultSlidesV5: true,
     onlineFinanceDefaultV1: true,
     prayerSettings: DEFAULT_PRAYER_STATE_SETTINGS,
+    adzanHadiths: DEFAULT_ADZAN_HADITHS,
     iqomahHadiths: DEFAULT_IQOMAH_HADITHS,
     jumat: DEFAULT_JUMAT_SETTINGS,
     screensaver: DEFAULT_SCREENSAVER_SETTINGS,

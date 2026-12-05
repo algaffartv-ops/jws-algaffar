@@ -82,7 +82,7 @@ interface StandbySlideshowContentProps {
 
 const StandbySlideshowContent = ({ onOpenSettings, onOpenQuickAccess }: StandbySlideshowContentProps) => {
     const { settings } = useSettings();
-    const { setCurrentState, setActiveSlideType } = useRuntimeState();
+    const { setCurrentState, currentState, setActiveSlideType } = useRuntimeState();
 
     const effectiveJumatDate = useMemo(() => {
         return findEffectiveJumatKeuanganDate(settings.jumat.keuangan.records, new Date());
@@ -153,17 +153,15 @@ const StandbySlideshowContent = ({ onOpenSettings, onOpenQuickAccess }: StandbyS
     // 3. Logic Hook
     const { currentSlide, currentIndex } = useSlideRotation(activeSlides as any, handleCycleComplete);
 
-    // 3.1 Sync active slide type to global state for dynamic UI (like QR code)
+    // 3.1 Sync active slide type to global state for dynamic UI (like QR code & Clock hiding)
     useEffect(() => {
+        if (currentState !== 'standby_slideshow') return;
         if (currentSlide) {
             setActiveSlideType((currentSlide as any).type);
         } else {
             setActiveSlideType(null);
         }
-
-        // Reset when unmounting
-        return () => setActiveSlideType(null);
-    }, [currentSlide, setActiveSlideType]);
+    }, [currentSlide, currentState, setActiveSlideType]);
 
     // 4. Render Mapping
     const renderSlideContent = () => {

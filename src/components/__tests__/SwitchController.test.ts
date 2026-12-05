@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { evaluatePrayerSwitchState } from '../SwitchController';
-import { SwitchConfig } from '../../types/switchSettings';
+import { SwitchConfig, getMaxRelayPins, normalizeBoardProfile } from '../../types/switchSettings';
 
 describe('evaluatePrayerSwitchState', () => {
     const basePrayerItems = [
@@ -132,5 +132,22 @@ describe('evaluatePrayerSwitchState', () => {
         expect(
             evaluatePrayerSwitchState(sw, basePrayerItems, new Date('2026-03-11T23:30:00').getTime())
         ).toBe(true);
+    });
+});
+
+describe('Board Profile helpers', () => {
+    it('normalizes board profiles for ESP32 (8ch), Wemos (4ch), and USB HID (2ch)', () => {
+        expect(normalizeBoardProfile(undefined)).toBe('esp32');
+        expect(normalizeBoardProfile('esp32')).toBe('esp32');
+        expect(normalizeBoardProfile('wemos_d1')).toBe('wemos_d1');
+        expect(normalizeBoardProfile('wemos')).toBe('wemos_d1');
+        expect(normalizeBoardProfile('usb_relay')).toBe('usb_relay');
+        expect(normalizeBoardProfile('usb_hid')).toBe('usb_relay');
+    });
+
+    it('returns max relay channel count per board profile', () => {
+        expect(getMaxRelayPins('esp32')).toBe(8);
+        expect(getMaxRelayPins('wemos_d1')).toBe(4);
+        expect(getMaxRelayPins('usb_relay')).toBe(2);
     });
 });
