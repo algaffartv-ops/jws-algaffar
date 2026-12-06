@@ -1,6 +1,6 @@
 [package]
 name = "jws-algaffar"
-version = "1.0.4"
+version = "1.0.5"
 description = "JWS Al-Gaffar - Sistem Informasi Masjid Digital & Jadwal Waktu Sholat Desktop (Linux, Windows, macOS)"
 authors = ["Al-Gaffar Tech"]
 edition = "2021"
