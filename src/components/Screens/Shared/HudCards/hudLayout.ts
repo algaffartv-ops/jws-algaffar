@@ -46,7 +46,7 @@ export function getPositionAnchorClass(
             ? `${isBottom ? 'flex-col-reverse' : 'flex-col'} items-center`
             : `flex-row justify-center ${isBottom ? 'items-end' : 'items-start'}`;
         return {
-            className: `${vOffset} inset-x-6 ${layoutClass}`,
+            className: `${vOffset} left-1/2 ${layoutClass}`,
             isVertical: useVertical,
         };
     }

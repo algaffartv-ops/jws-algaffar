@@ -1,4 +1,4 @@
-import { memo, ReactNode, useEffect, useMemo, useState } from 'react';
+import { CSSProperties, memo, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import {
     AREA_HUD_ITEM_IDS,
@@ -39,6 +39,130 @@ interface FullscreenGroupHudOverlayProps {
     /** Kept for backward compatibility */
     isArea?: boolean;
     children?: ReactNode;
+}
+
+interface BandLayoutState {
+    shiftX: number;
+    leftMaxWidth: number | null;
+    rightMaxWidth: number | null;
+}
+
+/**
+ * Keeps the center HUD slot (`top-center` / `bottom-center`, e.g. Card Jam) centered by default,
+ * and smoothly shifts it away from `left`/`right` slots (e.g. Brand) so they never overlap.
+ * If all 3 slots together exceed the band width, clamps `left`/`right` maxWidth cleanly.
+ */
+function useAdaptiveHudBand(depsKey: string, minGap = 24) {
+    const bandRef = useRef<HTMLDivElement | null>(null);
+    const leftRef = useRef<HTMLDivElement | null>(null);
+    const centerRef = useRef<HTMLDivElement | null>(null);
+    const rightRef = useRef<HTMLDivElement | null>(null);
+    const [layout, setLayout] = useState<BandLayoutState>({
+        shiftX: 0,
+        leftMaxWidth: null,
+        rightMaxWidth: null,
+    });
+
+    const recalculate = useCallback(() => {
+        const bandEl = bandRef.current;
+        if (!bandEl) return;
+        const containerWidth = bandEl.offsetWidth;
+        if (containerWidth <= 0) return;
+
+        const leftWidth = leftRef.current ? leftRef.current.offsetWidth : 0;
+        const centerWidth = centerRef.current ? centerRef.current.offsetWidth : 0;
+        const rightWidth = rightRef.current ? rightRef.current.offsetWidth : 0;
+
+        const edgePad = 24;
+        const innerWidth = Math.max(0, containerWidth - edgePad * 2);
+
+        if (centerWidth <= 0) {
+            if (leftWidth > 0 && rightWidth > 0 && leftWidth + rightWidth + minGap > innerWidth) {
+                const avail = Math.max(0, innerWidth - minGap);
+                const half = Math.floor(avail / 2);
+                const newLeftMax = leftWidth <= half ? null : Math.max(half, avail - rightWidth);
+                const newRightMax = rightWidth <= half ? null : Math.max(half, avail - leftWidth);
+                setLayout((prev) =>
+                    prev.shiftX === 0 && prev.leftMaxWidth === newLeftMax && prev.rightMaxWidth === newRightMax
+                        ? prev
+                        : { shiftX: 0, leftMaxWidth: newLeftMax, rightMaxWidth: newRightMax }
+                );
+            } else {
+                setLayout((prev) =>
+                    prev.shiftX === 0 && prev.leftMaxWidth === null && prev.rightMaxWidth === null
+                        ? prev
+                        : { shiftX: 0, leftMaxWidth: null, rightMaxWidth: null }
+                );
+            }
+            return;
+        }
+
+        const idealCenterLeft = (innerWidth - centerWidth) / 2;
+        const minCenterLeft = leftWidth > 0 ? leftWidth + minGap : 0;
+        const maxCenterLeft = rightWidth > 0
+            ? innerWidth - rightWidth - minGap - centerWidth
+            : innerWidth - centerWidth;
+
+        let targetCenterLeft = idealCenterLeft;
+        let newLeftMax: number | null = null;
+        let newRightMax: number | null = null;
+
+        if (minCenterLeft <= maxCenterLeft) {
+            targetCenterLeft = Math.min(Math.max(idealCenterLeft, minCenterLeft), maxCenterLeft);
+        } else {
+            const remaining = Math.max(
+                0,
+                innerWidth - centerWidth - (leftWidth > 0 ? minGap : 0) - (rightWidth > 0 ? minGap : 0)
+            );
+            if (leftWidth > 0 && rightWidth > 0) {
+                const half = Math.floor(remaining / 2);
+                const clampedLeft = leftWidth <= half ? leftWidth : Math.max(half, remaining - rightWidth);
+                const clampedRight = rightWidth <= half ? rightWidth : Math.max(half, remaining - clampedLeft);
+                newLeftMax = clampedLeft < leftWidth ? clampedLeft : null;
+                newRightMax = clampedRight < rightWidth ? clampedRight : null;
+                targetCenterLeft = clampedLeft + minGap;
+            } else if (leftWidth > 0) {
+                newLeftMax = remaining;
+                targetCenterLeft = remaining + minGap;
+            } else if (rightWidth > 0) {
+                newRightMax = remaining;
+                targetCenterLeft = 0;
+            }
+        }
+
+        const shiftX = Math.round(targetCenterLeft - idealCenterLeft);
+        setLayout((prev) =>
+            prev.shiftX === shiftX && prev.leftMaxWidth === newLeftMax && prev.rightMaxWidth === newRightMax
+                ? prev
+                : { shiftX, leftMaxWidth: newLeftMax, rightMaxWidth: newRightMax }
+        );
+    }, [minGap]);
+
+    useEffect(() => {
+        recalculate();
+        const frameId = requestAnimationFrame(() => recalculate());
+
+        if (typeof ResizeObserver === 'undefined') {
+            window.addEventListener('resize', recalculate);
+            return () => {
+                cancelAnimationFrame(frameId);
+                window.removeEventListener('resize', recalculate);
+            };
+        }
+
+        const observer = new ResizeObserver(() => recalculate());
+        if (bandRef.current) observer.observe(bandRef.current);
+        if (leftRef.current) observer.observe(leftRef.current);
+        if (centerRef.current) observer.observe(centerRef.current);
+        if (rightRef.current) observer.observe(rightRef.current);
+
+        return () => {
+            cancelAnimationFrame(frameId);
+            observer.disconnect();
+        };
+    }, [recalculate, depsKey]);
+
+    return { bandRef, leftRef, centerRef, rightRef, ...layout };
 }
 
 /**
@@ -116,14 +240,11 @@ const FullscreenGroupHudOverlay = ({
         return () => clearTimeout(t);
     }, [activeOverlayMessages, overlayIndex]);
 
-    if (!group) {
-        return <div className="w-full h-full relative overflow-hidden">{children}</div>;
-    }
-
     const currentOverlay = activeOverlayMessages[overlayIndex % Math.max(1, activeOverlayMessages.length)];
     const financeAny = settings.onlineFinance as { qrLabel?: string; label?: string; title?: string } | undefined;
 
     const isHudRenderable = (id: HudItemId): boolean => {
+        if (!group) return false;
         if (isArea && !AREA_HUD_ITEM_IDS.has(id)) return false;
         if (!hud[id]?.enabled) return false;
         switch (id) {
@@ -153,15 +274,32 @@ const FullscreenGroupHudOverlay = ({
         'bottom-center': [],
         'bottom-right': [],
     };
-    for (const id of ANCHORED_HUD_IDS) {
-        if (isHudRenderable(id)) {
-            const pos = hud[id].position;
-            const targetPos: CornerPosition = pos in positionBuckets ? pos : 'top-left';
-            positionBuckets[targetPos].push(id);
+    if (group) {
+        for (const id of ANCHORED_HUD_IDS) {
+            if (isHudRenderable(id)) {
+                const pos = hud[id].position;
+                const targetPos: CornerPosition = pos in positionBuckets ? pos : 'top-left';
+                positionBuckets[targetPos].push(id);
+            }
+        }
+        for (const pos of ALL_HUD_POSITIONS) {
+            positionBuckets[pos].sort((a, b) => hud[a].priority - hud[b].priority);
         }
     }
-    for (const pos of ALL_HUD_POSITIONS) {
-        positionBuckets[pos].sort((a, b) => hud[a].priority - hud[b].priority);
+
+    const topDepsKey = `${positionBuckets['top-left'].join(',')}|${positionBuckets['top-center'].join(',')}|${positionBuckets['top-right'].join(',')}|${settings.brand.name}|${settings.brand.address}|${settings.clockStyle}|${settings.brand.titleFontSize}|${settings.brand.addressFontSize}`;
+    const bottomDepsKey = `${positionBuckets['bottom-left'].join(',')}|${positionBuckets['bottom-center'].join(',')}|${positionBuckets['bottom-right'].join(',')}|${settings.brand.name}|${settings.brand.address}|${settings.clockStyle}|${settings.brand.titleFontSize}|${settings.brand.addressFontSize}`;
+
+    const topBand = useAdaptiveHudBand(topDepsKey, 24);
+    const bottomBand = useAdaptiveHudBand(bottomDepsKey, 24);
+
+    const setHudStageRef = useCallback((el: HTMLDivElement | null) => {
+        topBand.bandRef.current = el;
+        bottomBand.bandRef.current = el;
+    }, [topBand.bandRef, bottomBand.bandRef]);
+
+    if (!group) {
+        return <div className="w-full h-full relative overflow-hidden">{children}</div>;
     }
 
     const showCarousel = !isArea && Boolean(hud.prayer_carousel?.enabled);
@@ -183,7 +321,7 @@ const FullscreenGroupHudOverlay = ({
                 return (
                     <div
                         key={id}
-                        className={`pointer-events-auto shrink-0 ${isFlushTop ? '-mt-6' : ''}`.trim()}
+                        className={`pointer-events-auto min-w-0 max-w-full ${isFlushTop ? '-mt-6' : ''}`.trim()}
                     >
                         <Brand
                             onOpenSettings={() => onOpenSettings?.()}
@@ -293,7 +431,7 @@ const FullscreenGroupHudOverlay = ({
                     <HudPrayerCarouselStrip prayerItems={prayerItems} nextPrayer={nextPrayer} />
                 )}
 
-                <div className="flex-1 min-h-0 relative overflow-visible pointer-events-none">
+                <div ref={setHudStageRef} className="flex-1 min-h-0 relative overflow-visible pointer-events-none">
                     {ALL_HUD_POSITIONS.map((pos) => {
                         const items = positionBuckets[pos];
                         if (items.length === 0) return null;
@@ -305,11 +443,29 @@ const FullscreenGroupHudOverlay = ({
                             isCarouselBottom
                         );
                         const hasBrand = items.includes('brand');
+                        const band = pos.startsWith('top') ? topBand : bottomBand;
+                        const slotRef = pos.endsWith('left')
+                            ? band.leftRef
+                            : pos.endsWith('center')
+                                ? band.centerRef
+                                : band.rightRef;
+                        const slotStyle: CSSProperties | undefined = pos.endsWith('center')
+                            ? { transform: `translateX(calc(-50% + ${band.shiftX}px))` }
+                            : pos.endsWith('left') && band.leftMaxWidth !== null
+                                ? { maxWidth: `${band.leftMaxWidth}px` }
+                                : pos.endsWith('right') && band.rightMaxWidth !== null
+                                    ? { maxWidth: `${band.rightMaxWidth}px` }
+                                    : undefined;
+                        const centerTransitionClass = pos.endsWith('center')
+                            ? 'transition-transform duration-300 ease-out'
+                            : '';
                         return (
                             <div
                                 key={pos}
+                                ref={slotRef}
                                 data-hud-position={pos}
-                                className={`absolute ${hasBrand ? 'z-40' : 'z-30'} pointer-events-none flex gap-3 ${anchorClass}`}
+                                style={slotStyle}
+                                className={`absolute ${hasBrand ? 'z-40' : 'z-30'} ${centerTransitionClass} pointer-events-none flex gap-3 ${anchorClass}`.trim()}
                             >
                                 <AnimatePresence mode="popLayout" initial={false}>
                                     {items.map((id, idx) => renderHudItem(id, pos, idx, isVertical))}
