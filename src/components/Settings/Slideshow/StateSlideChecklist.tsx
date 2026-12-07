@@ -80,10 +80,13 @@ export const StateSlideChecklist = ({
                             )}
                             <div className="min-w-0 flex-1">
                                 <div className="text-xs font-bold truncate">
-                                    {slide.title || slide.type.replace(/_/g, ' ').toUpperCase()}
+                                    {slide.title?.trim() || slide.type.replace(/_/g, ' ').toUpperCase()}
                                 </div>
-                                <div className="text-[10px] opacity-65 truncate">
-                                    {slide.type} • {slide.duration}s
+                                <div className="flex items-center gap-1.5 text-[10px] opacity-75 truncate mt-0.5">
+                                    <span className="font-mono px-1 py-0.2 rounded bg-black/25 border border-white/10 truncate max-w-[140px]">
+                                        ID: {slide.id}
+                                    </span>
+                                    <span>• {slide.type} • {slide.duration}s</span>
                                 </div>
                             </div>
                         </button>

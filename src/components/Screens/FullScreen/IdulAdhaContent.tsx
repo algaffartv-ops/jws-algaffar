@@ -8,7 +8,7 @@ import { Beef, Info } from 'lucide-react';
 import { useAppState } from '../../../contexts/AppStateContext';
 import { format } from 'date-fns';
 import { id } from 'date-fns/locale';
-import { IdulAdhaSettings, resolveFullscreenHudGroup } from '../../../types/appState';
+import { IdulAdhaSettings, buildGroupedSlidePlaylist, resolveFullscreenHudGroups } from '../../../types/appState';
 import { isSlideWithinResolutionLimit } from '../../../utils/slideFilter';
 import InfoImageSlide from './shared/InfoImageSlide';
 import OnlineFinanceSlide from './shared/OnlineFinanceSlide';
@@ -91,38 +91,37 @@ const IdulAdhaContent = ({
     const { settings, forceState, currentState } = useAppState();
     const idulAdha = settings.idulAdha;
 
-    const hudGroup = useMemo(
-        () => resolveFullscreenHudGroup(settings.slideshowGroups, currentState === 'info_qurban' ? 'info_qurban' : 'idul_adha'),
+    const hudGroups = useMemo(
+        () => resolveFullscreenHudGroups(settings.slideshowGroups, currentState === 'info_qurban' ? 'info_qurban' : 'idul_adha'),
         [settings.slideshowGroups, currentState]
     );
+    const hudGroup = hudGroups[0] ?? null;
 
     const slides = useMemo(() => {
         const allSlides = settings.slides.slides || [];
-        const useGroupSlides = Boolean(hudGroup && hudGroup.slideIds.length > 0);
-        const userSlides = allSlides
-            .filter((s: any) => {
-                if (!s.enabled) return false;
-                if (useGroupSlides) {
-                    if (!hudGroup!.slideIds.includes(s.id)) return false;
-                } else if (!s.showInIdulAdha) {
-                    return false;
-                }
-                return isSlideWithinResolutionLimit(s, settings.slides.maxVideoResolution);
-            })
-            .flatMap((s: any): any[] => {
-                if (s.type === 'iduladha_qurban') {
-                    return (idulAdha.groups || []).map((group, idx) => ({
-                        ...s,
-                        type: 'qurban_group',
-                        groupData: group,
-                        groupIndex: idx,
-                        duration: s.duration || 15,
-                    }));
-                }
-                return [{ ...s, duration: s.duration || 10 }];
-            });
+        const hasConfiguredGroupSlides = hudGroups.some((g) => g.slideIds.length > 0);
+        const isEligible = (s: any) =>
+            Boolean(s.enabled) && isSlideWithinResolutionLimit(s, settings.slides.maxVideoResolution);
 
-        if (useGroupSlides && userSlides.length > 0) {
+        const playlist = buildGroupedSlidePlaylist(hudGroups, allSlides, {
+            perGroupFilter: isEligible,
+            fallbackFilter: (s) => Boolean(s.showInIdulAdha) && isEligible(s),
+        });
+        const userSlides = playlist.flatMap(({ slide: s, ownerGroup }): any[] => {
+            if (s.type === 'iduladha_qurban') {
+                return (idulAdha.groups || []).map((group, idx) => ({
+                    ...s,
+                    type: 'qurban_group',
+                    groupData: group,
+                    groupIndex: idx,
+                    duration: s.duration || 15,
+                    _ownerGroup: ownerGroup,
+                }));
+            }
+            return [{ ...s, duration: s.duration || 10, _ownerGroup: ownerGroup }];
+        });
+
+        if (hasConfiguredGroupSlides && userSlides.length > 0) {
             return userSlides;
         }
 
@@ -131,7 +130,7 @@ const IdulAdhaContent = ({
 
         const initialCoreSlides: any[] = [];
         if (!hasPetugas) {
-            initialCoreSlides.push({ type: 'iduladha_petugas', duration: 15 });
+            initialCoreSlides.push({ type: 'iduladha_petugas', duration: 15, _ownerGroup: hudGroup });
         }
         if (!hasQurban && idulAdha.groups && idulAdha.groups.length > 0) {
             idulAdha.groups.forEach((group: any, idx: number) => {
@@ -140,12 +139,13 @@ const IdulAdhaContent = ({
                     groupData: group,
                     groupIndex: idx,
                     duration: 15,
+                    _ownerGroup: hudGroup,
                 });
             });
         }
 
         return [...initialCoreSlides, ...userSlides];
-    }, [idulAdha.groups, settings.slides.slides, settings.slides.maxVideoResolution, hudGroup]);
+    }, [idulAdha.groups, settings.slides.slides, settings.slides.maxVideoResolution, hudGroups, hudGroup]);
 
     const handleCycleComplete = useCallback(
         (totalCycles: number) => {

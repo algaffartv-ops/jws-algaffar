@@ -96,7 +96,7 @@ const IqomahContent = ({ countdown, prayerName, formatCountdown, totalDuration, 
                     className="flex items-center justify-center gap-3 mb-2"
                 >
                     <div className={`h-[2px] w-12 bg-gradient-to-r from-transparent to-${theme.shell.accentColor}-400/50`} />
-                    <span className={`text-4xl md:text-5xl text-${theme.shell.accentColor}-400 font-bold tracking-[0.4em] uppercase opacity-80 flex items-center gap-3`}>
+                    <span className={`text-4xl md:text-5xl text-${theme.shell.accentColor}-400 font-black tracking-[0.4em] uppercase opacity-90 flex items-center gap-3`}>
                         <Timer className="w-6 h-6" /> Menunggu
                     </span>
                     <div className={`h-[2px] w-12 bg-gradient-to-l from-transparent to-${theme.shell.accentColor}-400/50`} />
@@ -109,8 +109,19 @@ const IqomahContent = ({ countdown, prayerName, formatCountdown, totalDuration, 
                     transition={{ delay: 0.2, duration: 1 }}
                     className="mb-3"
                 >
-                    <h1 className="text-7xl md:text-8xl font-black text-white tracking-tighter drop-shadow-2xl flex flex-wrap justify-center items-center gap-x-6 uppercase leading-none">
-                        IQOMAH <span className={`bg-gradient-to-r ${theme.accent} bg-clip-text text-transparent`}>{prayerName}</span>
+                    <h1
+                        className="text-7xl md:text-8xl font-black text-white tracking-tighter drop-shadow-2xl flex flex-wrap justify-center items-center gap-x-6 uppercase leading-none"
+                        style={{ fontWeight: 950 }}
+                    >
+                        <span style={{ WebkitTextStroke: '2px rgba(255,255,255,0.92)', paintOrder: 'stroke fill' }}>
+                            IQOMAH
+                        </span>
+                        <span
+                            className={`bg-gradient-to-r ${theme.accent} bg-clip-text text-transparent font-black`}
+                            style={{ filter: 'drop-shadow(0 0 1px currentColor)' }}
+                        >
+                            {prayerName}
+                        </span>
                     </h1>
                 </motion.div>
 
@@ -163,11 +174,11 @@ const IqomahContent = ({ countdown, prayerName, formatCountdown, totalDuration, 
                                 transition={{ duration: 0.5 }}
                                 className="w-full bg-white/5 backdrop-blur-xl border border-white/10 rounded-3xl px-8 py-6 shadow-2xl space-y-3"
                             >
-                                <p className="text-4xl md:text-5xl text-white/90 font-medium leading-snug">
+                                <p className="text-4xl md:text-5xl text-white font-bold leading-snug drop-shadow-md">
                                     {currentHadith.translation}
                                 </p>
                                 {currentHadith.source.trim() && (
-                                    <p className={`text-lg md:text-[1.3125rem] font-bold uppercase tracking-widest bg-gradient-to-r ${theme.accent} bg-clip-text text-transparent`}>
+                                    <p className={`text-lg md:text-[1.3125rem] font-extrabold uppercase tracking-widest bg-gradient-to-r ${theme.accent} bg-clip-text text-transparent`}>
                                         — {currentHadith.source}
                                     </p>
                                 )}

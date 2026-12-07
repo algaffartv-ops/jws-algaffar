@@ -8,9 +8,10 @@ import {
     resolveStateHudConfig,
 } from '../../../types/appState';
 import { useRuntimeState, useSettings } from '../../../contexts/AppStateContext';
-import { usePrayerTimeData } from '../../../contexts/PrayerTimeContext';
+import { usePrayerTimeData, usePrayerTimeTicker } from '../../../contexts/PrayerTimeContext';
 import {
     isClockSuppressedBySlide,
+    isNearAdzanThreshold,
     isQrSuppressedBySlide,
 } from '../../../utils/fullscreenHudPriority';
 import Brand from '../Header/Brand';
@@ -181,6 +182,7 @@ const FullscreenGroupHudOverlay = ({
     const { settings } = useSettings();
     const { activeSlideType: runtimeActiveSlideType } = useRuntimeState();
     const { prayerItems, nextPrayer } = usePrayerTimeData();
+    const { now } = usePrayerTimeTicker();
     const [overlayIndex, setOverlayIndex] = useState(0);
     const [showFinanceQr, setShowFinanceQr] = useState(false);
 
@@ -231,6 +233,10 @@ const FullscreenGroupHudOverlay = ({
     }, [settings.overlayTextList, group]);
 
     useEffect(() => {
+        setOverlayIndex(0);
+    }, [group?.id]);
+
+    useEffect(() => {
         if (activeOverlayMessages.length <= 1) {
             setOverlayIndex(0);
             return;
@@ -242,6 +248,19 @@ const FullscreenGroupHudOverlay = ({
 
     const currentOverlay = activeOverlayMessages[overlayIndex % Math.max(1, activeOverlayMessages.length)];
     const financeAny = settings.onlineFinance as { qrLabel?: string; label?: string; title?: string } | undefined;
+
+    // Aturan wajib Fullscreen menjelang Adzan:
+    // Ketika mendekati waktu adzan sesuai ambang batas (default 30 menit),
+    // pojok kanan-bawah wajib menampilkan NextPrayer secara eksklusif dan menyembunyikan HUD lain di posisi tersebut.
+    const forceNearAdzanNextPrayer =
+        !isArea &&
+        Boolean(nextPrayer) &&
+        (settings.standbySlideshow?.showNextPrayerCard ?? true) &&
+        isNearAdzanThreshold(
+            nextPrayer?.time,
+            now,
+            settings.standbySlideshow?.nextPrayerThresholdMinutes ?? 30
+        );
 
     const isHudRenderable = (id: HudItemId): boolean => {
         if (!group) return false;
@@ -276,14 +295,24 @@ const FullscreenGroupHudOverlay = ({
     };
     if (group) {
         for (const id of ANCHORED_HUD_IDS) {
+            if (forceNearAdzanNextPrayer && id === 'next_prayer') {
+                continue;
+            }
             if (isHudRenderable(id)) {
                 const pos = hud[id].position;
                 const targetPos: CornerPosition = pos in positionBuckets ? pos : 'top-left';
+                if (forceNearAdzanNextPrayer && targetPos === 'bottom-right') {
+                    // Sembunyikan seluruh konten HUD lain di pojok kanan-bawah saat NextPrayer menjelang Adzan aktif
+                    continue;
+                }
                 positionBuckets[targetPos].push(id);
             }
         }
+        if (forceNearAdzanNextPrayer) {
+            positionBuckets['bottom-right'] = ['next_prayer'];
+        }
         for (const pos of ALL_HUD_POSITIONS) {
-            positionBuckets[pos].sort((a, b) => hud[a].priority - hud[b].priority);
+            positionBuckets[pos].sort((a, b) => (hud[a]?.priority ?? 1) - (hud[b]?.priority ?? 1));
         }
     }
 

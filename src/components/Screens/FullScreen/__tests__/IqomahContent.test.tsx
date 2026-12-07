@@ -20,7 +20,9 @@ describe('IqomahContent', () => {
             />
         );
 
-        expect(screen.getByText(/Doa di antara adzan dan iqomah tidak akan ditolak/i)).toBeInTheDocument();
+        const hadithEl = screen.getByText(/Doa di antara adzan dan iqomah tidak akan ditolak/i);
+        expect(hadithEl).toBeInTheDocument();
+        expect(hadithEl.className).toContain('font-bold');
         expect(screen.queryByText(/HARAP TIDAK MEMULAI SHOLAT SUNNAT/i)).not.toBeInTheDocument();
     });
 

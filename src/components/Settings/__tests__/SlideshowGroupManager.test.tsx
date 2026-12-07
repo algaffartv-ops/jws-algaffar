@@ -138,4 +138,89 @@ describe('SlideshowGroupManager (2 Sub-Group Tampilan in Library + Surface-Filte
         fireEvent.click(screen.getByRole('button', { name: /Tambah Group/i }));
         expect(mockSettings.slideshowGroups?.length).toBe(3);
     });
+
+    it('supports multi-checklist selection of multiple groups and Default (Semua Group) excluding ungrouped slides', async () => {
+        const { resolveActiveSlideshowGroup } = await import('../../../types/appState');
+        mockSettings = {
+            ...mockSettings,
+            slideshowGroups: [
+                {
+                    id: 'grp_area_1',
+                    name: 'Area Group 1',
+                    enabled: true,
+                    slideIds: ['s_a1'],
+                    targetStates: [],
+                    hudMode: 'area',
+                    hudItems: createDefaultStateHudItems(false),
+                    showIdentitySimple: false,
+                    showDateCard: false,
+                    showClockCard: false,
+                    showPrayerCarousel: false,
+                    showNextPrayerCard: false,
+                },
+                {
+                    id: 'grp_area_2',
+                    name: 'Area Group 2',
+                    enabled: true,
+                    slideIds: ['s_a2'],
+                    targetStates: [],
+                    hudMode: 'area',
+                    hudItems: createDefaultStateHudItems(false),
+                    showIdentitySimple: false,
+                    showDateCard: false,
+                    showClockCard: false,
+                    showPrayerCarousel: false,
+                    showNextPrayerCard: false,
+                },
+                {
+                    id: 'grp_fs_1',
+                    name: 'FS Group 1',
+                    enabled: true,
+                    slideIds: ['s_f1'],
+                    targetStates: [],
+                    hudMode: 'fullscreen',
+                    hudItems: createDefaultStateHudItems(true),
+                    showIdentitySimple: true,
+                    showDateCard: true,
+                    showClockCard: true,
+                    showPrayerCarousel: true,
+                    showNextPrayerCard: true,
+                },
+            ],
+        };
+
+        // Default mode on standby (area): merges ALL area groups (s_a1, s_a2), not s_f1 or ungrouped slides
+        const defaultArea = resolveActiveSlideshowGroup(mockSettings.slideshowGroups, 'standby');
+        expect(defaultArea?.slideIds).toEqual(['s_a1', 's_a2']);
+
+        const { rerender } = render(<SlideshowGroupManager />);
+        const selector = screen.getByTestId('state-group-selector');
+        const defaultBtn = Array.from(selector.querySelectorAll('button')).find((b) =>
+            b.textContent?.includes('Default (Semua Group)')
+        );
+        expect(defaultBtn).toBeTruthy();
+
+        // Multi-checklist: check BOTH Area Group 1 and Area Group 2
+        fireEvent.click(screen.getByRole('checkbox', { name: /Area Group 1/i }));
+        rerender(<SlideshowGroupManager />);
+        fireEvent.click(screen.getByRole('checkbox', { name: /Area Group 2/i }));
+        rerender(<SlideshowGroupManager />);
+
+        expect(mockSettings.slideshowGroups?.find((g) => g.id === 'grp_area_1')?.targetStates).toContain('standby');
+        expect(mockSettings.slideshowGroups?.find((g) => g.id === 'grp_area_2')?.targetStates).toContain('standby');
+
+        // Uncheck Area Group 1 -> Area Group 2 stays checked
+        fireEvent.click(screen.getByRole('checkbox', { name: /Area Group 1/i }));
+        rerender(<SlideshowGroupManager />);
+        expect(mockSettings.slideshowGroups?.find((g) => g.id === 'grp_area_1')?.targetStates).not.toContain('standby');
+        expect(mockSettings.slideshowGroups?.find((g) => g.id === 'grp_area_2')?.targetStates).toContain('standby');
+
+        // Click Default (Semua Group) -> clears explicit bindings
+        const resetBtn = Array.from(screen.getByTestId('state-group-selector').querySelectorAll('button')).find((b) =>
+            b.textContent?.includes('Default (Semua Group)')
+        )!;
+        fireEvent.click(resetBtn);
+        rerender(<SlideshowGroupManager />);
+        expect(mockSettings.slideshowGroups?.find((g) => g.id === 'grp_area_2')?.targetStates).not.toContain('standby');
+    });
 });

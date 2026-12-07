@@ -75,7 +75,12 @@ export const FlipDigitCard: React.FC<FlipDigitCardProps> = memo(({
     const renderDigitFace = (value: string) => (
         <span
             className={`${DIGIT_TEXT_CLASS} ${digitColorClass}`}
-            style={{ textShadow: textShadowStyle }}
+            style={{
+                textShadow: textShadowStyle,
+                fontWeight: 950,
+                WebkitTextStroke: '3px currentColor',
+                paintOrder: 'stroke fill',
+            }}
         >
             {value}
         </span>

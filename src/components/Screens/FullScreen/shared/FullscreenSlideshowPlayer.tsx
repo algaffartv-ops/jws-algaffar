@@ -16,7 +16,6 @@ const DEFAULT_EDGE_TO_EDGE_TYPES = [
     'online_finance',
     'qr_infaq',
     'qr_finance',
-    'qr_jumat',
     'analog_clock',
     'welcome',
 ];
@@ -76,6 +75,8 @@ export function FullscreenSlideshowPlayer<T extends { type?: string; duration?: 
     }, [currentSlide, setActiveSlideType]);
 
     const currentType = (currentSlide as any)?.type || '';
+    const effectiveHudGroup: SlideshowGroup | null | undefined =
+        (currentSlide as any)?._ownerGroup ?? hudGroup;
     const isEdgeToEdge = edgeToEdgeTypes.includes(currentType);
 
     const stage = (
@@ -104,18 +105,18 @@ export function FullscreenSlideshowPlayer<T extends { type?: string; duration?: 
         <FullscreenShell
             theme={theme}
             background={background}
-            countdown={hudGroup ? undefined : countdown}
-            formatCountdown={hudGroup ? undefined : formatCountdown}
-            countdownLabel={hudGroup ? undefined : countdownLabel}
-            countdownIcon={hudGroup ? undefined : countdownIcon}
-            countdownVariant={hudGroup ? undefined : countdownVariant}
+            countdown={effectiveHudGroup ? undefined : countdown}
+            formatCountdown={effectiveHudGroup ? undefined : formatCountdown}
+            countdownLabel={effectiveHudGroup ? undefined : countdownLabel}
+            countdownIcon={effectiveHudGroup ? undefined : countdownIcon}
+            countdownVariant={effectiveHudGroup ? undefined : countdownVariant}
             showProgress={showProgress}
             totalSlides={slides.length}
             currentSlideIndex={currentIndex}
         >
-            {hudGroup ? (
+            {effectiveHudGroup ? (
                 <FullscreenGroupHudOverlay
-                    group={hudGroup}
+                    group={effectiveHudGroup}
                     activeSlideType={currentType}
                     onOpenSettings={onOpenSettings}
                     onOpenQuickAccess={onOpenQuickAccess}

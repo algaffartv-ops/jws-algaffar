@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
     isClockSuppressedBySlide,
+    isNearAdzanThreshold,
     isQrSuppressedBySlide,
     overlayPillPositionClass,
     resolveGlobalFullscreenHudPolicy,
@@ -55,12 +56,20 @@ describe('Mandatory slide auto-hide helpers', () => {
     it('suppresses QR cards when QR Infaq/Finance/Online Finance/Live slide is active', () => {
         expect(isQrSuppressedBySlide('qr_infaq')).toBe(true);
         expect(isQrSuppressedBySlide('qr_finance')).toBe(true);
-        expect(isQrSuppressedBySlide('qr_jumat')).toBe(true);
         expect(isQrSuppressedBySlide('online_finance')).toBe(true);
         expect(isQrSuppressedBySlide('live')).toBe(true);
         expect(isQrSuppressedBySlide('welcome')).toBe(false);
         expect(isQrSuppressedBySlide('analog_clock')).toBe(false);
         expect(isQrSuppressedBySlide(null)).toBe(false);
+    });
+
+    it('detects near-Adzan threshold accurately (default 30 min)', () => {
+        const nextPrayer = new Date('2026-12-02T12:00:00');
+        expect(isNearAdzanThreshold(nextPrayer, new Date('2026-12-02T11:30:00'), 30)).toBe(true);
+        expect(isNearAdzanThreshold(nextPrayer, new Date('2026-12-02T11:59:59'), 30)).toBe(true);
+        expect(isNearAdzanThreshold(nextPrayer, new Date('2026-12-02T11:29:59'), 30)).toBe(false);
+        expect(isNearAdzanThreshold(nextPrayer, new Date('2026-12-02T12:00:00'), 30)).toBe(false);
+        expect(isNearAdzanThreshold(nextPrayer, new Date('2026-12-02T11:45:00'), 15)).toBe(true);
     });
 });
 
@@ -89,8 +98,8 @@ describe('resolveGlobalFullscreenHudPolicy', () => {
         expect(policy.showLegacyNextPrayer).toBe(true);
     });
 
-    it('suppresses legacy QR when active slide is QR Infaq, QR Finance, QR Jumat, or Online Finance', () => {
-        for (const slideType of ['qr_infaq', 'qr_finance', 'qr_jumat', 'online_finance']) {
+    it('suppresses legacy QR when active slide is QR Infaq, QR Finance, or Online Finance', () => {
+        for (const slideType of ['qr_infaq', 'qr_finance', 'online_finance']) {
             const policy = resolveGlobalFullscreenHudPolicy('standby_slideshow', null, slideType);
             expect(policy.showLegacyMasjidQr).toBe(false);
             expect(policy.showLegacySmallClock).toBe(true);

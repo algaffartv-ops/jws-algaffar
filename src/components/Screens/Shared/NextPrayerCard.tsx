@@ -124,53 +124,52 @@ export const NextPrayerCard: React.FC<NextPrayerCardProps> = memo(
             );
         }
 
-        // variant === 'hud' — lebar w-[420px] sejajar dengan One Slide Prayer Time
+        // variant === 'hud' — Mengikuti UI NextPrayer di Slide Utama (w-[420px] sejajar dengan One Slide Prayer Time)
         return (
             <div
                 data-testid="hud-next-prayer"
-                className={`bg-slate-950/90 backdrop-blur-xl border-2 border-[var(--color-accent)]/45 rounded-2xl shadow-2xl flex items-center justify-between overflow-hidden ${
-                    isArea ? 'px-4 py-2.5 gap-4' : 'w-[420px] px-5 py-4 gap-4'
+                className={`relative bg-slate-950/90 backdrop-blur-xl border border-[var(--color-accent)]/40 rounded-3xl shadow-2xl flex flex-col items-center justify-center overflow-hidden ${
+                    isArea ? 'px-4 py-3 min-w-[200px]' : 'w-[420px] px-6 py-5'
                 }`}
             >
-                <div className="flex-1 min-w-0 flex flex-col items-center">
-                    <span
+                {/* Subtle Ambient Glow — sama seperti Slide Utama */}
+                <div
+                    className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-[var(--color-accent)]/15 blur-[50px] rounded-full pointer-events-none ${
+                        isArea ? 'w-28 h-28' : 'w-48 h-48'
+                    }`}
+                />
+
+                {/* Top Label */}
+                <div className="relative z-10 flex flex-col items-center mb-1">
+                    <p
                         className={`${
-                            isArea ? 'text-[10px]' : 'text-[11px]'
-                        } font-extrabold uppercase tracking-[0.2em] text-white/60 leading-none mb-1 whitespace-nowrap`}
+                            isArea ? 'text-[10px] tracking-[0.22em]' : 'text-sm tracking-[0.3em]'
+                        } font-bold uppercase text-[var(--color-text-secondary)] whitespace-nowrap`}
                     >
-                        Menuju
-                    </span>
-                    <span
+                        Menuju Waktu
+                    </p>
+                </div>
+
+                {/* Prayer Name */}
+                <div className="relative z-10 flex flex-col items-center justify-center w-full mb-1">
+                    <h2
                         className={`${
-                            isArea ? 'text-lg' : 'text-2xl'
-                        } font-black uppercase tracking-wide text-[var(--color-accent)] leading-tight whitespace-nowrap`}
+                            isArea ? 'text-xl' : 'text-4xl'
+                        } font-black text-[var(--color-accent)] uppercase tracking-wider drop-shadow-lg leading-tight text-center whitespace-nowrap`}
                     >
                         {prayerLabel}
-                    </span>
-                    <span
-                        className={`${
-                            isArea ? 'text-sm' : 'text-lg'
-                        } font-bold text-white/75 tracking-wider mt-0.5 whitespace-nowrap`}
-                    >
-                        {prayerTimeFormatted}
-                    </span>
+                    </h2>
                 </div>
-                <div className={`${isArea ? 'h-10' : 'h-14'} w-[2px] bg-white/15 shrink-0`} />
-                <div className="flex-[1.2] min-w-0 flex flex-col items-center">
-                    <span
+
+                {/* Countdown Timer */}
+                <div className="relative z-10 flex flex-col items-center mt-1">
+                    <div
                         className={`${
-                            isArea ? 'text-[10px]' : 'text-[11px]'
-                        } font-bold uppercase tracking-widest text-white/50 leading-none mb-1.5 whitespace-nowrap`}
+                            isArea ? 'text-3xl' : 'text-6xl'
+                        } font-black font-poppins tracking-tighter text-white tabular-nums leading-none drop-shadow-2xl font-mono-numbers whitespace-nowrap`}
                     >
-                        Hitung Mundur
-                    </span>
-                    <span
-                        className={`${
-                            isArea ? 'text-2xl' : 'text-4xl'
-                        } font-black font-mono text-white tabular-nums tracking-tight leading-none whitespace-nowrap`}
-                    >
-                        {countdown || '--:--'}
-                    </span>
+                        {countdown || '--:--:--'}
+                    </div>
                 </div>
             </div>
         );

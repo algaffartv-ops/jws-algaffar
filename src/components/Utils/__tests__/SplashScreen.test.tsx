@@ -39,4 +39,16 @@ describe('SplashScreen', () => {
         });
         expect(onFinish).toHaveBeenCalledTimes(1);
     });
+
+    it('renders dynamic app version text on splash screen', async () => {
+        const otaUpdater = await import('../../../utils/otaUpdater');
+        const spy = vi.spyOn(otaUpdater, 'getCurrentAppVersion').mockResolvedValue('1.2.3');
+
+        render(<SplashScreen onFinish={vi.fn()} />);
+
+        const versionEl = await screen.findByTestId('splash-version');
+        expect(versionEl).toHaveTextContent('v1.2.3');
+        expect(versionEl.className).toContain('text-[1.875rem]');
+        spy.mockRestore();
+    });
 });

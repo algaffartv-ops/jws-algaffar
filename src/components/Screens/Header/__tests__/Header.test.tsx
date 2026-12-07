@@ -126,7 +126,7 @@ describe('Mandatory auto-hide rules on Layar Utama (Header & MainContent)', () =
         const { rerender } = render(<MainContent key="welcome" />);
         expect(screen.getByTestId('main-floating-qr')).toBeInTheDocument();
 
-        for (const slideType of ['qr_infaq', 'qr_finance', 'qr_jumat', 'online_finance']) {
+        for (const slideType of ['qr_infaq', 'qr_finance', 'online_finance']) {
             mockActiveSlideType = slideType;
             rerender(<MainContent key={slideType} />);
             expect(screen.queryByTestId('main-floating-qr')).not.toBeInTheDocument();

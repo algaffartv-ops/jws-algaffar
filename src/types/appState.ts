@@ -560,7 +560,7 @@ export const DEFAULT_LIVE_MODE_SETTINGS: LiveModeSettings = {
  */
 export type SlideType =
     | 'text' | 'image' | 'video' | 'live'
-    | 'jumat_petugas' | 'jumat_keuangan' | 'qr_jumat'
+    | 'jumat_petugas' | 'jumat_keuangan'
     | 'idulfitri_petugas'
     | 'iduladha_petugas' | 'iduladha_qurban'
     | 'ramadhan_petugas' | 'ramadhan_keuangan' | 'ramadhan_takjil' | 'ramadhan_jadwal' | 'ramadhan_laporan_akhir'
@@ -979,15 +979,69 @@ export function getOppositeHorizontalCorner(pos: CornerPosition): CornerPosition
     }
 }
 
+/** Key state yang merupakan Layar Utama (Area Slide), selain itu dianggap Fullscreen */
+export function isAreaSlideshowStateKey(stateKey: string): boolean {
+    return stateKey === 'standby' || stateKey.endsWith('_standby');
+}
+
+/** Surface group ('area' | 'fullscreen'): hudMode eksplisit, atau disimpulkan dari targetStates */
+export function getSlideshowGroupSurface(group: SlideshowGroup): 'area' | 'fullscreen' {
+    if (group.hudMode) return group.hudMode;
+    return group.targetStates.some(isAreaSlideshowStateKey) ? 'area' : 'fullscreen';
+}
+
+/**
+ * Group yang dipanggil oleh sebuah state:
+ * - Jika ada 1+ group yang dicentang (targetStates memuat stateKey) -> group-group tersebut (multi-pilih).
+ * - Jika tidak ada (Default) -> SEMUA group aktif yang sesuai surface state tersebut.
+ */
+export function resolveActiveSlideshowGroups(
+    groups: SlideshowGroup[] | undefined,
+    stateKey: string
+): SlideshowGroup[] {
+    if (!groups || groups.length === 0) return [];
+    const explicit = groups.filter((g) => g.enabled && g.targetStates.includes(stateKey));
+    if (explicit.length > 0) return explicit;
+    const surface = isAreaSlideshowStateKey(stateKey) ? 'area' : 'fullscreen';
+    return groups.filter((g) => g.enabled && getSlideshowGroupSurface(g) === surface);
+}
+
+/**
+ * Menggabungkan beberapa group menjadi satu group sintetis: slide & overlay digabung
+ * berurutan tanpa duplikat, item HUD aktif jika aktif di salah satu group.
+ */
+export function mergeSlideshowGroups(
+    list: SlideshowGroup[],
+    stateKey: string
+): SlideshowGroup | null {
+    if (list.length === 0) return null;
+    if (list.length === 1) return list[0];
+    const isFullscreen = !isAreaSlideshowStateKey(stateKey);
+    const uniq = (arr: string[]) => Array.from(new Set(arr));
+    const resolved = list.map((g) => resolveStateHudConfig(g, isFullscreen));
+    const hudItems = createDefaultStateHudItems(isFullscreen);
+    for (const key of Object.keys(hudItems) as HudItemId[]) {
+        const firstEnabled = resolved.find((r) => r[key]?.enabled);
+        hudItems[key] = firstEnabled ? firstEnabled[key] : { ...hudItems[key], enabled: false };
+    }
+    const first = list[0];
+    return {
+        ...first,
+        id: `merged_${stateKey}_${list.map((g) => g.id).join('+')}`,
+        name: list.map((g) => g.name).join(' + '),
+        enabled: true,
+        slideIds: uniq(list.flatMap((g) => g.slideIds)),
+        targetStates: [stateKey],
+        hudItems,
+        overlayIds: uniq(list.flatMap((g) => g.overlayIds || [])),
+    };
+}
+
 export function resolveActiveSlideshowGroup(
     groups: SlideshowGroup[] | undefined,
     stateKey: string
 ): SlideshowGroup | null {
-    if (!groups || groups.length === 0) return null;
-    return (
-        groups.find((g) => g.enabled && g.targetStates.includes(stateKey)) ||
-        null
-    );
+    return mergeSlideshowGroups(resolveActiveSlideshowGroups(groups, stateKey), stateKey);
 }
 
 /** State fullscreen yang tampilannya dikelola penuh oleh Modular HUD Overlay */
@@ -1029,6 +1083,77 @@ export function resolveFullscreenHudGroup(
         showPrayerCarousel: true,
         showNextPrayerCard: true,
     };
+}
+
+/**
+ * Mengembalikan daftar SlideshowGroup aktif secara terpisah (tanpa menggabungkan HUD)
+ * untuk state fullscreen yang dikelola Modular HUD Overlay.
+ */
+export function resolveFullscreenHudGroups(
+    groups: SlideshowGroup[] | undefined,
+    stateKey: string
+): SlideshowGroup[] {
+    if (!HUD_MANAGED_FULLSCREEN_STATES.has(stateKey)) {
+        return [];
+    }
+    const lookupKey = stateKey === 'info_qurban' ? 'idul_adha' : stateKey;
+    const saved = resolveActiveSlideshowGroups(groups, lookupKey);
+    if (saved.length > 0) return saved;
+
+    return [
+        {
+            id: `default_hud_${lookupKey}`,
+            name: lookupKey,
+            enabled: true,
+            slideIds: [],
+            targetStates: [lookupKey],
+            hudItems: createDefaultStateHudItems(true),
+            showIdentitySimple: true,
+            showDateCard: true,
+            showClockCard: true,
+            showPrayerCarousel: true,
+            showNextPrayerCard: true,
+        },
+    ];
+}
+
+/**
+ * Membangun daftar putar slide per-group sehingga setiap slide tetap terikat pada
+ * group pemiliknya (`_ownerGroup`) dan menampilkan HUD & overlay milik group itu sendiri.
+ */
+export function buildGroupedSlidePlaylist<T extends { id: string }>(
+    activeGroups: SlideshowGroup[],
+    librarySlides: T[],
+    options?: {
+        perGroupFilter?: (slide: T) => boolean;
+        fallbackFilter?: (slide: T) => boolean;
+    }
+): Array<{ slide: T; ownerGroup: SlideshowGroup | null }> {
+    const perGroupFilter = options?.perGroupFilter ?? (() => true);
+    const fallbackFilter = options?.fallbackFilter ?? perGroupFilter;
+    const byId = new Map(librarySlides.map((s) => [s.id, s]));
+    const hasConfiguredGroupSlides = activeGroups.some((g) => g.slideIds.length > 0);
+
+    if (hasConfiguredGroupSlides) {
+        const entries: Array<{ slide: T; ownerGroup: SlideshowGroup | null }> = [];
+        for (const grp of activeGroups) {
+            const seenInGroup = new Set<string>();
+            for (const slideId of grp.slideIds) {
+                if (seenInGroup.has(slideId)) continue;
+                seenInGroup.add(slideId);
+                const slide = byId.get(slideId);
+                if (slide && perGroupFilter(slide)) {
+                    entries.push({ slide, ownerGroup: grp });
+                }
+            }
+        }
+        return entries;
+    }
+
+    const fallbackOwner = activeGroups[0] ?? null;
+    return librarySlides
+        .filter(fallbackFilter)
+        .map((slide) => ({ slide, ownerGroup: fallbackOwner }));
 }
 
 // ==================== MAIN APP STATE ====================

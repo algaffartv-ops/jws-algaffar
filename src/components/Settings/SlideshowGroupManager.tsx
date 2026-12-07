@@ -8,7 +8,7 @@ import {
 import SlideSettingsForm from './SlideSettingsForm';
 import {
     UNIFIED_SLIDESHOW_STATES,
-    assignGroupToState,
+    assignGroupsToState,
 } from './Slideshow/slideshowStateCatalog';
 import { StateListSidebar } from './Slideshow/StateListSidebar';
 import { RollingCycleEditor } from './Slideshow/RollingCycleEditor';
@@ -39,10 +39,10 @@ const SlideshowGroupManager = () => {
     const isFullscreenSurface = effectiveSurface === 'fullscreen';
     const supportsHud = selectedEntry.supportsHud !== false;
 
-    const findGroupForKey = (stateKey: string): SlideshowGroup | undefined =>
-        groups.find((g) => g.targetStates.includes(stateKey));
+    const findGroupsForKey = (stateKey: string): SlideshowGroup[] =>
+        groups.filter((g) => g.targetStates.includes(stateKey));
 
-    const currentGroup = findGroupForKey(activeRuntimeKey);
+    const currentGroups = findGroupsForKey(activeRuntimeKey);
 
     // Rolling config for dual-view states (Standby, Idul Fitri, Idul Adha)
     const rollingConfig: StateRollingConfig = useMemo(() => {
@@ -91,11 +91,21 @@ const SlideshowGroupManager = () => {
         }
     };
 
-    const handleSelectGroupForState = (groupId: string | null) => {
-        const nextGroups = assignGroupToState(groups, activeRuntimeKey, groupId);
+    const handleToggleGroupForState = (groupId: string) => {
+        const currentIds = currentGroups.map((g) => g.id);
+        const nextIds = currentIds.includes(groupId)
+            ? currentIds.filter((id) => id !== groupId)
+            : [...currentIds, groupId];
         setSettings({
             ...settings,
-            slideshowGroups: nextGroups,
+            slideshowGroups: assignGroupsToState(groups, activeRuntimeKey, nextIds),
+        });
+    };
+
+    const handleSelectDefaultForState = () => {
+        setSettings({
+            ...settings,
+            slideshowGroups: assignGroupsToState(groups, activeRuntimeKey, []),
         });
     };
 
@@ -144,10 +154,10 @@ const SlideshowGroupManager = () => {
                     </button>
                 </div>
 
-                {activeMode === 'states' && currentGroup && (
+                {activeMode === 'states' && currentGroups.length > 0 && (
                     <button
                         type="button"
-                        onClick={() => handleSelectGroupForState(null)}
+                        onClick={handleSelectDefaultForState}
                         className="px-3.5 py-2 rounded-xl bg-[var(--color-bg-primary)] hover:bg-white/10 border border-[var(--color-border)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] text-xs font-bold transition-all"
                     >
                         Reset ke Default State Ini
@@ -204,7 +214,7 @@ const SlideshowGroupManager = () => {
                         states={UNIFIED_SLIDESHOW_STATES}
                         selectedId={selectedEntry.id}
                         defaultEnabledSlideCount={defaultEnabledSlideCount}
-                        findGroupForKey={findGroupForKey}
+                        findGroupsForKey={findGroupsForKey}
                         onSelectState={(entry) => {
                             setSelectedUnifiedId(entry.id);
                             if (!entry.areaKey) setActiveSurface('fullscreen');
@@ -247,11 +257,108 @@ const SlideshowGroupManager = () => {
                             isFullscreenSurface={isFullscreenSurface}
                             supportsHud={supportsHud}
                             groups={groups}
-                            selectedGroup={currentGroup}
+                            selectedGroups={currentGroups}
                             defaultEnabledSlideCount={defaultEnabledSlideCount}
-                            onSelectGroup={handleSelectGroupForState}
+                            onToggleGroup={handleToggleGroupForState}
+                            onSelectDefault={handleSelectDefaultForState}
                             onOpenLibraryGroups={handleOpenLibraryGroups}
                         />
+
+                        {/* Pengaturan Otomatis NextPrayer Menjelang Adzan pada Semua Tampilan Fullscreen */}
+                        <div className="p-5 rounded-2xl bg-[var(--color-bg-secondary)] border border-[var(--color-border)] space-y-4">
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                <div>
+                                    <h5 className="text-sm font-black text-[var(--color-text-primary)]">
+                                        NextPrayer Otomatis Menjelang Adzan (Fullscreen)
+                                    </h5>
+                                    <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">
+                                        Menampilkan kartu Hitung Mundur Adzan (UI Slide Utama) di pojok kanan-bawah pada seluruh tampilan Fullscreen &amp; menyembunyikan HUD lain di pojok kanan-bawah.
+                                    </p>
+                                </div>
+
+                                <label className="flex items-center gap-2 cursor-pointer px-3 py-1.5 rounded-xl bg-[var(--color-bg-primary)] border border-[var(--color-border)]">
+                                    <input
+                                        type="checkbox"
+                                        checked={settings.standbySlideshow?.showNextPrayerCard ?? true}
+                                        onChange={(e) =>
+                                            setSettings({
+                                                ...settings,
+                                                standbySlideshow: {
+                                                    ...settings.standbySlideshow,
+                                                    showNextPrayerCard: e.target.checked,
+                                                },
+                                            })
+                                        }
+                                        className="w-4 h-4 rounded accent-[var(--color-accent)]"
+                                    />
+                                    <span className="text-xs font-bold text-[var(--color-text-primary)]">
+                                        Aktif
+                                    </span>
+                                </label>
+                            </div>
+
+                            {(settings.standbySlideshow?.showNextPrayerCard ?? true) && (
+                                <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[var(--color-border)]">
+                                    <div>
+                                        <span className="text-xs font-bold text-[var(--color-text-primary)] block">
+                                            Muncul Menjelang Waktu Adzan (Menit)
+                                        </span>
+                                        <span className="text-[11px] text-[var(--color-text-secondary)]">
+                                            Default: 30 menit sebelum adzan.
+                                        </span>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        {[15, 30, 45, 60].map((presetMin) => {
+                                            const currentMin = settings.standbySlideshow?.nextPrayerThresholdMinutes ?? 30;
+                                            return (
+                                                <button
+                                                    key={presetMin}
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setSettings({
+                                                            ...settings,
+                                                            standbySlideshow: {
+                                                                ...settings.standbySlideshow,
+                                                                nextPrayerThresholdMinutes: presetMin,
+                                                            },
+                                                        })
+                                                    }
+                                                    className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-all ${
+                                                        currentMin === presetMin
+                                                            ? 'bg-[var(--color-accent)] text-white border-[var(--color-accent)]'
+                                                            : 'bg-[var(--color-bg-primary)] text-[var(--color-text-secondary)] border-[var(--color-border)] hover:border-[var(--color-accent)]/50'
+                                                    }`}
+                                                >
+                                                    {presetMin}m
+                                                </button>
+                                            );
+                                        })}
+                                        <input
+                                            type="number"
+                                            min={1}
+                                            max={120}
+                                            aria-label="Ambang Batas Menit NextPrayer"
+                                            value={settings.standbySlideshow?.nextPrayerThresholdMinutes ?? 30}
+                                            onChange={(e) => {
+                                                const parsed = parseInt(e.target.value, 10);
+                                                const clamped = Number.isNaN(parsed)
+                                                    ? 30
+                                                    : Math.max(1, Math.min(120, parsed));
+                                                setSettings({
+                                                    ...settings,
+                                                    standbySlideshow: {
+                                                        ...settings.standbySlideshow,
+                                                        nextPrayerThresholdMinutes: clamped,
+                                                    },
+                                                });
+                                            }}
+                                            className="w-16 px-2 py-1 bg-[var(--color-bg-primary)] border border-[var(--color-border)] rounded-lg text-xs font-bold text-center text-[var(--color-text-primary)]"
+                                        />
+                                        <span className="text-xs text-[var(--color-text-secondary)]">menit</span>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
                     </div>
                 </div>
             )}

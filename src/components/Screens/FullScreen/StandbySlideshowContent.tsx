@@ -25,11 +25,10 @@ import { RAMADHAN_THEME } from './TarawihContent';
 import OnlineFinanceSlide from './shared/OnlineFinanceSlide';
 import InfaqQrSlide from './shared/InfaqQrSlide';
 import FinanceQrSlide from './shared/FinanceQrSlide';
-import JumatQrSlide from './shared/JumatQrSlide';
 import BigAnalogClock from '../Shared/BigAnalogClock';
 import WelcomeMasjidSlide from '../Shared/WelcomeMasjidSlide';
 import FullscreenGroupHudOverlay from '../Shared/FullscreenGroupHudOverlay';
-import { resolveActiveSlideshowGroup } from '../../../types/appState';
+import { buildGroupedSlidePlaylist, resolveActiveSlideshowGroups } from '../../../types/appState';
 
 // Shared Shell & Logic
 import FullscreenShell, { FullscreenTheme } from './shared/FullscreenShell';
@@ -62,7 +61,7 @@ const getThemeForSlide = (type: string): FullscreenTheme => {
     if (type.startsWith('idulfitri_')) return THEMES.idulfitri;
     if (type.startsWith('iduladha_') || type === 'qurban_group') return THEMES.iduladha;
     if (type === 'online_finance') return THEMES.jumat; // Using jumat theme for now as it's professional
-    if (type === 'qr_infaq' || type === 'qr_finance' || type === 'qr_jumat') return THEMES.jumat;
+    if (type === 'qr_infaq' || type === 'qr_finance') return THEMES.jumat;
     if (type === 'analog_clock' || type === 'welcome') {
         return {
             gradient: 'bg-gradient-to-b from-[#010a07] via-[#031710] to-[#010a07]',
@@ -92,56 +91,46 @@ const StandbySlideshowContent = ({ onOpenSettings, onOpenQuickAccess }: StandbyS
         return findEffectivePetugasJumatDate(settings.jumat.petugas.records, new Date());
     }, [settings.jumat.petugas.records]);
 
-    const activeGroup = useMemo(
-        () => resolveActiveSlideshowGroup(settings.slideshowGroups, 'standby_slideshow'),
+    const activeGroups = useMemo(
+        () => resolveActiveSlideshowGroups(settings.slideshowGroups, 'standby_slideshow'),
         [settings.slideshowGroups]
     );
 
-    // 1. Expand slides (handling Qurban groups & active SlideshowGroup filter)
+    // 1. Expand slides per-group (handling Qurban groups & per-group HUD isolation)
     const activeSlides = useMemo(() => {
-        const rawSlides = settings.slides.slides.filter(s => {
-            // Master toggle for enabled
+        const isEligible = (s: any) => {
             if (!s.enabled) return false;
-
-            // If a State Slideshow config is active with selected slideIds, filter by it directly
-            if (activeGroup && activeGroup.slideIds.length > 0) {
-                if (!activeGroup.slideIds.includes(s.id)) return false;
-            } else if (s.showInFullscreen === false) {
-                return false;
-            }
-
-            // RESOLUTION FILTER: Only for video and image slides
             if (!isSlideWithinResolutionLimit(s, settings.slides.maxVideoResolution)) {
                 return false;
             }
-
-            // SPECIAL LOGIC: Friday Finance (jumat_keuangan / qr_jumat)
-            // Show if today is within the effective range of a record OR online finance source is explicitly enabled
-            if (s.type === 'jumat_keuangan' || s.type === 'qr_jumat') {
+            if (s.type === 'jumat_keuangan') {
                 return !!effectiveJumatDate || (settings.jumat.keuangan.source === 'online' && !!settings.onlineFinance?.enabled);
             }
-
-            // SPECIAL LOGIC: Friday Officials
             if (s.type === 'jumat_petugas') {
                 return !!effectivePetugasDate;
             }
-
             return true;
+        };
+
+        const playlist = buildGroupedSlidePlaylist(activeGroups, settings.slides.slides || [], {
+            perGroupFilter: isEligible,
+            fallbackFilter: (s) => s.showInFullscreen !== false && isEligible(s),
         });
 
-        return rawSlides.flatMap((s): any[] => {
+        return playlist.flatMap(({ slide: s, ownerGroup }): any[] => {
             if (s.type === 'iduladha_qurban') {
                 return (settings.idulAdha.groups || []).map((group, idx) => ({
                     ...s,
                     type: 'qurban_group',
                     groupData: group,
                     groupIndex: idx,
-                    duration: s.duration || 15
+                    duration: s.duration || 15,
+                    _ownerGroup: ownerGroup,
                 }));
             }
-            return [{ ...s, duration: s.duration || settings.slides.defaultDuration || 10 }];
+            return [{ ...s, duration: s.duration || settings.slides.defaultDuration || 10, _ownerGroup: ownerGroup }];
         });
-    }, [settings.slides.slides, settings.idulAdha.groups, settings.slides.defaultDuration, settings.jumat.keuangan.selectedDate, settings.onlineFinance?.enabled, effectiveJumatDate, effectivePetugasDate, activeGroup]);
+    }, [settings.slides.slides, settings.idulAdha.groups, settings.slides.defaultDuration, settings.slides.maxVideoResolution, settings.jumat.keuangan.source, settings.onlineFinance?.enabled, effectiveJumatDate, effectivePetugasDate, activeGroups]);
 
     // 2. Handle Cycle Completion
     const handleCycleComplete = useCallback((totalCycles: number) => {
@@ -193,7 +182,6 @@ const StandbySlideshowContent = ({ onOpenSettings, onOpenQuickAccess }: StandbyS
             case 'online_finance': return <OnlineFinanceSlide />;
             case 'qr_infaq': return <InfaqQrSlide />;
             case 'qr_finance': return <FinanceQrSlide />;
-            case 'qr_jumat': return <JumatQrSlide date={effectiveJumatDate || undefined} />;
             case 'analog_clock': return <BigAnalogClock />;
             case 'welcome': return <WelcomeMasjidSlide slide={currentSlide as any} />;
 
@@ -219,6 +207,7 @@ const StandbySlideshowContent = ({ onOpenSettings, onOpenQuickAccess }: StandbyS
     const theme = getThemeForSlide((currentSlide as any)?.type || '');
 
     const currentSlideType = (currentSlide as any)?.type || '';
+    const currentHudGroup = (currentSlide as any)?._ownerGroup ?? activeGroups[0] ?? null;
     const isEdgeToEdgeSlide = ['image', 'video', 'live', 'cctv', 'text', 'qurban_group', 'analog_clock', 'welcome'].includes(currentSlideType);
 
     return (
@@ -230,7 +219,7 @@ const StandbySlideshowContent = ({ onOpenSettings, onOpenQuickAccess }: StandbyS
             countdownIcon={Info}
         >
             <FullscreenGroupHudOverlay
-                group={activeGroup}
+                group={currentHudGroup}
                 activeSlideType={currentSlideType}
                 onOpenSettings={onOpenSettings}
                 onOpenQuickAccess={onOpenQuickAccess}

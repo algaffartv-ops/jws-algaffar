@@ -8,7 +8,13 @@
 
 import { useState, useEffect, useRef, useMemo, memo, useCallback } from 'react';
 import { useSettings, useRuntimeState } from '../../../../contexts/AppStateContext';
-import { DEFAULT_TEXT_STYLE, DEFAULT_SLIDE_SETTINGS, resolveActiveSlideshowGroup } from '../../../../types/appState';
+import {
+    DEFAULT_TEXT_STYLE,
+    DEFAULT_SLIDE_SETTINGS,
+    SlideshowGroup,
+    buildGroupedSlidePlaylist,
+    resolveActiveSlideshowGroups,
+} from '../../../../types/appState';
 import { preloadAssets } from '../../../../utils/assetManager';
 
 import TextSlide from './TextSlide';
@@ -20,7 +26,6 @@ import BigAnalogClock from '../../Shared/BigAnalogClock';
 import WelcomeMasjidSlide from '../../Shared/WelcomeMasjidSlide';
 import InfaqQrSlide from '../../FullScreen/shared/InfaqQrSlide';
 import FinanceQrSlide from '../../FullScreen/shared/FinanceQrSlide';
-import JumatQrSlide from '../../FullScreen/shared/JumatQrSlide';
 import OnlineFinanceSlide from '../../FullScreen/shared/OnlineFinanceSlide';
 import OverlayText from '../../OverlayText/OverlayText';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -45,7 +50,7 @@ const MemoizedSlideshow = memo(({ slides, currentIndex, dimensions, onVideoEnded
 
                 return (
                     <motion.div
-                        key={slide.id}
+                        key={`${slide.id}_${index}`}
                         initial={{ opacity: 0, scale: 1.02 }}
                         animate={{ opacity: 1, scale: 1 }}
                         exit={{ opacity: 0, scale: 0.99 }}
@@ -89,9 +94,6 @@ const MemoizedSlideshow = memo(({ slides, currentIndex, dimensions, onVideoEnded
                         {slide.type === 'qr_finance' && (
                             <FinanceQrSlide isSmall />
                         )}
-                        {slide.type === 'qr_jumat' && (
-                            <JumatQrSlide isSmall />
-                        )}
                         {slide.type === 'online_finance' && (
                             <div className="size-full overflow-hidden">
                                 <OnlineFinanceSlide />
@@ -106,7 +108,7 @@ const MemoizedSlideshow = memo(({ slides, currentIndex, dimensions, onVideoEnded
 
 const Slide = ({ now }: SlideProps) => {
     const { settings } = useSettings();
-    const { currentState, setActiveSlideType } = useRuntimeState();
+    const { currentState, setActiveSlideType, setActiveSlideGroupId } = useRuntimeState();
     const slideSettings = settings.slides || DEFAULT_SLIDE_SETTINGS;
 
     const [currentSlideIndex, setCurrentSlideIndex] = useState(0);
@@ -129,22 +131,20 @@ const Slide = ({ now }: SlideProps) => {
         return () => observer.disconnect();
     }, []);
 
-    const activeStandbyGroup = useMemo(
-        () => resolveActiveSlideshowGroup(settings.slideshowGroups, currentState),
+    const activeStandbyGroups = useMemo(
+        () => resolveActiveSlideshowGroups(settings.slideshowGroups, currentState),
         [settings.slideshowGroups, currentState]
     );
 
-    const enabledSlides = useMemo(() => {
-        return (slideSettings.slides || []).filter(s => {
-            if (!s.enabled) return false;
-            if (activeStandbyGroup && activeStandbyGroup.slideIds.length > 0) {
-                if (!activeStandbyGroup.slideIds.includes(s.id)) return false;
-            } else if (s.showInArea === false) {
-                return false;
-            }
-            return ['text', 'image', 'video', 'live', 'analog_clock', 'welcome', 'qr_infaq', 'qr_finance', 'qr_jumat', 'online_finance'].includes(s.type);
+    const playlistEntries = useMemo(() => {
+        const supportedTypes = new Set(['text', 'image', 'video', 'live', 'analog_clock', 'welcome', 'qr_infaq', 'qr_finance', 'online_finance']);
+        return buildGroupedSlidePlaylist(activeStandbyGroups, slideSettings.slides || [], {
+            perGroupFilter: (s) => Boolean(s.enabled && supportedTypes.has(s.type)),
+            fallbackFilter: (s) => Boolean(s.enabled && s.showInArea !== false && supportedTypes.has(s.type)),
         });
-    }, [slideSettings.slides, activeStandbyGroup]);
+    }, [slideSettings.slides, activeStandbyGroups]);
+
+    const enabledSlides = useMemo(() => playlistEntries.map((e) => e.slide), [playlistEntries]);
 
     // Sync index if slides change
     useEffect(() => {
@@ -181,15 +181,17 @@ const Slide = ({ now }: SlideProps) => {
         }
     }, [currentState]);
 
-    // Sync active slide type to global state for UI adaptation (like QR position & Clock hiding)
+    // Sync active slide type & owner group to global state for UI adaptation (like per-group HUD, QR position & Clock hiding)
     useEffect(() => {
-        const currentSlide = enabledSlides[currentSlideIndex];
-        if (currentSlide) {
-            setActiveSlideType(currentSlide.type);
+        const entry = playlistEntries[currentSlideIndex];
+        if (entry) {
+            setActiveSlideType(entry.slide.type);
+            setActiveSlideGroupId(entry.ownerGroup?.id ?? null);
         } else {
             setActiveSlideType(null);
+            setActiveSlideGroupId(null);
         }
-    }, [currentSlideIndex, enabledSlides, setActiveSlideType]);
+    }, [currentSlideIndex, playlistEntries, setActiveSlideType, setActiveSlideGroupId]);
 
     // Preload media assets for enabled slides into cache/memory
     useEffect(() => {
@@ -207,8 +209,10 @@ const Slide = ({ now }: SlideProps) => {
         setCurrentSlideIndex((prev) => (prev + 1) % Math.max(1, enabledSlides.length));
     }, [enabledSlides.length]);
 
-    const currentSlide = enabledSlides[currentSlideIndex];
-    const isDefaultSlide = currentSlide?.type === 'welcome' || currentSlide?.type === 'analog_clock' || ['qr_infaq', 'qr_finance', 'qr_jumat', 'online_finance'].includes(currentSlide?.type || '');
+    const currentEntry = playlistEntries[currentSlideIndex];
+    const currentSlide = currentEntry?.slide;
+    const currentOwnerGroup: SlideshowGroup | null = currentEntry?.ownerGroup ?? null;
+    const isDefaultSlide = currentSlide?.type === 'welcome' || currentSlide?.type === 'analog_clock' || ['qr_infaq', 'qr_finance', 'online_finance'].includes(currentSlide?.type || '');
     const showOverlayText = currentState !== 'tartil' && currentState !== 'tarhim' && !isDefaultSlide;
 
     return (
@@ -230,7 +234,7 @@ const Slide = ({ now }: SlideProps) => {
             )}
 
             {/* Running Overlay Text (Pill badge) - Dikelola oleh HUD Layar Utama jika aktif */}
-            {showOverlayText && !activeStandbyGroup?.hudItems && (
+            {showOverlayText && !currentOwnerGroup?.hudItems && (
                 <OverlayText variant="overlay" />
             )}
 

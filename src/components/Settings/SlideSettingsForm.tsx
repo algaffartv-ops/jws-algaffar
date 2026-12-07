@@ -50,27 +50,80 @@ const SYSTEM_SLIDE_PRESETS: Array<{
     { type: 'ramadhan_laporan_akhir', label: 'Laporan Akhir', icon: Wallet, colorClass: 'bg-slate-500/10 hover:bg-slate-500/20 text-slate-300 border-slate-500/20' },
     { type: 'online_finance', label: 'Kas Umum (Online)', icon: TrendingUp, colorClass: 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border-emerald-500/20' },
     { type: 'qr_infaq', label: 'QR Infaq', icon: QrCode, colorClass: 'bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 border-blue-500/20' },
-    { type: 'qr_jumat', label: "QR Kas Jum'at", icon: QrCode, colorClass: 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border-emerald-500/20' },
     { type: 'qr_finance', label: 'QR Kas Online', icon: QrCode, colorClass: 'bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 border-blue-500/20' },
 ];
+
+const SLIDE_BASE_TITLES: Partial<Record<SlideType, string>> = {
+    text: 'Slide Teks',
+    image: 'Slide Gambar',
+    video: 'Slide Video',
+    live: 'YouTube Live',
+    welcome: 'Sambutan Masjid',
+    analog_clock: 'Jam Analog',
+    jumat_petugas: "Petugas Jum'at",
+    jumat_keuangan: "Kas Infaq Jum'at",
+    ramadhan_petugas: 'Petugas Tarawih',
+    ramadhan_keuangan: 'Keuangan Ramadhan',
+    ramadhan_takjil: "Daftar Ta'jil",
+    ramadhan_jadwal: 'Jadwal Ramadhan',
+    ramadhan_laporan_akhir: 'Laporan Akhir Ramadhan',
+    idulfitri_petugas: 'Petugas Idul Fitri',
+    iduladha_petugas: 'Petugas Idul Adha',
+    iduladha_qurban: 'Daftar Qurban',
+    online_finance: 'Kas Umum (Online)',
+    qr_infaq: 'QR Infaq',
+    qr_finance: 'QR Kas Online',
+};
+
+const getDefaultSlideTitle = (type: SlideType, existingSlides: Slide[]): string => {
+    const base = SLIDE_BASE_TITLES[type] || type.replace(/_/g, ' ');
+    const used = new Set(existingSlides.map((s) => (s.title || '').trim().toLowerCase()));
+    if (!used.has(base.toLowerCase())) return base;
+    let counter = 2;
+    while (used.has(`${base} #${counter}`.toLowerCase())) {
+        counter += 1;
+    }
+    return `${base} #${counter}`;
+};
 
 const SlideSettingsForm = () => {
     const { settings: globalSettings, setSettings: setGlobalSettings } = useAppState();
     const { showToast } = useToast();
     const [settings, setSettings] = useState<SlideSettings>(globalSettings.slides || DEFAULT_SLIDE_SETTINGS);
     const [isSaving, setIsSaving] = useState(false);
+    // Track originalId -> currentId so renamed slide IDs propagate cleanly to slideshowGroups on save
+    const [originalIdByCurrent, setOriginalIdByCurrent] = useState<Record<string, string>>({});
+    const [lastRenamedId, setLastRenamedId] = useState<string | null>(null);
 
     useEffect(() => {
         setSettings(globalSettings.slides || DEFAULT_SLIDE_SETTINGS);
+        setOriginalIdByCurrent({});
+        setLastRenamedId(null);
     }, [globalSettings.slides]);
 
     const handleSave = async () => {
         setIsSaving(true);
         try {
+            const reverseRenameMap = new Map<string, string>();
+            Object.entries(originalIdByCurrent).forEach(([currentId, origId]) => {
+                if (origId && currentId && origId !== currentId) {
+                    reverseRenameMap.set(origId, currentId);
+                }
+            });
+
+            const updatedGroups = reverseRenameMap.size > 0
+                ? (globalSettings.slideshowGroups || []).map((g) => ({
+                    ...g,
+                    slideIds: g.slideIds.map((id) => reverseRenameMap.get(id) ?? id),
+                }))
+                : globalSettings.slideshowGroups;
+
             await setGlobalSettings({
                 ...globalSettings,
                 slides: settings,
+                slideshowGroups: updatedGroups,
             });
+            setOriginalIdByCurrent({});
             showToast('Pengaturan Slideshow berhasil disimpan', 'success');
         } catch (err) {
             console.error('Failed to save slides:', err);
@@ -84,6 +137,7 @@ const SlideSettingsForm = () => {
         const newSlide: Slide = {
             id: generateId(),
             type,
+            title: getDefaultSlideTitle(type, settings.slides),
             content:
                 type === 'welcome'
                     ? 'SELAMAT DATANG DI MASJID {{Nama Masjid}}\n{{Alamat Masjid}}\nSELAMA BERADA DI DALAM MASJID\nHARAP TENANG DAN KHIDMAT'
@@ -107,6 +161,17 @@ const SlideSettingsForm = () => {
     };
 
     const updateSlide = (index: number, slide: Slide) => {
+        const previousSlide = settings.slides[index];
+        if (previousSlide && previousSlide.id !== slide.id) {
+            setOriginalIdByCurrent((prevMap) => {
+                const nextMap = { ...prevMap };
+                const rootOriginalId = nextMap[previousSlide.id] ?? previousSlide.id;
+                delete nextMap[previousSlide.id];
+                nextMap[slide.id] = rootOriginalId;
+                return nextMap;
+            });
+            setLastRenamedId(slide.id);
+        }
         setSettings((prev) => ({
             ...prev,
             slides: prev.slides.map((s, i) => (i === index ? slide : s)),
@@ -252,6 +317,8 @@ const SlideSettingsForm = () => {
                             <SlideEditorCard
                                 key={slide.id}
                                 slide={slide}
+                                existingIds={settings.slides.map((s) => s.id)}
+                                defaultExpanded={lastRenamedId === slide.id}
                                 onUpdate={(updatedSlide) => updateSlide(index, updatedSlide)}
                                 onDelete={() => deleteSlide(index)}
                                 onMoveUp={() => moveSlide(index, 'up')}

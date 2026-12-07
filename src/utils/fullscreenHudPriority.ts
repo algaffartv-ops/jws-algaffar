@@ -99,7 +99,6 @@ export const CLOCK_SUPPRESSED_SLIDE_TYPES: ReadonlySet<string> = new Set([
 export const QR_SUPPRESSED_SLIDE_TYPES: ReadonlySet<string> = new Set([
     'qr_infaq',
     'qr_finance',
-    'qr_jumat',
     'online_finance',
     'live',
 ]);
@@ -116,6 +115,20 @@ export function isClockSuppressedBySlide(activeSlideType: string | null | undefi
  */
 export function isQrSuppressedBySlide(activeSlideType: string | null | undefined): boolean {
     return Boolean(activeSlideType && QR_SUPPRESSED_SLIDE_TYPES.has(activeSlideType));
+}
+
+/**
+ * Returns true when remaining time until next Adzan is strictly positive and <= thresholdMinutes.
+ */
+export function isNearAdzanThreshold(
+    nextPrayerTime: Date | null | undefined,
+    now: Date,
+    thresholdMinutes: number
+): boolean {
+    if (!nextPrayerTime) return false;
+    const clampedMinutes = Math.min(120, Math.max(1, thresholdMinutes || 30));
+    const diffMs = nextPrayerTime.getTime() - now.getTime();
+    return diffMs > 0 && diffMs <= clampedMinutes * 60 * 1000;
 }
 
 export type IdentityHudWinner = 'brand_fullscreen' | 'identity_simple' | null;

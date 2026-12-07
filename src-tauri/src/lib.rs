@@ -16,6 +16,7 @@ mod error;
 mod security;
 mod server;
 mod usb;
+mod wifi;
 
 use local_ip_address::local_ip;
 use tauri::Manager;
@@ -720,7 +721,15 @@ pub fn run() {
             usb::save_asset_chunk,
             fetch_online_csv,
             download_pack_asset,
-            relaunch_after_update
+            relaunch_after_update,
+            wifi::get_wifi_status,
+            wifi::scan_wifi_networks,
+            wifi::connect_wifi,
+            wifi::disconnect_wifi,
+            wifi::set_wifi_enabled,
+            wifi::list_saved_wifi_profiles,
+            wifi::forget_wifi_profile,
+            wifi::open_os_wifi_settings
         ])
         .run(tauri::generate_context!())
         .map_err(|e| {

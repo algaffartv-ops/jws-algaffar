@@ -56,5 +56,12 @@ describe('DebugMenu', () => {
 
         expect(screen.queryByText(/Slide 1: Slide Kajian/i)).not.toBeInTheDocument();
         expect(screen.getByText(/Slide 1: Slide Jumat/i)).toBeInTheDocument();
+
+        // Modal mengisi 90% area screen dan tombol state tidak overflow keluar kolom
+        const panel = screen.getByTestId('debug-menu-panel');
+        expect(panel.className).toContain('w-[90vw]');
+        expect(panel.className).toContain('h-[90vh]');
+        expect(jumatBtn.className).toContain('overflow-hidden');
+        expect(jumatBtn.className).toContain('min-w-0');
     });
 });

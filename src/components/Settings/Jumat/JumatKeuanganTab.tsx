@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
     Wallet,
     Plus,
@@ -12,20 +12,10 @@ import {
     Globe,
     Edit3,
     AlertCircle,
-    QrCode,
-    Download,
-    ExternalLink,
-    WifiOff,
-    FileText,
-    CheckCircle2,
 } from 'lucide-react';
-import QRCode from 'react-qr-code';
 import { useAppState } from '../../../contexts/AppStateContext';
-import { useToast } from '../../../contexts/ToastContext';
 import { JumatSettings } from '../../../types/appState';
 import { findEffectiveJumatKeuanganDate } from '../../../contexts/appState/helpers';
-import { generateJumatFinanceQrPayload } from '../../../utils/jumatFinanceQr';
-import { downloadQrSvgAsPng } from '../../../utils/qrExport';
 import { FinanceTableJumat } from '../FinanceTableJumat';
 import DebouncedTextInput from '../Shared/DebouncedTextInput';
 import { CurrencyInput } from '../../ui';
@@ -36,77 +26,17 @@ export interface JumatKeuanganTabProps {
 }
 
 export const JumatKeuanganTab: React.FC<JumatKeuanganTabProps> = ({ jumat, onUpdateJumat }) => {
-    const { settings, setSettings } = useAppState();
-    const { showToast } = useToast();
+    const { settings } = useAppState();
 
     const [entryDesc, setEntryDesc] = useState('');
     const [entryAmount, setEntryAmount] = useState(0);
     const [entryType, setEntryType] = useState<'in' | 'out'>('in');
-    const [showTextPreview, setShowTextPreview] = useState(false);
 
     const now = useMemo(() => new Date(), []);
     const effectiveKeuanganOnTV = useMemo(
         () => findEffectiveJumatKeuanganDate(jumat.keuangan.records, now),
         [jumat.keuangan.records, now]
     );
-
-    const hasQrSlide = useMemo(
-        () => settings.slides.slides?.some((s) => s.type === 'qr_jumat'),
-        [settings.slides.slides]
-    );
-
-    const qrData = useMemo(
-        () => generateJumatFinanceQrPayload(jumat, settings.brand?.name || 'Masjid', jumat.keuangan.selectedDate),
-        [jumat, settings.brand?.name]
-    );
-
-    const handleToggleQrSlide = useCallback(() => {
-        if (hasQrSlide) {
-            setSettings((prev) => ({
-                ...prev,
-                slides: {
-                    ...prev.slides,
-                    slides: prev.slides.slides.filter((s) => s.type !== 'qr_jumat'),
-                },
-            }));
-            showToast("Slide QR Kas Jum'at dihapus dari rotasi.", 'info');
-        } else {
-            const newSlide = {
-                id: `qr_jumat_${Date.now()}`,
-                type: 'qr_jumat' as const,
-                content: '',
-                duration: 15,
-                enabled: true,
-                showInFullscreen: true,
-                showInArea: false,
-                showInRamadhan: false,
-                showInIdulFitri: false,
-                showInIdulAdha: false,
-                showInJumat: true,
-            };
-            setSettings((prev) => ({
-                ...prev,
-                slides: {
-                    ...prev.slides,
-                    slides: [...prev.slides.slides, newSlide],
-                },
-            }));
-            showToast("Slide QR Kas Jum'at berhasil ditambahkan ke rotasi Jum'at!", 'success');
-        }
-    }, [hasQrSlide, setSettings, showToast]);
-
-    const downloadJumatQr = useCallback(() => {
-        downloadQrSvgAsPng({
-            elementId: 'preview-qr-jumat',
-            filename: `QR_KAS_JUMAT_${jumat.keuangan.selectedDate}.png`,
-            title: "LAPORAN KAS JUM'AT",
-            subtitle: `${settings.brand?.name || 'Masjid Babul Gaffar'} • Jum'at, ${jumat.keuangan.selectedDate}`,
-            subtitleColor: '#047857',
-            footer: 'Scan kamera HP untuk rincian kas langsung tanpa internet',
-            onSuccess: () => showToast('Download Berhasil! Gambar QR Code telah disimpan.', 'success'),
-            onError: (msg) => showToast(msg, 'error'),
-        });
-    }, [settings.brand?.name, jumat.keuangan.selectedDate, showToast]);
 
     const handleAddJournalEntry = () => {
         if (!entryDesc || entryAmount <= 0) return;
@@ -331,146 +261,6 @@ export const JumatKeuanganTab: React.FC<JumatKeuanganTabProps> = ({ jumat, onUpd
                     <p className="text-[11px] text-[var(--color-text-secondary)] mt-1">
                         Contoh: "Laporan Infaq Kas Jum'at", "Laporan Tromol Jum'at", atau "Laporan Kas Masjid".
                     </p>
-                </div>
-            </div>
-
-            {/* QR Code Kas Jum'at Section */}
-            <div className="bg-[var(--color-bg-secondary)] p-6 rounded-2xl border border-[var(--color-border)] space-y-6">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--color-border)] pb-4">
-                    <div>
-                        <h4 className="text-base font-bold text-[var(--color-text-primary)] flex items-center gap-2">
-                            <QrCode className="w-5 h-5 text-emerald-400" />
-                            QR Code Kas Jum'at (Offline Transparansi)
-                        </h4>
-                        <p className="text-xs text-[var(--color-text-secondary)] mt-1">
-                            Jamaah dapat mengarahkan kamera HP ke QR Code di layar TV untuk melihat rincian kas langsung.
-                        </p>
-                    </div>
-
-                    <button
-                        type="button"
-                        onClick={handleToggleQrSlide}
-                        className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
-                            hasQrSlide
-                                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-red-500/20 hover:text-red-300 hover:border-red-500/40'
-                                : 'bg-[var(--color-accent)] hover:opacity-90 text-white shadow-lg shadow-[var(--color-accent)]/20'
-                        }`}
-                    >
-                        <CheckCircle2 className="w-4 h-4" />
-                        {hasQrSlide ? '✓ Aktif di Slideshow TV (Klik untuk Hapus)' : '+ Tampilkan Slide QR di TV'}
-                    </button>
-                </div>
-
-                {/* QR Mode & Preview Grid */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
-                    <div className="flex flex-col items-center gap-3 bg-[var(--color-bg-primary)] p-5 rounded-2xl border border-[var(--color-border)] text-center">
-                        <div className="p-4 bg-white rounded-2xl shadow-md border-2 border-emerald-500/20">
-                            <QRCode
-                                id="preview-qr-jumat"
-                                value={qrData.payload}
-                                size={180}
-                                viewBox="0 0 256 256"
-                                style={{ height: 'auto', maxWidth: '100%', width: '180px' }}
-                                level="M"
-                            />
-                        </div>
-                        <div className="text-[11px] font-bold text-[var(--color-text-secondary)]">
-                            {qrData.isUrl ? 'Tipe: Link Dokumen' : 'Tipe: Teks Ringkasan (100% Offline)'}
-                        </div>
-                        <button
-                            type="button"
-                            onClick={downloadJumatQr}
-                            className="w-full py-2 px-3 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2"
-                        >
-                            <Download className="w-3.5 h-3.5" />
-                            Unduh Gambar QR (PNG)
-                        </button>
-                    </div>
-
-                    <div className="md:col-span-2 space-y-4">
-                        <div className="space-y-2">
-                            <label className="text-xs font-bold text-[var(--color-text-secondary)] uppercase tracking-wider block">
-                                Format Konten QR Code
-                            </label>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                <button
-                                    type="button"
-                                    onClick={() => onUpdateJumat({ keuangan: { ...jumat.keuangan, qrType: 'text_summary' } })}
-                                    className={`p-3.5 rounded-xl border text-left transition-all ${
-                                        (jumat.keuangan.qrType || 'text_summary') === 'text_summary'
-                                            ? 'bg-emerald-500/10 border-emerald-500/50 ring-1 ring-emerald-500/30'
-                                            : 'bg-[var(--color-bg-primary)] border-[var(--color-border)] opacity-70'
-                                    }`}
-                                >
-                                    <div className="flex items-center gap-2 font-bold text-xs text-[var(--color-text-primary)]">
-                                        <WifiOff className="w-4 h-4 text-emerald-400" />
-                                        Teks Ringkasan (100% Offline)
-                                    </div>
-                                    <p className="text-[11px] text-[var(--color-text-secondary)] mt-1">
-                                        HP jamaah otomatis menampilkan rincian kas langsung tanpa butuh kuota internet sama sekali.
-                                    </p>
-                                </button>
-
-                                <button
-                                    type="button"
-                                    onClick={() => onUpdateJumat({ keuangan: { ...jumat.keuangan, qrType: 'custom_url' } })}
-                                    className={`p-3.5 rounded-xl border text-left transition-all ${
-                                        jumat.keuangan.qrType === 'custom_url'
-                                            ? 'bg-blue-500/10 border-blue-500/50 ring-1 ring-blue-500/30'
-                                            : 'bg-[var(--color-bg-primary)] border-[var(--color-border)] opacity-70'
-                                    }`}
-                                >
-                                    <div className="flex items-center gap-2 font-bold text-xs text-[var(--color-text-primary)]">
-                                        <ExternalLink className="w-4 h-4 text-blue-400" />
-                                        Custom Link / Dokumen Web
-                                    </div>
-                                    <p className="text-[11px] text-[var(--color-text-secondary)] mt-1">
-                                        Scan QR akan membuka tautan PDF, Google Drive, atau web transparansi kas masjid.
-                                    </p>
-                                </button>
-                            </div>
-                        </div>
-
-                        {jumat.keuangan.qrType === 'custom_url' ? (
-                            <div className="space-y-2 pt-2">
-                                <label className="text-xs font-bold text-[var(--color-text-secondary)] uppercase tracking-wider block">
-                                    URL / Tautan Dokumen Kas
-                                </label>
-                                <DebouncedTextInput
-                                    value={jumat.keuangan.qrCustomUrl || ''}
-                                    onChange={(val) => onUpdateJumat({ keuangan: { ...jumat.keuangan, qrCustomUrl: val } })}
-                                    placeholder="https://drive.google.com/... atau link web kas"
-                                    className="w-full bg-[var(--color-bg-primary)] text-[var(--color-text-primary)] px-4 py-2.5 rounded-xl border border-[var(--color-border)] focus:ring-2 focus:ring-[var(--color-accent)] font-mono text-xs"
-                                />
-                            </div>
-                        ) : (
-                            <div className="space-y-2 pt-2">
-                                <div className="flex items-center justify-between">
-                                    <label className="text-xs font-bold text-[var(--color-text-secondary)] uppercase tracking-wider flex items-center gap-1.5">
-                                        <FileText className="w-3.5 h-3.5 text-emerald-400" />
-                                        Pratinjau Teks yang Muncul di HP Jamaah
-                                    </label>
-                                    <button
-                                        type="button"
-                                        onClick={() => setShowTextPreview((prev) => !prev)}
-                                        className="text-xs text-[var(--color-accent)] font-semibold hover:underline"
-                                    >
-                                        {showTextPreview ? 'Tutup Pratinjau' : 'Lihat Teks Lengkap'}
-                                    </button>
-                                </div>
-
-                                {showTextPreview ? (
-                                    <pre className="p-3 bg-[var(--color-bg-primary)] rounded-xl border border-[var(--color-border)] text-[11px] font-mono text-emerald-300/90 whitespace-pre-wrap max-h-40 overflow-y-auto">
-                                        {qrData.payload}
-                                    </pre>
-                                ) : (
-                                    <p className="text-xs text-[var(--color-text-secondary)] italic bg-[var(--color-bg-primary)]/50 p-2.5 rounded-xl border border-[var(--color-border)]">
-                                        * Teks ringkasan akan ter-update otomatis mengikuti angka Saldo Lalu, Pemasukan, Pengeluaran, dan Saldo Akhir Jum'at yang Anda pilih.
-                                    </p>
-                                )}
-                            </div>
-                        )}
-                    </div>
                 </div>
             </div>
 

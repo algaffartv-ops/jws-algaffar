@@ -47,7 +47,6 @@ const SLIDE_TYPE_TITLES: Record<string, string> = {
     welcome: 'Ucapan Selamat Datang di Masjid',
     jumat_petugas: "Petugas Jum'at",
     jumat_keuangan: "Kas Infaq Jum'at",
-    qr_jumat: "QR Kas Jum'at (Offline)",
     ramadhan_petugas: 'Petugas Tarawih',
     ramadhan_keuangan: 'Keuangan Ramadhan',
     ramadhan_takjil: "Daftar Ta'jil",
@@ -63,6 +62,8 @@ const SLIDE_TYPE_TITLES: Record<string, string> = {
 
 export interface SlideEditorCardProps {
     slide: Slide;
+    existingIds?: string[];
+    defaultExpanded?: boolean;
     onUpdate: (slide: Slide) => void;
     onDelete: () => void;
     onMoveUp?: () => void;
@@ -74,6 +75,8 @@ export interface SlideEditorCardProps {
 
 export const SlideEditorCard: React.FC<SlideEditorCardProps> = ({
     slide,
+    existingIds = [],
+    defaultExpanded = false,
     onUpdate,
     onDelete,
     onMoveUp,
@@ -82,11 +85,36 @@ export const SlideEditorCard: React.FC<SlideEditorCardProps> = ({
     isLast,
     maxVideoResolution = '1080p',
 }) => {
-    const [isExpanded, setIsExpanded] = useState(false);
+    const [isExpanded, setIsExpanded] = useState(defaultExpanded);
     const [isUploading, setIsUploading] = useState(false);
+    const [idDraft, setIdDraft] = useState(slide.id);
+    const [idError, setIdError] = useState<string | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const { showToast } = useToast();
     const textStyle = slide.textStyle || DEFAULT_TEXT_STYLE;
+
+    React.useEffect(() => {
+        setIdDraft(slide.id);
+        setIdError(null);
+    }, [slide.id]);
+
+    const commitIdChange = () => {
+        const sanitized = idDraft.trim().replace(/[^a-zA-Z0-9_-]/g, '_');
+        if (!sanitized) {
+            setIdError('ID slide tidak boleh kosong');
+            setIdDraft(slide.id);
+            return;
+        }
+        if (sanitized !== slide.id && existingIds.includes(sanitized)) {
+            setIdError(`ID "${sanitized}" sudah dipakai slide lain`);
+            return;
+        }
+        setIdError(null);
+        setIdDraft(sanitized);
+        if (sanitized !== slide.id) {
+            onUpdate({ ...slide, id: sanitized });
+        }
+    };
 
     const updateTextStyle = (updates: Partial<TextStyle>) => {
         onUpdate({
@@ -117,8 +145,12 @@ export const SlideEditorCard: React.FC<SlideEditorCardProps> = ({
                 await saveAsset('video', 'slides', filename, data);
             }
 
+            const baseTitleFromFile = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim();
+            const hasGenericTitle = !slide.title?.trim() || /^(Slide )?(Gambar|Video)(\s+#\d+)?$/i.test(slide.title.trim());
+
             onUpdate({
                 ...slide,
+                title: hasGenericTitle && baseTitleFromFile ? baseTitleFromFile : slide.title,
                 content: filename,
                 resolution: validation.resolution,
             });
@@ -133,10 +165,11 @@ export const SlideEditorCard: React.FC<SlideEditorCardProps> = ({
     };
 
     const isFilteredByResolution = !isSlideWithinResolutionLimit(slide, maxVideoResolution);
-    const slideTitle =
+    const defaultTitle =
         slide.type === 'text'
             ? slide.content || 'Slide Teks Kosong'
             : SLIDE_TYPE_TITLES[slide.type] || `${slide.type.replace('_', ' ')} slide`;
+    const slideTitle = slide.title?.trim() || defaultTitle;
 
     return (
         <div className="bg-[var(--color-bg-primary)] rounded-xl border border-[var(--color-border)] overflow-hidden">
@@ -175,7 +208,7 @@ export const SlideEditorCard: React.FC<SlideEditorCardProps> = ({
                                 {slide.type === 'ramadhan_jadwal' && <Clock size={16} />}
                                 {slide.type === 'ramadhan_laporan_akhir' && <Wallet size={16} />}
                                 {slide.type === 'online_finance' && <TrendingUp size={16} />}
-                                {(slide.type === 'qr_infaq' || slide.type === 'qr_finance' || slide.type === 'qr_jumat') && (
+                                {(slide.type === 'qr_infaq' || slide.type === 'qr_finance') && (
                                     <QrCode size={16} />
                                 )}
                             </div>
@@ -184,8 +217,12 @@ export const SlideEditorCard: React.FC<SlideEditorCardProps> = ({
 
                     <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-bold text-[var(--color-text-primary)] capitalize truncate">
+                            <span className="font-bold text-[var(--color-text-primary)] truncate">
                                 {slideTitle}
+                            </span>
+
+                            <span className="font-mono text-[10px] px-1.5 py-0.5 bg-[var(--color-bg-secondary)] border border-[var(--color-border)] rounded text-[var(--color-text-secondary)]">
+                                ID: {slide.id}
                             </span>
 
                             {slide.resolution && (
@@ -201,7 +238,7 @@ export const SlideEditorCard: React.FC<SlideEditorCardProps> = ({
                             )}
                         </div>
                         <p className="text-xs text-[var(--color-text-secondary)]">
-                            {slide.duration}s • {slide.enabled ? 'Aktif' : 'Nonaktif'}
+                            {slide.type} • {slide.duration}s • {slide.enabled ? 'Aktif' : 'Nonaktif'}
                         </p>
                     </div>
                 </div>
@@ -228,7 +265,7 @@ export const SlideEditorCard: React.FC<SlideEditorCardProps> = ({
                     <button
                         type="button"
                         onClick={onDelete}
-                        className="p-1.5 rounded hover:bg-red-500/20 text-red-400"
+                        className="p-1.5 rounded hover:bg-red-500/20 text-red-400 ml-1"
                     >
                         <Trash2 size={16} />
                     </button>
@@ -237,6 +274,68 @@ export const SlideEditorCard: React.FC<SlideEditorCardProps> = ({
 
             {isExpanded && (
                 <div className="p-4 border-t border-[var(--color-border)] space-y-4 animate-slide-down">
+                    {/* Identitas Slide: Nama/Judul & ID Slide */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 p-3 rounded-xl bg-[var(--color-bg-secondary)]/50 border border-[var(--color-border)]">
+                        <div>
+                            <label className="text-[11px] font-bold text-[var(--color-text-secondary)] uppercase tracking-wider block mb-1">
+                                Nama / Judul Slide
+                            </label>
+                            <input
+                                type="text"
+                                value={slide.title || ''}
+                                onChange={(e) => onUpdate({ ...slide, title: e.target.value })}
+                                placeholder={defaultTitle}
+                                aria-label="Nama / Judul Slide"
+                                className="w-full px-3 py-1.5 bg-[var(--color-bg-primary)] border border-[var(--color-border)] rounded-lg text-sm text-[var(--color-text-primary)] font-semibold focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]"
+                            />
+                            <p className="text-[10px] text-[var(--color-text-secondary)] mt-1">
+                                Ditampilkan di daftar slide &amp; checklist Group Slide.
+                            </p>
+                        </div>
+
+                        <div>
+                            <label className="text-[11px] font-bold text-[var(--color-text-secondary)] uppercase tracking-wider block mb-1">
+                                ID Slide
+                            </label>
+                            <div className="flex items-center gap-2">
+                                <input
+                                    type="text"
+                                    value={idDraft}
+                                    onChange={(e) => {
+                                        setIdDraft(e.target.value);
+                                        setIdError(null);
+                                    }}
+                                    onBlur={commitIdChange}
+                                    onKeyDown={(e) => {
+                                        if (e.key === 'Enter') {
+                                            e.preventDefault();
+                                            commitIdChange();
+                                        }
+                                    }}
+                                    placeholder="contoh: promo_ramadhan"
+                                    aria-label="ID Slide"
+                                    className="flex-1 px-3 py-1.5 bg-[var(--color-bg-primary)] border border-[var(--color-border)] rounded-lg text-xs font-mono text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]"
+                                />
+                                {idDraft !== slide.id && (
+                                    <button
+                                        type="button"
+                                        onClick={commitIdChange}
+                                        className="px-2.5 py-1.5 rounded-lg bg-[var(--color-accent)] text-white text-xs font-bold shrink-0"
+                                    >
+                                        Terapkan
+                                    </button>
+                                )}
+                            </div>
+                            {idError ? (
+                                <p className="text-[10px] text-red-400 font-semibold mt-1">{idError}</p>
+                            ) : (
+                                <p className="text-[10px] text-[var(--color-text-secondary)] mt-1">
+                                    Gunakan huruf, angka, _ atau - (otomatis sinkron ke group saat disimpan).
+                                </p>
+                            )}
+                        </div>
+                    </div>
+
                     <div className="flex flex-wrap items-center gap-4">
                         <label className="flex items-center gap-2 cursor-pointer">
                             <input

@@ -93,6 +93,46 @@ identifier = "allow-fetch-online-csv"
 description = "Enables the fetch_online_csv command."
 commands.allow = ["fetch_online_csv"]
 
+[[permission]]
+identifier = "allow-get-wifi-status"
+description = "Enables the get_wifi_status command."
+commands.allow = ["get_wifi_status"]
+
+[[permission]]
+identifier = "allow-scan-wifi-networks"
+description = "Enables the scan_wifi_networks command."
+commands.allow = ["scan_wifi_networks"]
+
+[[permission]]
+identifier = "allow-connect-wifi"
+description = "Enables the connect_wifi command."
+commands.allow = ["connect_wifi"]
+
+[[permission]]
+identifier = "allow-disconnect-wifi"
+description = "Enables the disconnect_wifi command."
+commands.allow = ["disconnect_wifi"]
+
+[[permission]]
+identifier = "allow-set-wifi-enabled"
+description = "Enables the set_wifi_enabled command."
+commands.allow = ["set_wifi_enabled"]
+
+[[permission]]
+identifier = "allow-list-saved-wifi-profiles"
+description = "Enables the list_saved_wifi_profiles command."
+commands.allow = ["list_saved_wifi_profiles"]
+
+[[permission]]
+identifier = "allow-forget-wifi-profile"
+description = "Enables the forget_wifi_profile command."
+commands.allow = ["forget_wifi_profile"]
+
+[[permission]]
+identifier = "allow-open-os-wifi-settings"
+description = "Enables the open_os_wifi_settings command."
+commands.allow = ["open_os_wifi_settings"]
+
 [[set]]
 identifier = "default"
 description = "Default permissions for the app."
@@ -115,5 +155,13 @@ permissions = [
     "allow-scan-usb-audio",
     "allow-import-usb-audio",
     "allow-save-asset-chunk",
-    "allow-fetch-online-csv"
+    "allow-fetch-online-csv",
+    "allow-get-wifi-status",
+    "allow-scan-wifi-networks",
+    "allow-connect-wifi",
+    "allow-disconnect-wifi",
+    "allow-set-wifi-enabled",
+    "allow-list-saved-wifi-profiles",
+    "allow-forget-wifi-profile",
+    "allow-open-os-wifi-settings"
 ]

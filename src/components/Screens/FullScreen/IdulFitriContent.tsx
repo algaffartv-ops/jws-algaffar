@@ -8,7 +8,7 @@ import { Star } from 'lucide-react';
 import { useAppState } from '../../../contexts/AppStateContext';
 import { format } from 'date-fns';
 import { id } from 'date-fns/locale';
-import { IdulFitriSettings, resolveFullscreenHudGroup } from '../../../types/appState';
+import { IdulFitriSettings, buildGroupedSlidePlaylist, resolveFullscreenHudGroups } from '../../../types/appState';
 import { isSlideWithinResolutionLimit } from '../../../utils/slideFilter';
 import InfoImageSlide from './shared/InfoImageSlide';
 import OnlineFinanceSlide from './shared/OnlineFinanceSlide';
@@ -62,27 +62,29 @@ const IdulFitriContent = ({
     const { settings: allSettings, forceState } = useAppState();
     const idulFitri = allSettings.idulFitri;
 
-    const hudGroup = useMemo(
-        () => resolveFullscreenHudGroup(allSettings.slideshowGroups, 'idul_fitri'),
+    const hudGroups = useMemo(
+        () => resolveFullscreenHudGroups(allSettings.slideshowGroups, 'idul_fitri'),
         [allSettings.slideshowGroups]
     );
+    const hudGroup = hudGroups[0] ?? null;
 
     const slides = useMemo(() => {
         const slidesList = allSettings.slides.slides || [];
-        const useGroupSlides = Boolean(hudGroup && hudGroup.slideIds.length > 0);
-        const userSlides = slidesList
-            .filter((s: any) => {
-                if (!s.enabled) return false;
-                if (useGroupSlides) {
-                    if (!hudGroup!.slideIds.includes(s.id)) return false;
-                } else if (!s.showInIdulFitri) {
-                    return false;
-                }
-                return isSlideWithinResolutionLimit(s, allSettings.slides.maxVideoResolution);
-            })
-            .map((s: any) => ({ ...s, duration: s.duration || 10 }));
+        const hasConfiguredGroupSlides = hudGroups.some((g) => g.slideIds.length > 0);
+        const isEligible = (s: any) =>
+            Boolean(s.enabled) && isSlideWithinResolutionLimit(s, allSettings.slides.maxVideoResolution);
 
-        if (useGroupSlides && userSlides.length > 0) {
+        const playlist = buildGroupedSlidePlaylist(hudGroups, slidesList, {
+            perGroupFilter: isEligible,
+            fallbackFilter: (s) => Boolean(s.showInIdulFitri) && isEligible(s),
+        });
+        const userSlides = playlist.map(({ slide, ownerGroup }) => ({
+            ...slide,
+            duration: slide.duration || 10,
+            _ownerGroup: ownerGroup,
+        }));
+
+        if (hasConfiguredGroupSlides && userSlides.length > 0) {
             return userSlides;
         }
 
@@ -90,11 +92,11 @@ const IdulFitriContent = ({
         const hasKeuangan = userSlides.some((s: any) => s.type === 'ramadhan_laporan_akhir');
 
         const initialCoreSlides: any[] = [];
-        if (!hasPetugas) initialCoreSlides.push({ type: 'idulfitri_petugas', duration: 15 });
-        if (!hasKeuangan) initialCoreSlides.push({ type: 'ramadhan_laporan_akhir', duration: 20 });
+        if (!hasPetugas) initialCoreSlides.push({ type: 'idulfitri_petugas', duration: 15, _ownerGroup: hudGroup });
+        if (!hasKeuangan) initialCoreSlides.push({ type: 'ramadhan_laporan_akhir', duration: 20, _ownerGroup: hudGroup });
 
         return [...initialCoreSlides, ...userSlides];
-    }, [allSettings.slides.slides, allSettings.slides.maxVideoResolution, hudGroup]);
+    }, [allSettings.slides.slides, allSettings.slides.maxVideoResolution, hudGroups, hudGroup]);
 
     const handleCycleComplete = useCallback(
         (totalCycles: number) => {

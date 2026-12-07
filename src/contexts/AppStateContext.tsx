@@ -171,14 +171,24 @@ function migrateAppStateSettings(saved: Partial<AppStateSettings> & Record<strin
         mergedSettings.defaultSlidesV5 = true;
     }
 
-    // Ensure any welcome slide content with 'KHIDMAD' is corrected to 'KHIDMAT'
+    // Ensure any welcome slide content with 'KHIDMAD' is corrected to 'KHIDMAT' & strip removed qr_jumat slides
     if (mergedSettings.slides?.slides) {
-        mergedSettings.slides.slides = mergedSettings.slides.slides.map((s: any) => {
-            if (s.type === 'welcome' && typeof s.content === 'string' && s.content.includes('KHIDMAD')) {
-                return { ...s, content: s.content.replace(/KHIDMAD/g, 'KHIDMAT') };
-            }
-            return s;
-        });
+        const hadQrJumat = mergedSettings.slides.slides.some((s: any) => s.type === 'qr_jumat');
+        mergedSettings.slides.slides = mergedSettings.slides.slides
+            .filter((s: any) => s.type !== 'qr_jumat')
+            .map((s: any) => {
+                if (s.type === 'welcome' && typeof s.content === 'string' && s.content.includes('KHIDMAD')) {
+                    return { ...s, content: s.content.replace(/KHIDMAD/g, 'KHIDMAT') };
+                }
+                return s;
+            });
+        if (hadQrJumat && Array.isArray(mergedSettings.slideshowGroups)) {
+            const validIds = new Set(mergedSettings.slides.slides.map((s: any) => s.id));
+            mergedSettings.slideshowGroups = mergedSettings.slideshowGroups.map((grp: any) => ({
+                ...grp,
+                slideIds: Array.isArray(grp.slideIds) ? grp.slideIds.filter((id: string) => validIds.has(id)) : [],
+            }));
+        }
     }
 
     // Online Finance Default Migration: Ensure Masjid Babul Gaffar Google Sheet & Netlify Report URL are configured and enabled
@@ -222,9 +232,11 @@ const RuntimeStateContext = createContext<{
     audioPlaying: boolean;
     isLoaded: boolean;
     activeSlideType: SlideType | null;
+    activeSlideGroupId: string | null;
     activeVideoId: string | null;
     setCurrentState: (s: AppState) => void;
     setActiveSlideType: (t: SlideType | null) => void;
+    setActiveSlideGroupId: (id: string | null) => void;
     setAudioPlaying: (p: boolean) => void;
     forceState: (state: AppState, prayer?: PrayerId, id?: string) => void; // For testing/debug
     resetToStandby: () => void;
@@ -236,6 +248,7 @@ export const AppStateProvider = ({ children }: { children: ReactNode }) => {
     const { now, prayerItems, nextPrayer: prayerContextNextPrayer } = usePrayerTime();
     const [audioPlaying, setAudioPlaying] = useState<boolean>(false);
     const [activeSlideType, setActiveSlideType] = useState<SlideType | null>(null);
+    const [activeSlideGroupId, setActiveSlideGroupId] = useState<string | null>(null);
     const [settings, setSettingsState] = useState<AppStateSettings>(DEFAULT_APP_STATE_SETTINGS);
     const [isLoaded, setIsLoaded] = useState(false);
     const [jumatStateLoaded, setJumatStateLoaded] = useState(false);
@@ -386,6 +399,9 @@ export const AppStateProvider = ({ children }: { children: ReactNode }) => {
         if (activeSlideType !== null) {
             setActiveSlideType(null);
         }
+        if (activeSlideGroupId !== null) {
+            setActiveSlideGroupId(null);
+        }
     }
 
     const handleAudioEnd = useCallback((t: 'tartil' | 'tarhim' | 'adzan') => {
@@ -397,10 +413,10 @@ export const AppStateProvider = ({ children }: { children: ReactNode }) => {
 
     const settingsValue = useMemo(() => ({ settings, setSettings }), [settings, setSettings]);
     const runtimeStateValue = useMemo(() => ({
-        currentState, currentPrayer, audioPlaying, isLoaded, activeSlideType,
+        currentState, currentPrayer, audioPlaying, isLoaded, activeSlideType, activeSlideGroupId,
         activeVideoId,
-        setCurrentState, setActiveSlideType, setAudioPlaying, forceState, resetToStandby, handleAudioEnd
-    }), [currentState, currentPrayer, audioPlaying, isLoaded, activeSlideType, activeVideoId, setCurrentState, setActiveSlideType, setAudioPlaying, forceState, resetToStandby, handleAudioEnd]);
+        setCurrentState, setActiveSlideType, setActiveSlideGroupId, setAudioPlaying, forceState, resetToStandby, handleAudioEnd
+    }), [currentState, currentPrayer, audioPlaying, isLoaded, activeSlideType, activeSlideGroupId, activeVideoId, setCurrentState, setActiveSlideType, setActiveSlideGroupId, setAudioPlaying, forceState, resetToStandby, handleAudioEnd]);
 
     if (!isLoaded) return null;
 

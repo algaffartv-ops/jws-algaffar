@@ -7,7 +7,7 @@ import { useMemo } from 'react';
 import { Moon, Wallet, Clock, UtensilsCrossed } from 'lucide-react';
 import { useAppState } from '../../../contexts/AppStateContext';
 import { usePrayerTime } from '../../../contexts/PrayerTimeContext';
-import { RamadhanSettings, resolveFullscreenHudGroup } from '../../../types/appState';
+import { RamadhanSettings, buildGroupedSlidePlaylist, resolveFullscreenHudGroups } from '../../../types/appState';
 import { getRamadhanNightFromHijri } from '../../../utils/hijri';
 import { isSlideWithinResolutionLimit } from '../../../utils/slideFilter';
 
@@ -243,35 +243,43 @@ const TarawihContent = ({
     const nightInfo = useEffectiveRamadhanNight(ramadhan.keuangan.malamKe);
     const effectiveMalamKe = nightInfo.malamKe;
 
-    const hudGroup = useMemo(
-        () => resolveFullscreenHudGroup(settings.slideshowGroups, 'tarawih'),
+    const hudGroups = useMemo(
+        () => resolveFullscreenHudGroups(settings.slideshowGroups, 'tarawih'),
         [settings.slideshowGroups]
     );
+    const hudGroup = hudGroups[0] ?? null;
 
-    const slides = useMemo(() => {
-        if (ramadhan.isLaporanAkhir) return [{ type: 'ramadhan_laporan_akhir', duration: 30 }];
+    const slides = useMemo<any[]>(() => {
+        if (ramadhan.isLaporanAkhir) {
+            return [{ type: 'ramadhan_laporan_akhir', duration: 30, _ownerGroup: hudGroup }];
+        }
         const allSlides = settings.slides.slides || [];
         const maxRes = settings.slides.maxVideoResolution || '1080p';
-        const useGroupSlides = Boolean(hudGroup && hudGroup.slideIds.length > 0);
-        const enabledSlides = allSlides
-            .filter(s => {
-                if (!s.enabled) return false;
-                if (useGroupSlides) return hudGroup!.slideIds.includes(s.id);
-                return Boolean(s.showInRamadhan);
-            })
-            .filter(s => {
-                if (s.type === 'ramadhan_keuangan' && effectiveMalamKe <= 1) return false;
-                if (s.type === 'ramadhan_takjil') {
-                    const names = (ramadhan.takjilSchedule?.[effectiveMalamKe || 1] || []).filter(n => n.trim() !== '');
-                    if (names.length === 0) return false;
-                }
-                if (!isSlideWithinResolutionLimit(s, maxRes)) return false;
-                return true;
-            })
-            .map(s => ({ ...s, duration: s.duration || 10 }));
+        const isEligible = (s: any) => {
+            if (!s.enabled) return false;
+            if (s.type === 'ramadhan_keuangan' && effectiveMalamKe <= 1) return false;
+            if (s.type === 'ramadhan_takjil') {
+                const names = (ramadhan.takjilSchedule?.[effectiveMalamKe || 1] || []).filter(n => n.trim() !== '');
+                if (names.length === 0) return false;
+            }
+            if (!isSlideWithinResolutionLimit(s, maxRes)) return false;
+            return true;
+        };
 
-        return enabledSlides.length > 0 ? enabledSlides : [{ type: 'ramadhan_petugas', duration: 15 }];
-    }, [ramadhan, effectiveMalamKe, settings.slides.slides, settings.slides.maxVideoResolution, hudGroup]);
+        const playlist = buildGroupedSlidePlaylist(hudGroups, allSlides, {
+            perGroupFilter: isEligible,
+            fallbackFilter: (s) => Boolean(s.showInRamadhan) && isEligible(s),
+        });
+        const enabledSlides = playlist.map(({ slide, ownerGroup }) => ({
+            ...slide,
+            duration: slide.duration || 10,
+            _ownerGroup: ownerGroup,
+        }));
+
+        return enabledSlides.length > 0
+            ? enabledSlides
+            : [{ type: 'ramadhan_petugas', duration: 15, _ownerGroup: hudGroup }];
+    }, [ramadhan, effectiveMalamKe, settings.slides.slides, settings.slides.maxVideoResolution, hudGroups, hudGroup]);
 
     const background = useMemo<FullscreenBackground>(() => {
         const fallbackImage = settings.media.ceramahTarawihImage || '';

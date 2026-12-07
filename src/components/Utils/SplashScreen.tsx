@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { FALLBACK_APP_VERSION, getCurrentAppVersion } from '../../utils/otaUpdater';
 
 interface SplashScreenProps {
     onFinish: () => void;
@@ -9,6 +10,20 @@ interface SplashScreenProps {
 
 const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish, onStartExit, duration = 10000 }) => {
     const [isVisible, setIsVisible] = useState(true);
+    const [appVersion, setAppVersion] = useState(FALLBACK_APP_VERSION);
+
+    // Versi dinamis: dibaca dari runtime Tauri (fallback ke package.json)
+    useEffect(() => {
+        let cancelled = false;
+        getCurrentAppVersion()
+            .then((v) => {
+                if (!cancelled && v) setAppVersion(v);
+            })
+            .catch(() => undefined);
+        return () => {
+            cancelled = true;
+        };
+    }, []);
 
     const onFinishRef = useRef(onFinish);
     onFinishRef.current = onFinish;
@@ -191,6 +206,14 @@ const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish, onStartExit, dura
                             <p className="text-lg sm:text-[1.3125rem] md:text-2xl font-medium tracking-[0.25em] uppercase text-emerald-200/90 font-sans">
                                 Sistem Informasi & Jadwal Waktu Sholat
                             </p>
+
+                            {/* Versi Aplikasi (dinamis - diperbesar 2.5x) */}
+                            <span
+                                data-testid="splash-version"
+                                className="mt-3 text-[1.875rem] sm:text-[2.1875rem] font-semibold tracking-[0.2em] text-emerald-200/75 font-sans leading-none"
+                            >
+                                v{appVersion.replace(/^v/i, '')}
+                            </span>
                         </motion.div>
                     </div>
 

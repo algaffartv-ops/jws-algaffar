@@ -156,3 +156,22 @@ export function assignGroupToState(
         };
     });
 }
+
+/**
+ * Mengatur daftar group (multi-pilih) yang dipanggil oleh stateKey.
+ * `selectedGroupIds` kosong = Default (semua group sesuai surface).
+ */
+export function assignGroupsToState(
+    groups: SlideshowGroup[],
+    stateKey: string,
+    selectedGroupIds: string[]
+): SlideshowGroup[] {
+    const selected = new Set(selectedGroupIds);
+    return groups.map((group) => {
+        const withoutState = group.targetStates.filter((k) => k !== stateKey);
+        if (selected.has(group.id)) {
+            return { ...group, enabled: true, targetStates: [...withoutState, stateKey] };
+        }
+        return { ...group, targetStates: withoutState };
+    });
+}

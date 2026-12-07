@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { invoke } from '@tauri-apps/api/core';
 import { RemotePairingQrPanel } from './Shared/RemotePairingQrPanel';
+import WifiSettingsCard from './WifiSettingsCard';
 import ThemeSelector from './ThemeSelector';
 import LayoutSelector from './LayoutSelector';
 import PrayerSettingsForm from './PrayerSettingsForm';
@@ -420,13 +421,16 @@ const SettingsModal = ({
                         {activeTab === 'switches' && <SwitchSettingsForm />}
 
                         {activeTab === 'network' && (
-                            <RemotePairingQrPanel
-                                variant="settings"
-                                localIp={localIp}
-                                remoteToken={remoteToken}
-                                onRefresh={fetchNetworkInfo}
-                                onCopyToken={copyToClipboard}
-                            />
+                            <div className="space-y-6">
+                                <WifiSettingsCard onStatusChanged={fetchNetworkInfo} />
+                                <RemotePairingQrPanel
+                                    variant="settings"
+                                    localIp={localIp}
+                                    remoteToken={remoteToken}
+                                    onRefresh={fetchNetworkInfo}
+                                    onCopyToken={copyToClipboard}
+                                />
+                            </div>
                         )}
 
                         {activeTab === 'accessInput' && (

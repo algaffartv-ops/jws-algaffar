@@ -1,12 +1,14 @@
 /// <reference types="vitest" />
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import '@testing-library/jest-dom';
 import { render, screen, waitFor } from '@testing-library/react';
 import FullscreenGroupHudOverlay from '../FullscreenGroupHudOverlay';
 import {
     DEFAULT_APP_STATE_SETTINGS,
     SlideshowGroup,
+    buildGroupedSlidePlaylist,
     createDefaultStateHudItems,
+    resolveFullscreenHudGroups,
 } from '../../../../types/appState';
 
 const mockPrayerItems = [
@@ -21,6 +23,7 @@ const mockPrayerItems = [
 ];
 
 let mockRuntimeActiveSlideType: string | null = null;
+let mockNow = new Date('2026-12-02T03:00:00');
 
 vi.mock('../../../../contexts/AppStateContext', () => ({
     useSettings: () => ({
@@ -77,11 +80,16 @@ vi.mock('../../../../contexts/PrayerTimeContext', () => ({
         prayerSettings: { hijriAdjustment: 0 },
     }),
     usePrayerTimeTicker: () => ({
-        now: new Date('2026-12-02T04:00:00'),
+        now: mockNow,
         nextPrayer: { name: 'fajr', time: mockPrayerItems[1].time },
         countdown: '25:00',
     }),
 }));
+
+beforeEach(() => {
+    mockNow = new Date('2026-12-02T03:00:00');
+    mockRuntimeActiveSlideType = null;
+});
 
 describe('FullscreenGroupHudOverlay', () => {
     it('renders Brand (with address), Tanggal, OverlayPillBanner, One Slide Prayer Time, and top-center/bottom-center slots', () => {
@@ -243,7 +251,7 @@ describe('FullscreenGroupHudOverlay', () => {
         expect(screen.getByTestId('hud-qr-infaq')).toBeInTheDocument();
         expect(screen.getByTestId('hud-qr-finance')).toBeInTheDocument();
 
-        for (const slideType of ['qr_infaq', 'qr_finance', 'qr_jumat', 'online_finance']) {
+        for (const slideType of ['qr_infaq', 'qr_finance', 'online_finance']) {
             rerender(
                 <FullscreenGroupHudOverlay group={group} activeSlideType={slideType}>
                     <div>QR / Finance Slide</div>
@@ -329,5 +337,134 @@ describe('FullscreenGroupHudOverlay', () => {
         expect(screen.queryByTestId('hud-next-prayer')).not.toBeInTheDocument();
         expect(screen.queryByTestId('hud-prayer-carousel')).not.toBeInTheDocument();
         expect(screen.queryByTestId('one-slide-prayer-time')).not.toBeInTheDocument();
+    });
+
+    it('isolates HUD items per group (never leaks HUD from Group A to Group B in Default or multi-checklist)', () => {
+        const hudA = createDefaultStateHudItems(true);
+        Object.keys(hudA).forEach((k) => {
+            hudA[k as keyof typeof hudA] = { ...hudA[k as keyof typeof hudA], enabled: false };
+        });
+        hudA.brand = { enabled: true, position: 'top-left', priority: 1, shiftDirection: 'horizontal' };
+
+        const hudB = createDefaultStateHudItems(true);
+        Object.keys(hudB).forEach((k) => {
+            hudB[k as keyof typeof hudB] = { ...hudB[k as keyof typeof hudB], enabled: false };
+        });
+        hudB.next_prayer = { enabled: true, position: 'bottom-right', priority: 1, shiftDirection: 'horizontal' };
+
+        const groupA: SlideshowGroup = {
+            id: 'grp_a',
+            name: 'Group A',
+            enabled: true,
+            hudMode: 'fullscreen',
+            slideIds: ['s1'],
+            targetStates: [],
+            hudItems: hudA,
+            overlayIds: [],
+            showIdentitySimple: true,
+            showDateCard: false,
+            showClockCard: false,
+            showPrayerCarousel: false,
+            showNextPrayerCard: false,
+        };
+        const groupB: SlideshowGroup = {
+            id: 'grp_b',
+            name: 'Group B',
+            enabled: true,
+            hudMode: 'fullscreen',
+            slideIds: ['s2'],
+            targetStates: [],
+            hudItems: hudB,
+            overlayIds: [],
+            showIdentitySimple: false,
+            showDateCard: false,
+            showClockCard: false,
+            showPrayerCarousel: false,
+            showNextPrayerCard: true,
+        };
+
+        const librarySlides = [
+            { id: 's1', type: 'text', enabled: true },
+            { id: 's2', type: 'text', enabled: true },
+        ];
+
+        // 1. Default mode (targetStates kosong -> semua group fullscreen aktif)
+        const defaultPlaylist = buildGroupedSlidePlaylist(
+            resolveFullscreenHudGroups([groupA, groupB], 'standby_slideshow'),
+            librarySlides
+        );
+        expect(defaultPlaylist.map((e) => `${e.slide.id}:${e.ownerGroup?.id}`)).toEqual(['s1:grp_a', 's2:grp_b']);
+
+        const { container: containerA, unmount } = render(
+            <FullscreenGroupHudOverlay group={defaultPlaylist[0].ownerGroup} activeSlideType="text">
+                <div>Slide 1</div>
+            </FullscreenGroupHudOverlay>
+        );
+        expect(containerA.querySelector('[data-brand-area="true"]')).toBeInTheDocument();
+        expect(screen.queryByTestId('hud-next-prayer')).not.toBeInTheDocument();
+        unmount();
+
+        // 2. Multi-checklist mode (kedua group dicentang untuk standby_slideshow)
+        const checkedGroups = [
+            { ...groupA, targetStates: ['standby_slideshow'] },
+            { ...groupB, targetStates: ['standby_slideshow'] },
+        ];
+        const multiPlaylist = buildGroupedSlidePlaylist(
+            resolveFullscreenHudGroups(checkedGroups, 'standby_slideshow'),
+            librarySlides
+        );
+        expect(multiPlaylist.map((e) => `${e.slide.id}:${e.ownerGroup?.id}`)).toEqual(['s1:grp_a', 's2:grp_b']);
+
+        const { container: containerB } = render(
+            <FullscreenGroupHudOverlay group={multiPlaylist[1].ownerGroup} activeSlideType="text">
+                <div>Slide 2</div>
+            </FullscreenGroupHudOverlay>
+        );
+        expect(containerB.querySelector('[data-brand-area="true"]')).not.toBeInTheDocument();
+        expect(screen.getByTestId('hud-next-prayer')).toBeInTheDocument();
+    });
+
+    it('forces NextPrayer (Slide Utama UI) at bottom-right and hides other bottom-right HUDs within 30 minutes before Adzan', () => {
+        // 25 minutes before Fajr (04:25:00) -> inside default 30-minute threshold
+        mockNow = new Date('2026-12-02T04:00:00');
+        const hudItems = createDefaultStateHudItems(true);
+        hudItems.brand = { enabled: true, position: 'top-left', priority: 1, shiftDirection: 'horizontal' };
+        hudItems.qr_infaq = { enabled: true, position: 'bottom-right', priority: 1, shiftDirection: 'horizontal' };
+        hudItems.date_card = { enabled: true, position: 'bottom-right', priority: 2, shiftDirection: 'horizontal' };
+        hudItems.next_prayer = { enabled: false, position: 'top-right', priority: 3, shiftDirection: 'horizontal' };
+
+        const group: SlideshowGroup = {
+            id: 'grp_near_adzan',
+            name: 'Near Adzan Test',
+            enabled: true,
+            hudMode: 'fullscreen',
+            slideIds: ['s1'],
+            targetStates: ['waktu_jumat'],
+            hudItems,
+            overlayIds: [],
+            showIdentitySimple: true,
+            showDateCard: true,
+            showClockCard: false,
+            showPrayerCarousel: false,
+            showNextPrayerCard: false,
+        };
+
+        const { container } = render(
+            <FullscreenGroupHudOverlay group={group} activeSlideType="text">
+                <div>Slide Content</div>
+            </FullscreenGroupHudOverlay>
+        );
+
+        const bottomRightSlot = container.querySelector('[data-hud-position="bottom-right"]');
+        expect(bottomRightSlot).toBeInTheDocument();
+        const nextPrayerCard = screen.getByTestId('hud-next-prayer');
+        expect(bottomRightSlot).toContainElement(nextPrayerCard);
+        expect(screen.getByText('Menuju Waktu')).toBeInTheDocument();
+
+        // All other HUDs configured at bottom-right MUST be hidden
+        expect(screen.queryByTestId('hud-qr-infaq')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('hud-date-card')).not.toBeInTheDocument();
+        // Top-left Brand remains visible
+        expect(container.querySelector('[data-brand-area="true"]')).toBeInTheDocument();
     });
 });

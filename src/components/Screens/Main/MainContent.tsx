@@ -2,7 +2,7 @@ import { memo } from 'react';
 import PrayerTimesList from '../PrayerTimes/PrayerTimesList';
 import { useLayout } from '../../../contexts/LayoutContext';
 import { useRuntimeState, useSettings } from '../../../contexts/AppStateContext';
-import { getOppositeHorizontalCorner, resolveActiveSlideshowGroup } from '../../../types/appState';
+import { getOppositeHorizontalCorner, resolveActiveSlideshowGroups } from '../../../types/appState';
 import { usePrayerTimeData } from '../../../contexts/PrayerTimeContext';
 import { AnimatePresence, motion } from 'framer-motion';
 import { SlideStagePanel, InfoSidebarWidgets } from './MainLayoutWidgets';
@@ -15,10 +15,14 @@ import { isQrSuppressedBySlide } from '../../../utils/fullscreenHudPriority';
 const MainContent = () => {
     const { prayerItems, nextPrayer } = usePrayerTimeData();
     const { currentLayout } = useLayout();
-    const { currentState, activeSlideType } = useRuntimeState();
+    const { currentState, activeSlideType, activeSlideGroupId } = useRuntimeState();
     const { settings } = useSettings();
 
-    const activeAreaGroup = resolveActiveSlideshowGroup(settings.slideshowGroups, currentState);
+    const activeAreaGroups = resolveActiveSlideshowGroups(settings.slideshowGroups, currentState);
+    const activeAreaGroup =
+        (activeSlideGroupId ? activeAreaGroups.find((g) => g.id === activeSlideGroupId) : undefined) ??
+        activeAreaGroups[0] ??
+        null;
 
     const overlayPos = settings.overlayPosition || 'bottom-left';
     const resolvedQrPos = getOppositeHorizontalCorner(overlayPos);

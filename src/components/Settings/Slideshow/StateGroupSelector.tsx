@@ -1,8 +1,9 @@
-import { CheckCircle2, Layers, ArrowRight } from 'lucide-react';
+import { CheckCircle2, Square, CheckSquare, Layers, ArrowRight } from 'lucide-react';
 import {
     AREA_HUD_ITEM_IDS,
     HUD_ITEM_META,
     SlideshowGroup,
+    getSlideshowGroupSurface,
     resolveStateHudConfig,
 } from '../../../types/appState';
 
@@ -13,9 +14,10 @@ interface StateGroupSelectorProps {
     isFullscreenSurface: boolean;
     supportsHud: boolean;
     groups: SlideshowGroup[];
-    selectedGroup: SlideshowGroup | undefined;
-    defaultEnabledSlideCount: number;
-    onSelectGroup: (groupId: string | null) => void;
+    selectedGroups: SlideshowGroup[];
+    defaultEnabledSlideCount?: number;
+    onToggleGroup: (groupId: string) => void;
+    onSelectDefault: () => void;
     onOpenLibraryGroups: () => void;
 }
 
@@ -26,24 +28,34 @@ export const StateGroupSelector = ({
     isFullscreenSurface,
     supportsHud,
     groups,
-    selectedGroup,
-    defaultEnabledSlideCount,
-    onSelectGroup,
+    selectedGroups,
+    onToggleGroup,
+    onSelectDefault,
     onOpenLibraryGroups,
 }: StateGroupSelectorProps) => {
-    const activeHudLabels = (() => {
-        if (!supportsHud || !selectedGroup) return [];
-        const resolved = resolveStateHudConfig(selectedGroup, isFullscreenSurface);
-        return HUD_ITEM_META.filter((m) => {
-            if (!isFullscreenSurface && !AREA_HUD_ITEM_IDS.has(m.id)) return false;
-            return Boolean(resolved[m.id]?.enabled);
-        }).map((m) => m.label);
-    })();
+    const matchingGroups = groups.filter((grp) =>
+        getSlideshowGroupSurface(grp) === (isFullscreenSurface ? 'fullscreen' : 'area')
+    );
+    const isDefault = selectedGroups.length === 0;
+    // Default = semua group aktif pada surface ini; Custom = group yang dicentang
+    const effectiveGroups = isDefault ? matchingGroups.filter((g) => g.enabled) : selectedGroups;
+    const effectiveSlideCount = new Set(effectiveGroups.flatMap((g) => g.slideIds)).size;
 
-    const matchingGroups = groups.filter((grp) => {
-        const mode = grp.hudMode || (grp.targetStates.some((k) => k === 'standby' || k.endsWith('_standby')) ? 'area' : 'fullscreen');
-        return isFullscreenSurface ? mode === 'fullscreen' : mode === 'area';
-    });
+    const perGroupHudSummaries = (() => {
+        if (!supportsHud || effectiveGroups.length === 0) return [];
+        return effectiveGroups.map((grp) => {
+            const resolved = resolveStateHudConfig(grp, isFullscreenSurface);
+            const labels = HUD_ITEM_META.filter((m) => {
+                if (!isFullscreenSurface && !AREA_HUD_ITEM_IDS.has(m.id)) return false;
+                return Boolean(resolved[m.id]?.enabled);
+            }).map((m) => m.label);
+            return {
+                groupId: grp.id,
+                groupName: grp.name || 'Group Tanpa Nama',
+                labels,
+            };
+        });
+    })();
 
     return (
         <div
@@ -80,34 +92,36 @@ export const StateGroupSelector = ({
             )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {/* Opsi Default (tanpa group khusus) */}
+                {/* Opsi Default: menampilkan SEMUA group pada surface ini */}
                 <button
                     type="button"
-                    data-active={!selectedGroup ? 'true' : undefined}
-                    onClick={() => onSelectGroup(null)}
+                    data-active={isDefault ? 'true' : undefined}
+                    onClick={onSelectDefault}
                     className={`p-3.5 rounded-xl border text-left transition-all flex items-start justify-between gap-2 ${
-                        !selectedGroup
+                        isDefault
                             ? 'bg-[var(--color-accent)]/15 border-[var(--color-accent)] text-[var(--color-text-primary)] shadow'
                             : 'bg-[var(--color-bg-primary)] border-[var(--color-border)] text-[var(--color-text-secondary)] hover:border-[var(--color-accent)]/40'
                     }`}
                 >
                     <div className="min-w-0">
-                        <div className="text-xs font-black truncate">Default (Semua Slide Aktif)</div>
+                        <div className="text-xs font-black truncate">Default (Semua Group)</div>
                         <div className="text-[11px] opacity-75 mt-0.5 truncate">
-                            {defaultEnabledSlideCount} slide aktif dari Library • key: {activeRuntimeKey}
+                            {matchingGroups.filter((g) => g.enabled).length} group aktif dari Library • key: {activeRuntimeKey}
                         </div>
                     </div>
-                    {!selectedGroup && <CheckCircle2 className="w-4 h-4 text-[var(--color-accent)] shrink-0 mt-0.5" />}
+                    {isDefault && <CheckCircle2 className="w-4 h-4 text-[var(--color-accent)] shrink-0 mt-0.5" />}
                 </button>
 
                 {matchingGroups.map((grp) => {
-                    const isSelected = selectedGroup?.id === grp.id;
+                    const isSelected = selectedGroups.some((g) => g.id === grp.id);
                     return (
                         <button
                             key={grp.id}
                             type="button"
                             data-active={isSelected ? 'true' : undefined}
-                            onClick={() => onSelectGroup(grp.id)}
+                            onClick={() => onToggleGroup(grp.id)}
+                            role="checkbox"
+                            aria-checked={isSelected}
                             className={`p-3.5 rounded-xl border text-left transition-all flex items-start justify-between gap-2 ${
                                 isSelected
                                     ? 'bg-[var(--color-accent)]/15 border-[var(--color-accent)] text-[var(--color-text-primary)] shadow'
@@ -126,7 +140,11 @@ export const StateGroupSelector = ({
                                         : 'Siap dipanggil'}
                                 </div>
                             </div>
-                            {isSelected && <CheckCircle2 className="w-4 h-4 text-[var(--color-accent)] shrink-0 mt-0.5" />}
+                            {isSelected ? (
+                                <CheckSquare className="w-4 h-4 text-[var(--color-accent)] shrink-0 mt-0.5" />
+                            ) : (
+                                <Square className="w-4 h-4 opacity-50 shrink-0 mt-0.5" />
+                            )}
                         </button>
                     );
                 })}
@@ -146,20 +164,48 @@ export const StateGroupSelector = ({
                 </div>
             )}
 
-            {selectedGroup && (
+            {effectiveGroups.length > 0 && (
                 <div className="p-3.5 rounded-xl bg-[var(--color-bg-primary)] border border-[var(--color-border)] space-y-1.5">
                     <div className="text-[11px] font-black text-[var(--color-text-primary)]">
-                        Ringkasan Group Dipanggil: <span className="text-[var(--color-accent)]">{selectedGroup.name}</span>
-                    </div>
-                    <div className="text-[11px] text-[var(--color-text-secondary)]">
-                        Jumlah Slide: <strong>{selectedGroup.slideIds.length}</strong> slide
-                        {supportsHud && (
+                        {isDefault ? (
                             <>
-                                {' • '}Konten HUD Aktif:{' '}
-                                <strong>{activeHudLabels.length > 0 ? activeHudLabels.join(', ') : 'Tidak ada'}</strong>
+                                Ringkasan Default —{' '}
+                                <span className="text-[var(--color-accent)]">
+                                    Semua Group ({effectiveGroups.length})
+                                </span>
+                            </>
+                        ) : (
+                            <>
+                                Ringkasan {effectiveGroups.length} Group Dipanggil:{' '}
+                                <span className="text-[var(--color-accent)]">
+                                    {effectiveGroups.map((g) => g.name).join(', ')}
+                                </span>
                             </>
                         )}
                     </div>
+                    <div className="text-[11px] text-[var(--color-text-secondary)]">
+                        Jumlah Slide: <strong>{effectiveSlideCount}</strong> slide
+                        {supportsHud && perGroupHudSummaries.length === 1 && (
+                            <>
+                                {' • '}Konten HUD Aktif:{' '}
+                                <strong>
+                                    {perGroupHudSummaries[0].labels.length > 0
+                                        ? perGroupHudSummaries[0].labels.join(', ')
+                                        : 'Tidak ada'}
+                                </strong>
+                            </>
+                        )}
+                    </div>
+                    {supportsHud && perGroupHudSummaries.length > 1 && (
+                        <div className="space-y-0.5 text-[11px] text-[var(--color-text-secondary)]">
+                            {perGroupHudSummaries.map((entry) => (
+                                <div key={entry.groupId}>
+                                    HUD <strong className="text-[var(--color-text-primary)]">{entry.groupName}</strong>:{' '}
+                                    {entry.labels.length > 0 ? entry.labels.join(', ') : 'Tidak ada'}
+                                </div>
+                            ))}
+                        </div>
+                    )}
                 </div>
             )}
         </div>

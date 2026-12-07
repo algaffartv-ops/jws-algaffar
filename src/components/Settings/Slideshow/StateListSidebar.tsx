@@ -4,16 +4,15 @@ import { UnifiedStateEntry } from './slideshowStateCatalog';
 interface StateListSidebarProps {
     states: UnifiedStateEntry[];
     selectedId: string;
-    defaultEnabledSlideCount: number;
-    findGroupForKey: (stateKey: string) => SlideshowGroup | undefined;
+    defaultEnabledSlideCount?: number;
+    findGroupsForKey: (stateKey: string) => SlideshowGroup[];
     onSelectState: (entry: UnifiedStateEntry) => void;
 }
 
 export const StateListSidebar = ({
     states,
     selectedId,
-    defaultEnabledSlideCount,
-    findGroupForKey,
+    findGroupsForKey,
     onSelectState,
 }: StateListSidebarProps) => (
     <div className="lg:col-span-4 space-y-2">
@@ -23,10 +22,16 @@ export const StateListSidebar = ({
         {states.map((st) => {
             const active = st.id === selectedId;
             const hasDual = Boolean(st.areaKey);
-            const fsGrp = findGroupForKey(st.fullscreenKey);
-            const areaGrp = st.areaKey ? findGroupForKey(st.areaKey) : undefined;
-            const fsSlides = fsGrp ? fsGrp.slideIds.length : defaultEnabledSlideCount;
-            const areaSlides = areaGrp ? areaGrp.slideIds.length : defaultEnabledSlideCount;
+            const fsGrps = findGroupsForKey(st.fullscreenKey);
+            const areaGrps = st.areaKey ? findGroupsForKey(st.areaKey) : [];
+            const describe = (grps: SlideshowGroup[]) =>
+                grps.length === 0
+                    ? 'Default (Semua Group)'
+                    : grps.length === 1
+                      ? grps[0].name
+                      : `${grps.length} Group`;
+            const countSlides = (grps: SlideshowGroup[]) =>
+                new Set(grps.flatMap((g) => g.slideIds)).size;
 
             return (
                 <button
@@ -46,10 +51,10 @@ export const StateListSidebar = ({
                         </div>
                         <div className="text-[11px] text-[var(--color-text-secondary)] mt-0.5 truncate">
                             {hasDual
-                                ? `Area: ${areaGrp ? areaGrp.name : `${areaSlides} slide`} • Fullscreen: ${fsGrp ? fsGrp.name : `${fsSlides} slide`}`
-                                : fsGrp
-                                  ? `Group: ${fsGrp.name} (${fsSlides} slide)`
-                                  : `Default (${fsSlides} slide)`}
+                                ? `Area: ${describe(areaGrps)} • Fullscreen: ${describe(fsGrps)}`
+                                : fsGrps.length > 0
+                                  ? `Group: ${describe(fsGrps)} (${countSlides(fsGrps)} slide)`
+                                  : describe(fsGrps)}
                         </div>
                     </div>
                     <span

@@ -9,14 +9,13 @@ import { Wallet, History, ArrowUpCircle, ArrowDownCircle } from 'lucide-react';
 import { format } from 'date-fns';
 import { id } from 'date-fns/locale';
 import { findEffectiveJumatKeuanganDate, findEffectivePetugasJumatDate } from '../../../contexts/appState/helpers';
-import { JumatSettings, resolveFullscreenHudGroup } from '../../../types/appState';
+import { JumatSettings, buildGroupedSlidePlaylist, resolveFullscreenHudGroups } from '../../../types/appState';
 import { isSlideWithinResolutionLimit } from '../../../utils/slideFilter';
 import InfoImageSlide from './shared/InfoImageSlide';
 import OnlineFinanceSlide from './shared/OnlineFinanceSlide';
 import { useOnlineFinance } from '../../../hooks/useOnlineFinance';
 import InfaqQrSlide from './shared/InfaqQrSlide';
 import FinanceQrSlide from './shared/FinanceQrSlide';
-import JumatQrSlide from './shared/JumatQrSlide';
 import BigAnalogClock from '../Shared/BigAnalogClock';
 import WelcomeMasjidSlide from '../Shared/WelcomeMasjidSlide';
 import { FullscreenTheme } from './shared/FullscreenShell';
@@ -204,37 +203,40 @@ const WaktuJumatContent = ({
         return findEffectivePetugasJumatDate(jumat.petugas.records, new Date());
     }, [jumat.petugas.records]);
 
-    const hudGroup = useMemo(
-        () => resolveFullscreenHudGroup(settings.slideshowGroups, 'waktu_jumat'),
+    const hudGroups = useMemo(
+        () => resolveFullscreenHudGroups(settings.slideshowGroups, 'waktu_jumat'),
         [settings.slideshowGroups]
     );
+    const hudGroup = hudGroups[0] ?? null;
 
-    // Build slide sequence (sinkron dengan pilihan slide di State Slideshow waktu_jumat)
-    const slides = useMemo(() => {
+    // Build slide sequence per-group (masing-masing membawa _ownerGroup & HUD sendiri)
+    const slides = useMemo<any[]>(() => {
         const allSlides = settings.slides.slides || [];
         const maxRes = settings.slides.maxVideoResolution || '1080p';
-        const useGroupSlides = Boolean(hudGroup && hudGroup.slideIds.length > 0);
-        const enabledSlides = allSlides
-            .filter(s => {
-                if (!s.enabled) return false;
-                if (useGroupSlides) {
-                    if (!hudGroup!.slideIds.includes(s.id)) return false;
-                } else if (!s.showInJumat) {
-                    return false;
-                }
-                if (s.type === 'jumat_keuangan') return !!effectiveJumatDate || (jumat.keuangan.source === 'online' && !!settings.onlineFinance?.enabled);
-                if (s.type === 'qr_jumat') return !!effectiveJumatDate || (jumat.keuangan.source === 'online' && !!settings.onlineFinance?.enabled);
-                if (s.type === 'jumat_petugas') return !!effectivePetugasDate;
-                if (!isSlideWithinResolutionLimit(s, maxRes)) return false;
-                return true;
-            })
-            .map(s => ({
-                ...s,
-                duration: s.duration || 15
-            }));
+        const isEligible = (s: any) => {
+            if (!s.enabled) return false;
+            if (s.type === 'jumat_keuangan') {
+                return !!effectiveJumatDate || (jumat.keuangan.source === 'online' && !!settings.onlineFinance?.enabled);
+            }
+            if (s.type === 'jumat_petugas') return !!effectivePetugasDate;
+            if (!isSlideWithinResolutionLimit(s, maxRes)) return false;
+            return true;
+        };
 
-        return enabledSlides.length > 0 ? enabledSlides : [{ type: 'jumat_petugas', duration: 15 }];
-    }, [settings.slides.slides, settings.slides.maxVideoResolution, effectiveJumatDate, effectivePetugasDate, jumat.keuangan.source, settings.onlineFinance?.enabled, hudGroup]);
+        const playlist = buildGroupedSlidePlaylist(hudGroups, allSlides, {
+            perGroupFilter: isEligible,
+            fallbackFilter: (s) => Boolean(s.showInJumat) && isEligible(s),
+        });
+        const enabledSlides = playlist.map(({ slide, ownerGroup }) => ({
+            ...slide,
+            duration: slide.duration || 15,
+            _ownerGroup: ownerGroup,
+        }));
+
+        return enabledSlides.length > 0
+            ? enabledSlides
+            : [{ type: 'jumat_petugas', duration: 15, _ownerGroup: hudGroup }];
+    }, [settings.slides.slides, settings.slides.maxVideoResolution, effectiveJumatDate, effectivePetugasDate, jumat.keuangan.source, settings.onlineFinance?.enabled, hudGroups, hudGroup]);
 
     // Determine the appropriate background (Image)
     const background = useMemo<FullscreenBackground>(() => {
@@ -255,8 +257,6 @@ const WaktuJumatContent = ({
                 return <InfaqQrSlide />;
             case 'qr_finance':
                 return <FinanceQrSlide />;
-            case 'qr_jumat':
-                return <JumatQrSlide date={effectiveJumatDate || undefined} />;
             case 'analog_clock':
                 return <BigAnalogClock />;
             case 'welcome':
