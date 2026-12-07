@@ -66,8 +66,24 @@ describe('SlideshowGroupManager (2 Sub-Group Tampilan in Library + Surface-Filte
         };
     });
 
-    it('filters State Slideshow group caller so Layar Utama only calls Area groups and Fullscreen only calls Fullscreen groups', () => {
+    it('renders 3 ordered sub-tabs and filters State Slideshow group caller so Layar Utama only calls Area groups and Fullscreen only calls Fullscreen groups', () => {
         const { rerender } = render(<SlideshowGroupManager />);
+
+        // Urutan 3 sub-tab: 1. Library Slide -> 2. Group Slide + Konten HUD -> 3. State Slideshow
+        const tabButtons = screen.getAllByRole('button').filter((b) =>
+            /^(1\. Library Slide|2\. Group Slide \+ Konten HUD|3\. State Slideshow)/i.test(b.textContent || '')
+        );
+        expect(tabButtons.map((b) => b.textContent)).toEqual([
+            expect.stringMatching(/^1\. Library Slide/i),
+            expect.stringMatching(/^2\. Group Slide \+ Konten HUD/i),
+            expect.stringMatching(/^3\. State Slideshow/i),
+        ]);
+
+        // Tab 1 aktif secara default -> menampilkan SlideSettingsForm
+        expect(screen.getByTestId('slide-settings-form-mock')).toBeInTheDocument();
+
+        // Buka Tab 3: State Slideshow
+        fireEvent.click(screen.getByRole('button', { name: /3\. State Slideshow/i }));
 
         // Default: Standby -> 1. Layar Utama (Area Slide)
         expect(screen.getByText('1. Layar Utama (Area Slide)')).toBeInTheDocument();
@@ -100,11 +116,10 @@ describe('SlideshowGroupManager (2 Sub-Group Tampilan in Library + Surface-Filte
         expect(mockSettings.slideshowGroups?.find((g) => g.id === 'grp_jumat')?.targetStates).toContain('waktu_jumat');
     });
 
-    it('divides Library Group Slideshow & Konten HUD into 1. Layar Utama (Area Slide) and 2. Fullscreen sub-groups', () => {
+    it('divides Group Slide + Konten HUD into 1. Layar Utama (Area Slide) and 2. Fullscreen sub-groups', () => {
         render(<SlideshowGroupManager />);
 
-        fireEvent.click(screen.getByRole('button', { name: /Library Slideshow/i }));
-        fireEvent.click(screen.getByRole('button', { name: /Group Slideshow & Konten HUD/i }));
+        fireEvent.click(screen.getByRole('button', { name: /2\. Group Slide \+ Konten HUD/i }));
 
         expect(screen.getByTestId('library-group-manager')).toBeInTheDocument();
 
@@ -194,6 +209,7 @@ describe('SlideshowGroupManager (2 Sub-Group Tampilan in Library + Surface-Filte
         expect(defaultArea?.slideIds).toEqual(['s_a1', 's_a2']);
 
         const { rerender } = render(<SlideshowGroupManager />);
+        fireEvent.click(screen.getByRole('button', { name: /3\. State Slideshow/i }));
         const selector = screen.getByTestId('state-group-selector');
         const defaultBtn = Array.from(selector.querySelectorAll('button')).find((b) =>
             b.textContent?.includes('Default (Semua Group)')

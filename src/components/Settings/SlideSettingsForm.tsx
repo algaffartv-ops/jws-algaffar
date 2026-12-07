@@ -91,9 +91,14 @@ const SlideSettingsForm = () => {
     const { showToast } = useToast();
     const [settings, setSettings] = useState<SlideSettings>(globalSettings.slides || DEFAULT_SLIDE_SETTINGS);
     const [isSaving, setIsSaving] = useState(false);
+    const [categoryFilter, setCategoryFilter] = useState<'all' | 'system' | 'custom'>('all');
+    const [customTypeFilter, setCustomTypeFilter] = useState<'all' | 'text' | 'image' | 'video'>('all');
     // Track originalId -> currentId so renamed slide IDs propagate cleanly to slideshowGroups on save
     const [originalIdByCurrent, setOriginalIdByCurrent] = useState<Record<string, string>>({});
     const [lastRenamedId, setLastRenamedId] = useState<string | null>(null);
+
+    const isCustomSlide = (slide: Slide) =>
+        slide.type === 'text' || slide.type === 'image' || slide.type === 'video';
 
     useEffect(() => {
         setSettings(globalSettings.slides || DEFAULT_SLIDE_SETTINGS);
@@ -158,6 +163,16 @@ const SlideSettingsForm = () => {
             ...prev,
             slides: [...prev.slides, newSlide],
         }));
+
+        const isNewCustom = type === 'text' || type === 'image' || type === 'video';
+        if (isNewCustom && categoryFilter === 'system') {
+            setCategoryFilter('custom');
+            setCustomTypeFilter(type);
+        } else if (isNewCustom && categoryFilter === 'custom' && customTypeFilter !== 'all' && customTypeFilter !== type) {
+            setCustomTypeFilter(type);
+        } else if (!isNewCustom && categoryFilter === 'custom') {
+            setCategoryFilter('system');
+        }
     };
 
     const updateSlide = (index: number, slide: Slide) => {
@@ -194,6 +209,24 @@ const SlideSettingsForm = () => {
             return { ...prev, slides };
         });
     };
+
+    const systemSlideCount = settings.slides.filter((s) => !isCustomSlide(s)).length;
+    const customSlides = settings.slides.filter(isCustomSlide);
+    const customTextCount = customSlides.filter((s) => s.type === 'text').length;
+    const customImageCount = customSlides.filter((s) => s.type === 'image').length;
+    const customVideoCount = customSlides.filter((s) => s.type === 'video').length;
+
+    const filteredSlideEntries = settings.slides
+        .map((slide, index) => ({ slide, index }))
+        .filter(({ slide }) => {
+            if (categoryFilter === 'system') return !isCustomSlide(slide);
+            if (categoryFilter === 'custom') {
+                if (!isCustomSlide(slide)) return false;
+                if (customTypeFilter === 'all') return true;
+                return slide.type === customTypeFilter;
+            }
+            return true;
+        });
 
     return (
         <div className="space-y-6">
@@ -306,14 +339,83 @@ const SlideSettingsForm = () => {
                     </div>
                 </div>
 
+                {/* Filter Library Slide: All | System | Custom (Text, Image & Video) */}
+                <div className="p-4 rounded-2xl bg-[var(--color-bg-secondary)] border border-[var(--color-border)] space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-black uppercase tracking-wider text-[var(--color-text-secondary)]">
+                            Filter Slide
+                        </span>
+                        <div className="flex flex-wrap gap-2">
+                            {(
+                                [
+                                    { id: 'all', label: `All (${settings.slides.length})` },
+                                    { id: 'system', label: `System (${systemSlideCount})` },
+                                    { id: 'custom', label: `Custom (${customSlides.length})` },
+                                ] as const
+                            ).map((opt) => (
+                                <button
+                                    key={opt.id}
+                                    type="button"
+                                    data-active={categoryFilter === opt.id ? 'true' : undefined}
+                                    onClick={() => {
+                                        setCategoryFilter(opt.id);
+                                        if (opt.id !== 'custom') setCustomTypeFilter('all');
+                                    }}
+                                    className={`px-3.5 py-1.5 rounded-xl text-xs font-black border transition-all ${
+                                        categoryFilter === opt.id
+                                            ? 'bg-[var(--color-accent)] text-[var(--color-accent-content)] border-[var(--color-accent)] shadow'
+                                            : 'bg-[var(--color-bg-primary)] text-[var(--color-text-secondary)] border-[var(--color-border)] hover:text-[var(--color-text-primary)]'
+                                    }`}
+                                >
+                                    {opt.label}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    {categoryFilter === 'custom' && (
+                        <div className="flex flex-wrap items-center gap-2 pt-2.5 border-t border-[var(--color-border)]/60">
+                            <span className="text-[11px] font-bold text-[var(--color-text-secondary)] mr-1">
+                                Tipe Custom:
+                            </span>
+                            {(
+                                [
+                                    { id: 'all', label: `Semua (${customSlides.length})` },
+                                    { id: 'text', label: `Text (${customTextCount})` },
+                                    { id: 'image', label: `Image (${customImageCount})` },
+                                    { id: 'video', label: `Video (${customVideoCount})` },
+                                ] as const
+                            ).map((sub) => (
+                                <button
+                                    key={sub.id}
+                                    type="button"
+                                    data-active={customTypeFilter === sub.id ? 'true' : undefined}
+                                    onClick={() => setCustomTypeFilter(sub.id)}
+                                    className={`px-3 py-1 rounded-lg text-[11px] font-bold border transition-all ${
+                                        customTypeFilter === sub.id
+                                            ? 'bg-[var(--color-accent)]/20 border-[var(--color-accent)] text-[var(--color-text-primary)]'
+                                            : 'bg-[var(--color-bg-primary)] border-[var(--color-border)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
+                                    }`}
+                                >
+                                    {sub.label}
+                                </button>
+                            ))}
+                        </div>
+                    )}
+                </div>
+
                 {settings.slides.length === 0 ? (
                     <div className="text-center py-16 bg-[var(--color-bg-secondary)]/30 rounded-3xl border-2 border-dashed border-[var(--color-border)] text-[var(--color-text-secondary)]">
                         <ImageIcon className="w-12 h-12 mx-auto mb-4 opacity-20" />
                         <p className="font-medium">Belum ada slide. Tambahkan slide di atas!</p>
                     </div>
+                ) : filteredSlideEntries.length === 0 ? (
+                    <div className="text-center py-12 bg-[var(--color-bg-secondary)]/30 rounded-3xl border-2 border-dashed border-[var(--color-border)] text-[var(--color-text-secondary)]">
+                        <p className="text-sm font-medium">Tidak ada slide pada filter ini.</p>
+                    </div>
                 ) : (
                     <div className="space-y-3">
-                        {settings.slides.map((slide, index) => (
+                        {filteredSlideEntries.map(({ slide, index }) => (
                             <SlideEditorCard
                                 key={slide.id}
                                 slide={slide}

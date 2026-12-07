@@ -48,16 +48,34 @@ const StateCountdownCard: React.FC<StateCountdownCardProps> = memo(({
         <div
             data-testid="state-countdown-card"
             data-countdown-variant={variant}
-            className={`w-fit min-w-[270px] flex items-center gap-5 px-7 py-4 rounded-3xl bg-slate-950/85 backdrop-blur-xl border-2 border-[var(--color-accent)]/45 shadow-[0_16px_48px_rgba(0,0,0,0.55)] animate-roll-in ${className}`.trim()}
+            style={{
+                background:
+                    'linear-gradient(135deg, color-mix(in srgb, var(--color-bg-secondary, #1e293b) 72%, var(--color-accent, #3b82f6) 28%) 0%, color-mix(in srgb, var(--color-bg-primary, #0f172a) 82%, var(--color-accent, #3b82f6) 18%) 100%)',
+                boxShadow: '0 16px 48px var(--color-accent-shadow, rgba(0, 0, 0, 0.55))',
+            }}
+            className={`w-fit min-w-[270px] flex items-center gap-5 px-7 py-4 rounded-3xl backdrop-blur-xl border-2 border-[var(--color-accent)]/45 animate-roll-in ${className}`.trim()}
         >
-            <div className="p-3.5 rounded-2xl bg-[var(--color-accent)]/15 border border-[var(--color-accent)]/30 text-[var(--color-accent)] shrink-0">
+            <div
+                className="p-3.5 rounded-2xl border shrink-0"
+                style={{
+                    backgroundColor: 'color-mix(in srgb, var(--color-accent, #3b82f6) 18%, transparent)',
+                    borderColor: 'color-mix(in srgb, var(--color-accent, #3b82f6) 35%, transparent)',
+                    color: 'var(--color-accent, #3b82f6)',
+                }}
+            >
                 <Icon className="w-8 h-8" />
             </div>
             <div className="flex flex-col min-w-0">
-                <span className="text-[11px] text-white/65 font-extrabold uppercase tracking-[0.25em] leading-none mb-1.5 whitespace-nowrap">
+                <span
+                    className="text-[11px] font-extrabold uppercase tracking-[0.25em] leading-none mb-1.5 whitespace-nowrap"
+                    style={{ color: 'var(--color-text-secondary, rgba(255, 255, 255, 0.72))' }}
+                >
                     {resolvedLabel}
                 </span>
-                <span className="text-white font-black font-mono text-5xl leading-none tracking-tight tabular-nums drop-shadow-lg whitespace-nowrap">
+                <span
+                    className="font-black font-mono text-5xl leading-none tracking-tight tabular-nums drop-shadow-lg whitespace-nowrap"
+                    style={{ color: 'var(--color-text-primary, #ffffff)' }}
+                >
                     {formattedTime}
                 </span>
             </div>

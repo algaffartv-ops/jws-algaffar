@@ -211,7 +211,7 @@ const TartilTarhimFullscreen = ({ variant }: TartilTarhimFullscreenProps) => {
             )}
 
             {/* ─── Visual Effects (preserved from original) ─── */}
-            <FloatingParticles color={isTartil ? 'var(--color-accent)' : 'rgb(251, 191, 36)'} />
+            <FloatingParticles color="var(--color-accent)" />
             {!isTartil && <GlowingOrb />}
             <div className="absolute inset-0 animate-vignette-pulse pointer-events-none" />
             <div className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/90 via-black/50 to-transparent pointer-events-none" />
@@ -266,19 +266,27 @@ const TartilTarhimFullscreen = ({ variant }: TartilTarhimFullscreenProps) => {
                         animate={{ opacity: 1, x: 0 }}
                         transition={{ delay: 0.6, duration: 0.6 }}
                     >
-                        <div className={`
-                            inline-flex items-center gap-8 
-                            bg-black/60 backdrop-blur-md border 
-                            ${isTartil ? 'border-white/10' : 'border-amber-500/20'}
-                            px-8 py-4 rounded-2xl shadow-2xl
-                            animate-border-shimmer
-                        `} style={!isTartil ? { '--glow-color': '251, 191, 36' } as React.CSSProperties : undefined}>
+                        <div
+                            className="inline-flex items-center gap-8 backdrop-blur-md border px-8 py-4 rounded-2xl shadow-2xl animate-border-shimmer"
+                            style={{
+                                background:
+                                    'linear-gradient(135deg, color-mix(in srgb, var(--color-bg-secondary, #1e293b) 74%, var(--color-accent, #3b82f6) 26%) 0%, color-mix(in srgb, var(--color-bg-primary, #0f172a) 84%, var(--color-accent, #3b82f6) 16%) 100%)',
+                                borderColor: 'color-mix(in srgb, var(--color-accent, #3b82f6) 45%, transparent)',
+                                boxShadow: '0 16px 48px var(--color-accent-shadow, rgba(0, 0, 0, 0.55))',
+                            }}
+                        >
                             <AudioVisualizer />
                             <div>
-                                <p className="text-white font-black text-4xl tracking-wide font-poppins drop-shadow-lg">
+                                <p
+                                    className="font-black text-4xl tracking-wide font-poppins drop-shadow-lg"
+                                    style={{ color: 'var(--color-text-primary, #ffffff)' }}
+                                >
                                     {title}
                                 </p>
-                                <p className={`text-lg font-bold uppercase tracking-widest mt-0.5 ${isTartil ? 'text-white/70' : 'text-amber-200/70'}`}>
+                                <p
+                                    className="text-lg font-bold uppercase tracking-widest mt-0.5"
+                                    style={{ color: 'var(--color-accent, #fbbf24)' }}
+                                >
                                     Menuju {prayerLabel}
                                 </p>
                             </div>

@@ -65,12 +65,12 @@ export const FlipDigitCard: React.FC<FlipDigitCardProps> = memo(({
 
     const rimClass = isWarning
         ? 'border-red-500/65 shadow-[0_24px_64px_rgba(220,38,38,0.38)]'
-        : 'border-white/15 shadow-[0_28px_68px_rgba(0,0,0,0.78)]';
+        : 'border-[var(--color-accent)]/45 shadow-[0_28px_68px_var(--color-accent-shadow,rgba(0,0,0,0.78))]';
 
-    const digitColorClass = isWarning ? 'text-red-50' : 'text-white';
+    const digitColorClass = isWarning ? 'text-red-50' : 'text-[var(--color-text-primary,#ffffff)]';
     const textShadowStyle = isWarning
         ? '0 0 34px rgba(239, 68, 68, 0.55), 0 8px 22px rgba(0, 0, 0, 0.85)'
-        : `0 0 32px ${glowColor}, 0 8px 22px rgba(0, 0, 0, 0.85)`;
+        : `0 0 32px var(--color-accent-shadow, ${glowColor}), 0 8px 22px rgba(0, 0, 0, 0.85)`;
 
     const renderDigitFace = (value: string) => (
         <span
@@ -88,11 +88,16 @@ export const FlipDigitCard: React.FC<FlipDigitCardProps> = memo(({
 
     const renderHalf = (value: string, half: 'top' | 'bottom') => (
         <div
-            className={`relative w-full h-full overflow-hidden ${
-                half === 'top'
-                    ? 'bg-gradient-to-b from-[#1e293b] to-[#111a2e]'
-                    : 'bg-gradient-to-b from-[#0d1424] to-[#172236]'
-            }`}
+            className="relative w-full h-full overflow-hidden"
+            style={{
+                background: isWarning
+                    ? (half === 'top'
+                        ? 'linear-gradient(to bottom, #2c1218, #190a0e)'
+                        : 'linear-gradient(to bottom, #14080b, #261015)')
+                    : (half === 'top'
+                        ? 'linear-gradient(to bottom, color-mix(in srgb, var(--color-bg-secondary, #1e293b) 76%, var(--color-accent, #3b82f6) 24%), color-mix(in srgb, var(--color-bg-primary, #0f172a) 88%, var(--color-accent, #3b82f6) 12%))'
+                        : 'linear-gradient(to bottom, color-mix(in srgb, var(--color-bg-primary, #0f172a) 88%, var(--color-accent, #3b82f6) 12%), color-mix(in srgb, var(--color-bg-secondary, #1e293b) 76%, var(--color-accent, #3b82f6) 24%))'),
+            }}
         >
             <div
                 className={`absolute left-0 right-0 h-[200%] flex items-center justify-center ${
@@ -109,8 +114,13 @@ export const FlipDigitCard: React.FC<FlipDigitCardProps> = memo(({
             aria-hidden="true"
             data-testid="flip-digit-card"
             data-digit={current}
-            style={{ perspective: '1200px' }}
-            className={`relative w-[17.55rem] h-[23.4rem] md:w-[21.45rem] md:h-[27.95rem] rounded-[2.6rem] border-2 bg-[#0a0f1c] overflow-hidden select-none transition-colors duration-500 ${rimClass}`}
+            style={{
+                perspective: '1200px',
+                backgroundColor: isWarning ? '#14080b' : 'var(--color-bg-primary, #0a0f1c)',
+                borderColor: isWarning ? undefined : 'color-mix(in srgb, var(--color-accent, #3b82f6) 45%, transparent)',
+                boxShadow: isWarning ? undefined : '0 28px 68px var(--color-accent-shadow, rgba(0, 0, 0, 0.78))',
+            }}
+            className={`relative w-[17.55rem] h-[23.4rem] md:w-[21.45rem] md:h-[27.95rem] rounded-[2.6rem] border-2 overflow-hidden select-none transition-colors duration-500 ${rimClass}`}
         >
             <div
                 className="relative w-full h-full rounded-[2.4rem] overflow-hidden"
@@ -181,11 +191,11 @@ export const FlipDigitCard: React.FC<FlipDigitCardProps> = memo(({
                 />
                 <div
                     aria-hidden="true"
-                    className="absolute left-1.5 top-1/2 -translate-y-1/2 w-2.5 h-6 rounded-sm bg-slate-950/95 border border-white/10 pointer-events-none z-30"
+                    className="absolute left-1.5 top-1/2 -translate-y-1/2 w-2.5 h-6 rounded-sm bg-[var(--color-bg-primary,#020617)] border border-[var(--color-accent)]/30 pointer-events-none z-30"
                 />
                 <div
                     aria-hidden="true"
-                    className="absolute right-1.5 top-1/2 -translate-y-1/2 w-2.5 h-6 rounded-sm bg-slate-950/95 border border-white/10 pointer-events-none z-30"
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 w-2.5 h-6 rounded-sm bg-[var(--color-bg-primary,#020617)] border border-[var(--color-accent)]/30 pointer-events-none z-30"
                 />
             </div>
         </div>
@@ -217,7 +227,7 @@ const FlipCountdown: React.FC<FlipCountdownProps> = memo(({
 
     const dotColorClass = isWarning
         ? 'bg-red-400 shadow-[0_0_24px_rgba(239,68,68,0.9)]'
-        : 'bg-white/90 shadow-[0_0_20px_rgba(255,255,255,0.5)]';
+        : 'bg-[var(--color-accent,#ffffff)] shadow-[0_0_20px_var(--color-accent-shadow,rgba(255,255,255,0.5))]';
 
     const renderColon = () => (
         <motion.div

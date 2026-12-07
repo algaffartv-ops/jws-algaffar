@@ -63,5 +63,9 @@ describe('DebugMenu', () => {
         expect(panel.className).toContain('h-[90vh]');
         expect(jumatBtn.className).toContain('overflow-hidden');
         expect(jumatBtn.className).toContain('min-w-0');
+
+        // Tombol menunggu_iqomah & pelaksanaan_sholat tersedia di grup Panggilan Sholat
+        expect(screen.getByRole('button', { name: /menunggu_iqomah/i })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /pelaksanaan_sholat/i })).toBeInTheDocument();
     });
 });

@@ -139,7 +139,15 @@ const DoaAdzanContent: React.FC<DoaAdzanContentProps> = ({ countdown, formatCoun
             )}
 
             {/* Bottom-Left Status Indicator */}
-            <div className="absolute bottom-8 left-8 z-20 flex items-center gap-2.5 px-5 py-3 rounded-2xl bg-slate-950/75 backdrop-blur-md border border-white/10 text-white/75 text-xs md:text-sm tracking-wider uppercase font-semibold pointer-events-none">
+            <div
+                className="absolute bottom-8 left-8 z-20 flex items-center gap-2.5 px-5 py-3 rounded-2xl backdrop-blur-md border text-xs md:text-sm tracking-wider uppercase font-semibold pointer-events-none"
+                style={{
+                    background:
+                        'linear-gradient(135deg, color-mix(in srgb, var(--color-bg-secondary, #1e293b) 74%, var(--color-accent, #3b82f6) 26%) 0%, color-mix(in srgb, var(--color-bg-primary, #0f172a) 84%, var(--color-accent, #3b82f6) 16%) 100%)',
+                    borderColor: 'color-mix(in srgb, var(--color-accent, #3b82f6) 40%, transparent)',
+                    color: 'var(--color-text-secondary, rgba(255, 255, 255, 0.78))',
+                }}
+            >
                 <span className="w-2.5 h-2.5 rounded-full bg-[var(--color-accent)] animate-ping" />
                 <span>Menuju Waktu Menunggu Iqomah</span>
             </div>

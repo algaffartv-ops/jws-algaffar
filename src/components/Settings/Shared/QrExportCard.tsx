@@ -56,17 +56,17 @@ export const QrExportCard: React.FC<QrExportCardProps> = ({
 
     return (
         <div
-            className={`flex flex-col sm:flex-row items-center gap-6 p-5 bg-[var(--color-bg-primary)] rounded-2xl border border-[var(--color-border)] ${className}`}
+            className={`flex flex-col sm:flex-row items-center gap-6 p-5 bg-[var(--color-bg-primary)] rounded-2xl border border-[var(--color-border)] overflow-hidden ${className}`}
         >
             <div className="bg-white p-3 rounded-2xl shadow-lg shrink-0">
                 <QRCode id={elementId} value={value || 'https://masjid.id'} size={size} level="H" />
             </div>
 
-            <div className="flex-1 space-y-3 text-center sm:text-left min-w-0">
-                <div>
-                    <h4 className="font-bold text-[var(--color-text-primary)]">{title}</h4>
+            <div className="flex-1 w-full space-y-3 text-center sm:text-left min-w-0">
+                <div className="w-full min-w-0">
+                    <h4 className="font-bold text-[var(--color-text-primary)] break-words [overflow-wrap:anywhere]">{title}</h4>
                     {description && (
-                        <p className="text-xs text-[var(--color-text-secondary)] mt-1 leading-relaxed">
+                        <p className="text-xs text-[var(--color-text-secondary)] mt-1 leading-relaxed break-words [overflow-wrap:anywhere]">
                             {description}
                         </p>
                     )}

@@ -64,7 +64,7 @@ export const NextPrayerCard: React.FC<NextPrayerCardProps> = memo(
 
                     {/* Countdown Timer */}
                     <div className="relative z-10 flex flex-col items-center mt-4">
-                        <div className="text-7xl lg:text-8xl font-black font-poppins tracking-tighter text-white tabular-nums leading-none drop-shadow-2xl font-mono-numbers">
+                        <div className="text-7xl lg:text-8xl font-black font-poppins tracking-tighter text-[var(--color-text-primary,#ffffff)] tabular-nums leading-none drop-shadow-2xl font-mono-numbers">
                             {countdown || '--:--:--'}
                         </div>
                     </div>
@@ -78,7 +78,7 @@ export const NextPrayerCard: React.FC<NextPrayerCardProps> = memo(
             return (
                 <div className="flex flex-col items-end">
                     <div className="flex items-baseline gap-6">
-                        <p className="text-fluid-xl font-bold uppercase tracking-[0.3em] text-white/50 leading-none">
+                        <p className="text-fluid-xl font-bold uppercase tracking-[0.3em] text-[var(--color-text-secondary,rgba(255,255,255,0.6))] leading-none">
                             Menuju
                         </p>
                         <span className="text-fluid-3xl font-black text-[var(--color-accent)] uppercase tracking-wider drop-shadow-lg leading-none">
@@ -86,7 +86,7 @@ export const NextPrayerCard: React.FC<NextPrayerCardProps> = memo(
                         </span>
                     </div>
                     <div
-                        className="text-9xl font-black tabular-nums text-white tracking-tighter drop-shadow-2xl leading-none mt-2"
+                        className="text-9xl font-black tabular-nums text-[var(--color-text-primary,#ffffff)] tracking-tighter drop-shadow-2xl leading-none mt-2"
                         style={{ fontSize: 'calc(var(--fs-5xl) * 1.5)' }}
                     >
                         {countdown || '--:--:--'}
@@ -97,26 +97,33 @@ export const NextPrayerCard: React.FC<NextPrayerCardProps> = memo(
 
         if (variant === 'floating') {
             return (
-                <div className="bg-black/85 backdrop-blur-md border-2 border-white/20 rounded-3xl px-10 py-7 shadow-2xl flex items-center gap-10 animate-border-shimmer">
+                <div
+                    style={{
+                        background:
+                            'linear-gradient(135deg, color-mix(in srgb, var(--color-bg-secondary, #1e293b) 74%, var(--color-accent, #3b82f6) 26%) 0%, color-mix(in srgb, var(--color-bg-primary, #0f172a) 84%, var(--color-accent, #3b82f6) 16%) 100%)',
+                        boxShadow: '0 16px 48px var(--color-accent-shadow, rgba(0, 0, 0, 0.55))',
+                    }}
+                    className="backdrop-blur-md border-2 border-[var(--color-accent)]/45 rounded-3xl px-10 py-7 flex items-center gap-10 animate-border-shimmer"
+                >
                     <div className="flex flex-col items-center">
-                        <span className="text-[20px] font-bold uppercase tracking-[0.25em] text-white/60 leading-none mb-2">
+                        <span className="text-[20px] font-bold uppercase tracking-[0.25em] text-[var(--color-text-secondary,rgba(255,255,255,0.6))] leading-none mb-2">
                             Menuju
                         </span>
                         <span className="text-4xl font-black uppercase tracking-wider text-[var(--color-accent)] drop-shadow-md leading-tight">
                             {prayerLabel}
                         </span>
-                        <span className="text-4xl font-semibold text-white/60 tracking-wider mt-1.5 items-center">
+                        <span className="text-4xl font-semibold text-[var(--color-text-secondary,rgba(255,255,255,0.6))] tracking-wider mt-1.5 items-center">
                             {prayerTimeFormatted}
                         </span>
                     </div>
 
-                    <div className="h-20 w-[2px] bg-white/20" />
+                    <div className="h-20 w-[2px] bg-[var(--color-border,rgba(255,255,255,0.2))]" />
 
                     <div className="flex flex-col items-center">
-                        <span className="text-[18px] font-bold uppercase tracking-widest text-white/50 leading-none mb-2">
+                        <span className="text-[18px] font-bold uppercase tracking-widest text-[var(--color-text-secondary,rgba(255,255,255,0.5))] leading-none mb-2">
                             Hitung Mundur
                         </span>
-                        <span className="text-6xl font-black font-mono text-white tabular-nums tracking-tight drop-shadow-lg leading-none">
+                        <span className="text-6xl font-black font-mono text-[var(--color-text-primary,#ffffff)] tabular-nums tracking-tight drop-shadow-lg leading-none">
                             {countdown || '--:--'}
                         </span>
                     </div>
@@ -128,7 +135,11 @@ export const NextPrayerCard: React.FC<NextPrayerCardProps> = memo(
         return (
             <div
                 data-testid="hud-next-prayer"
-                className={`relative bg-slate-950/90 backdrop-blur-xl border border-[var(--color-accent)]/40 rounded-3xl shadow-2xl flex flex-col items-center justify-center overflow-hidden ${
+                style={{
+                    background:
+                        'linear-gradient(135deg, color-mix(in srgb, var(--color-bg-secondary, #1e293b) 74%, var(--color-accent, #3b82f6) 26%) 0%, color-mix(in srgb, var(--color-bg-primary, #0f172a) 84%, var(--color-accent, #3b82f6) 16%) 100%)',
+                }}
+                className={`relative backdrop-blur-xl border border-[var(--color-accent)]/45 rounded-3xl shadow-2xl flex flex-col items-center justify-center overflow-hidden ${
                     isArea ? 'px-4 py-3 min-w-[200px]' : 'w-[420px] px-6 py-5'
                 }`}
             >
@@ -166,7 +177,7 @@ export const NextPrayerCard: React.FC<NextPrayerCardProps> = memo(
                     <div
                         className={`${
                             isArea ? 'text-3xl' : 'text-6xl'
-                        } font-black font-poppins tracking-tighter text-white tabular-nums leading-none drop-shadow-2xl font-mono-numbers whitespace-nowrap`}
+                        } font-black font-poppins tracking-tighter text-[var(--color-text-primary,#ffffff)] tabular-nums leading-none drop-shadow-2xl font-mono-numbers whitespace-nowrap`}
                     >
                         {countdown || '--:--:--'}
                     </div>

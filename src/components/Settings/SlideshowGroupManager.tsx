@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { FolderKanban, Layers, Library, Image as ImageIcon } from 'lucide-react';
+import { FolderKanban, Layers, Image as ImageIcon } from 'lucide-react';
 import { useAppState } from '../../contexts/AppStateContext';
 import {
     SlideshowGroup,
@@ -17,8 +17,7 @@ import { LibraryGroupManager } from './Slideshow/LibraryGroupManager';
 
 const SlideshowGroupManager = () => {
     const { settings, setSettings } = useAppState();
-    const [activeMode, setActiveMode] = useState<'states' | 'library'>('states');
-    const [librarySubTab, setLibrarySubTab] = useState<'slides' | 'groups'>('slides');
+    const [activeTab, setActiveTab] = useState<'library' | 'groups' | 'states'>('library');
     const [selectedUnifiedId, setSelectedUnifiedId] = useState<string>(UNIFIED_SLIDESHOW_STATES[0].id);
     const [activeSurface, setActiveSurface] = useState<'area' | 'fullscreen'>('area');
 
@@ -117,44 +116,56 @@ const SlideshowGroupManager = () => {
     };
 
     const handleOpenLibraryGroups = () => {
-        setActiveMode('library');
-        setLibrarySubTab('groups');
+        setActiveTab('groups');
     };
 
     return (
         <div className="space-y-6">
-            {/* Top Mode Switcher: State Slideshow (Call Group) vs Library Slideshow (Slides & Named Groups + HUD) */}
+            {/* Top 3 Sub-Tabs: 1. Library Slide | 2. Group Slide + Konten HUD | 3. State Slideshow */}
             <div className="flex flex-wrap items-center justify-between gap-3 p-2 rounded-2xl bg-[var(--color-bg-secondary)] border border-[var(--color-border)]">
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                     <button
                         type="button"
-                        data-active={activeMode === 'states' ? 'true' : undefined}
-                        onClick={() => setActiveMode('states')}
+                        data-active={activeTab === 'library' ? 'true' : undefined}
+                        onClick={() => setActiveTab('library')}
                         className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black transition-all ${
-                            activeMode === 'states'
+                            activeTab === 'library'
+                                ? 'bg-[var(--color-accent)] text-[var(--color-accent-content)] shadow'
+                                : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
+                        }`}
+                    >
+                        <ImageIcon className="w-4 h-4" />
+                        1. Library Slide ({librarySlides.length})
+                    </button>
+                    <button
+                        type="button"
+                        data-active={activeTab === 'groups' ? 'true' : undefined}
+                        onClick={() => setActiveTab('groups')}
+                        className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black transition-all ${
+                            activeTab === 'groups'
+                                ? 'bg-[var(--color-accent)] text-[var(--color-accent-content)] shadow'
+                                : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
+                        }`}
+                    >
+                        <FolderKanban className="w-4 h-4" />
+                        2. Group Slide + Konten HUD ({groups.length})
+                    </button>
+                    <button
+                        type="button"
+                        data-active={activeTab === 'states' ? 'true' : undefined}
+                        onClick={() => setActiveTab('states')}
+                        className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black transition-all ${
+                            activeTab === 'states'
                                 ? 'bg-[var(--color-accent)] text-[var(--color-accent-content)] shadow'
                                 : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
                         }`}
                     >
                         <Layers className="w-4 h-4" />
-                        State Slideshow ({UNIFIED_SLIDESHOW_STATES.length} State)
-                    </button>
-                    <button
-                        type="button"
-                        data-active={activeMode === 'library' ? 'true' : undefined}
-                        onClick={() => setActiveMode('library')}
-                        className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black transition-all ${
-                            activeMode === 'library'
-                                ? 'bg-[var(--color-accent)] text-[var(--color-accent-content)] shadow'
-                                : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
-                        }`}
-                    >
-                        <Library className="w-4 h-4" />
-                        Library Slideshow ({librarySlides.length} Slide • {groups.length} Group)
+                        3. State Slideshow ({UNIFIED_SLIDESHOW_STATES.length} State)
                     </button>
                 </div>
 
-                {activeMode === 'states' && currentGroups.length > 0 && (
+                {activeTab === 'states' && currentGroups.length > 0 && (
                     <button
                         type="button"
                         onClick={handleSelectDefaultForState}
@@ -165,49 +176,15 @@ const SlideshowGroupManager = () => {
                 )}
             </div>
 
-            {activeMode === 'library' ? (
-                <div className="space-y-5">
-                    {/* Sub-tab Library: Daftar Slide vs Group Slideshow & Konten HUD */}
-                    <div className="flex flex-wrap gap-2">
-                        <button
-                            type="button"
-                            data-active={librarySubTab === 'slides' ? 'true' : undefined}
-                            onClick={() => setLibrarySubTab('slides')}
-                            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black border transition-all ${
-                                librarySubTab === 'slides'
-                                    ? 'bg-[var(--color-accent)]/15 border-[var(--color-accent)] text-[var(--color-text-primary)]'
-                                    : 'bg-[var(--color-bg-secondary)] border-[var(--color-border)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
-                            }`}
-                        >
-                            <ImageIcon className="w-4 h-4 text-[var(--color-accent)]" />
-                            Daftar Slide ({librarySlides.length})
-                        </button>
-                        <button
-                            type="button"
-                            data-active={librarySubTab === 'groups' ? 'true' : undefined}
-                            onClick={() => setLibrarySubTab('groups')}
-                            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black border transition-all ${
-                                librarySubTab === 'groups'
-                                    ? 'bg-[var(--color-accent)]/15 border-[var(--color-accent)] text-[var(--color-text-primary)]'
-                                    : 'bg-[var(--color-bg-secondary)] border-[var(--color-border)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
-                            }`}
-                        >
-                            <FolderKanban className="w-4 h-4 text-[var(--color-accent)]" />
-                            Group Slideshow &amp; Konten HUD ({groups.length})
-                        </button>
-                    </div>
-
-                    {librarySubTab === 'slides' ? (
-                        <SlideSettingsForm />
-                    ) : (
-                        <LibraryGroupManager
-                            groups={groups}
-                            librarySlides={librarySlides}
-                            overlayItems={overlayItems}
-                            onUpdateGroups={handleUpdateLibraryGroups}
-                        />
-                    )}
-                </div>
+            {activeTab === 'library' ? (
+                <SlideSettingsForm />
+            ) : activeTab === 'groups' ? (
+                <LibraryGroupManager
+                    groups={groups}
+                    librarySlides={librarySlides}
+                    overlayItems={overlayItems}
+                    onUpdateGroups={handleUpdateLibraryGroups}
+                />
             ) : (
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
                     <StateListSidebar
