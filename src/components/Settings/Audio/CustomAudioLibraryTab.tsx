@@ -39,53 +39,53 @@ export const CustomAudioLibraryTab: React.FC<CustomAudioLibraryTabProps> = ({
     const uploadInputRef = useRef<HTMLInputElement | null>(null);
 
     return (
-        <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 space-y-8">
-            <div className="bg-[var(--color-bg-secondary)] rounded-[2.5rem] p-8 border border-[var(--color-border)] shadow-2xl h-full">
-                <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-8 mb-10">
-                    <div className="flex items-center gap-5">
-                        <div className="p-4 bg-indigo-500/20 rounded-[1.5rem] border border-indigo-500/10">
-                            <FileAudio className="w-8 h-8 text-indigo-400" />
+        <div className="space-y-6">
+            <div className="bg-[var(--color-bg-secondary)] rounded-xl p-6 border border-[var(--color-border)] shadow-sm">
+                <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 mb-6">
+                    <div className="flex items-center gap-3">
+                        <div className="p-2 bg-[var(--color-accent)]/20 rounded-lg">
+                            <FileAudio className="w-5 h-5 text-[var(--color-accent)]" />
                         </div>
                         <div>
-                            <h3 className="text-2xl font-black text-white tracking-tighter uppercase">Perpustakaan Audio</h3>
-                            <p className="text-white/30 text-xs font-bold uppercase tracking-widest">
-                                Manajemen aset MP3 pusat ({totalFilesCount} file)
+                            <h4 className="font-bold text-[var(--color-text-primary)]">Perpustakaan Audio</h4>
+                            <p className="text-xs text-[var(--color-text-secondary)]">
+                                Daftar file audio kustom ({totalFilesCount} file)
                             </p>
                         </div>
                     </div>
 
-                    <div className="flex flex-col md:flex-row items-stretch md:items-center gap-4 w-full xl:w-auto">
-                        <div className="relative flex-grow min-w-[300px]">
-                            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-white/20" />
+                    <div className="flex flex-wrap items-center gap-2.5 w-full xl:w-auto">
+                        <div className="relative flex-grow min-w-[220px]">
+                            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-secondary)]" />
                             <input
                                 type="text"
-                                placeholder="CARI FILE..."
+                                placeholder="Cari file audio..."
                                 value={searchQuery}
                                 onChange={(e) => onSearchChange(e.target.value)}
-                                className="w-full bg-white/5 border border-white/5 rounded-2xl pl-12 pr-4 py-4 text-xs font-black text-white outline-none focus:border-indigo-500/50 transition-all uppercase tracking-widest"
+                                className="w-full bg-[var(--color-bg-primary)] border border-[var(--color-border)] rounded-lg pl-10 pr-3 py-2 text-xs text-[var(--color-text-primary)] outline-none focus:border-[var(--color-accent)] transition-all"
                             />
                         </div>
                         <button
                             type="button"
                             onClick={onRefresh}
-                            className="p-4 bg-white/5 border border-white/5 hover:bg-white/10 text-white/60 hover:text-white rounded-2xl transition-all active:scale-95"
+                            className="p-2.5 bg-[var(--color-bg-primary)] border border-[var(--color-border)] hover:border-[var(--color-accent)]/50 text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] rounded-lg transition-all"
                             title="Refresh Library"
                         >
-                            <RefreshCw className="w-5 h-5" />
+                            <RefreshCw className="w-4 h-4" />
                         </button>
 
                         <button
                             type="button"
                             onClick={onOpenUsb}
                             disabled={uploading}
-                            className="flex items-center gap-3 px-6 py-4 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs rounded-2xl transition-all shadow-xl shadow-emerald-600/20 active:scale-95 translate-y-0 hover:-translate-y-1 cursor-pointer focus:ring-2 focus:ring-emerald-400 shrink-0"
-                            title="Pindai dan salin file audio dari Memori Internal TV atau Flashdisk USB"
+                            className="flex items-center gap-2 px-4 py-2 bg-[var(--color-bg-primary)] border border-[var(--color-border)] hover:border-[var(--color-accent)] text-[var(--color-text-primary)] font-semibold text-xs rounded-lg transition-all shrink-0"
+                            title="Pindai dan salin file audio dari USB"
                         >
-                            <Usb className="w-5 h-5" />
-                            PINDAI MEMORI TV / USB
+                            <Usb className="w-4 h-4 text-[var(--color-accent)]" />
+                            Pindai USB
                         </button>
 
-                        <div className="relative group/upload h-full">
+                        <div className="relative">
                             <input
                                 ref={uploadInputRef}
                                 type="file"
@@ -107,88 +107,84 @@ export const CustomAudioLibraryTab: React.FC<CustomAudioLibraryTabProps> = ({
                                 type="button"
                                 onClick={() => uploadInputRef.current?.click()}
                                 disabled={uploading}
-                                className="flex items-center gap-4 px-8 py-4 bg-gradient-to-r from-indigo-500 to-blue-600 text-white font-black text-xs rounded-2xl transition-all shadow-xl shadow-indigo-500/20 active:scale-95 translate-y-0 hover:-translate-y-1 cursor-pointer focus:ring-2 focus:ring-indigo-400 shrink-0"
+                                className="flex items-center gap-2 px-4 py-2 bg-[var(--color-accent)] hover:bg-[var(--color-accent-hover)] text-[var(--color-bg-secondary)] font-bold text-xs rounded-lg transition-all shadow-sm shrink-0"
                             >
-                                {uploading ? <RefreshCw className="w-5 h-5 animate-spin" /> : <Upload className="w-5 h-5" />}
-                                FILE MANAGER
+                                {uploading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+                                Unggah Audio
                             </button>
                         </div>
                     </div>
                 </div>
 
                 {uploading && (
-                    <div className="mb-10 p-8 bg-black/20 rounded-[2rem] border border-white/5 shadow-inner">
-                        <div className="flex justify-between text-[10px] font-black text-indigo-400 mb-3 uppercase italic tracking-widest">
-                            <span>PROSES TRANSFER ASSET...</span>
+                    <div className="mb-6 p-4 bg-[var(--color-bg-primary)] rounded-xl border border-[var(--color-border)]">
+                        <div className="flex justify-between text-xs font-bold text-[var(--color-accent)] mb-2">
+                            <span>Mengunggah file audio...</span>
                             <span>{uploadProgress}%</span>
                         </div>
-                        <div className="h-3 w-full bg-white/5 rounded-full overflow-hidden p-0.5 border border-white/5">
+                        <div className="h-2 w-full bg-[var(--color-bg-secondary)] rounded-full overflow-hidden">
                             <div
-                                className="h-full bg-gradient-to-r from-indigo-500 to-blue-500 transition-all duration-300 rounded-full shadow-[0_0_15px_rgba(99,102,241,0.5)]"
+                                className="h-full bg-[var(--color-accent)] transition-all duration-300 rounded-full"
                                 style={{ width: `${uploadProgress}%` }}
                             />
                         </div>
                     </div>
                 )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-4 gap-6 pr-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     {filteredFiles.length > 0 ? (
                         filteredFiles.map((file) => (
                             <div
                                 key={file.name}
-                                className="group/item bg-[var(--color-bg-primary)] border border-white/5 hover:border-indigo-500/40 rounded-[2rem] p-6 flex flex-col gap-6 transition-all duration-500 hover:shadow-3xl hover:shadow-indigo-500/5 hover:-translate-y-1"
+                                className="group/item bg-[var(--color-bg-primary)] border border-[var(--color-border)] hover:border-[var(--color-accent)]/50 rounded-xl p-4 flex flex-col gap-3 transition-all"
                             >
-                                <div className="flex justify-between items-start gap-4">
-                                    <div className="w-14 h-14 bg-indigo-500/10 rounded-2xl flex items-center justify-center shrink-0 group-hover/item:scale-110 transition-transform">
-                                        <Volume2 className="w-6 h-6 text-indigo-400" />
+                                <div className="flex justify-between items-start gap-3">
+                                    <div className="p-2.5 bg-[var(--color-accent)]/15 rounded-lg shrink-0">
+                                        <Volume2 className="w-5 h-5 text-[var(--color-accent)]" />
                                     </div>
                                     <div className="flex-1 min-w-0">
-                                        <p className="font-black text-sm text-white truncate uppercase tracking-tighter" title={file.name}>
+                                        <p className="font-bold text-sm text-[var(--color-text-primary)] truncate" title={file.name}>
                                             {file.name.replace(/_/g, ' ')}
                                         </p>
-                                        <div className="flex items-center gap-2 mt-1">
-                                            <div className="w-1.5 h-1.5 rounded-full bg-indigo-500/50" />
-                                            <p className="text-[10px] font-bold text-white/20 font-mono tracking-widest uppercase">
-                                                {file.duration}
-                                            </p>
-                                        </div>
+                                        <p className="text-xs text-[var(--color-text-secondary)] font-mono mt-0.5">
+                                            {file.duration}
+                                        </p>
                                     </div>
                                     <button
                                         type="button"
                                         onClick={() => onDeleteFile(file.name)}
-                                        className="p-3 rounded-2xl bg-rose-500/10 hover:bg-rose-500 text-rose-500 hover:text-white transition-all opacity-100 xl:opacity-0 xl:group-hover/item:opacity-100"
+                                        className="p-2 rounded-lg bg-rose-500/10 hover:bg-rose-500 text-rose-500 hover:text-white transition-all"
+                                        title="Hapus Audio"
                                     >
                                         <Trash2 className="w-4 h-4" />
                                     </button>
                                 </div>
-                                <div className="flex gap-3">
-                                    <button
-                                        type="button"
-                                        onClick={() => onTestPlay(file.name)}
-                                        className={`flex-1 py-4 rounded-xl flex items-center justify-center gap-3 text-[10px] font-black tracking-[0.1em] transition-all duration-500 ${
-                                            playingFile === file.name
-                                                ? 'bg-rose-500 text-white shadow-xl shadow-rose-500/40'
-                                                : 'bg-white/5 text-white/40 hover:text-white hover:bg-indigo-500/30'
-                                        }`}
-                                    >
-                                        {playingFile === file.name ? (
-                                            <Square className="w-4 h-4 fill-current" />
-                                        ) : (
-                                            <Play className="w-4 h-4 fill-current" />
-                                        )}
-                                        {playingFile === file.name ? 'STOP PREVIEW' : 'PRATINJAU AUDIO'}
-                                    </button>
-                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => onTestPlay(file.name)}
+                                    className={`w-full py-2 rounded-lg flex items-center justify-center gap-2 text-xs font-bold transition-all ${
+                                        playingFile === file.name
+                                            ? 'bg-rose-500 text-white'
+                                            : 'bg-[var(--color-bg-secondary)] border border-[var(--color-border)] text-[var(--color-text-primary)] hover:border-[var(--color-accent)]'
+                                    }`}
+                                >
+                                    {playingFile === file.name ? (
+                                        <Square className="w-3.5 h-3.5 fill-current" />
+                                    ) : (
+                                        <Play className="w-3.5 h-3.5 fill-current" />
+                                    )}
+                                    {playingFile === file.name ? 'Stop Preview' : 'Pratinjau Audio'}
+                                </button>
                             </div>
                         ))
                     ) : (
-                        <div className="col-span-full py-32 text-center bg-white/5 rounded-[3rem] border border-dashed border-white/10">
-                            <div className="w-24 h-24 bg-white/5 rounded-full flex items-center justify-center mx-auto mb-8">
-                                <FileAudio className="w-12 h-12 text-white/10" />
+                        <div className="col-span-full py-12 text-center bg-[var(--color-bg-primary)]/50 rounded-xl border border-dashed border-[var(--color-border)]">
+                            <div className="w-14 h-14 bg-[var(--color-bg-secondary)] rounded-full flex items-center justify-center mx-auto mb-3 border border-[var(--color-border)]">
+                                <FileAudio className="w-7 h-7 text-[var(--color-text-secondary)]" />
                             </div>
-                            <h4 className="text-2xl font-black text-white uppercase tracking-tighter">Library Masih Kosong</h4>
-                            <p className="text-white/20 text-xs mt-2 uppercase tracking-widest">
-                                Silahkan unggah koleksi audio masjid Anda
+                            <h4 className="text-sm font-bold text-[var(--color-text-primary)]">Library Audio Masih Kosong</h4>
+                            <p className="text-xs text-[var(--color-text-secondary)] mt-1">
+                                Klik <strong>Unggah Audio</strong> atau <strong>Pindai USB</strong> untuk menambahkan file MP3.
                             </p>
                         </div>
                     )}

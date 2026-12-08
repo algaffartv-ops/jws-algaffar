@@ -281,7 +281,7 @@ export const useJWSStateMachine = ({
         } else {
             setCountdownSync(0);
         }
-    }, [settings, currentPrayer, adzanFileDuration, setCountdownSync]);
+    }, [settings, currentPrayer, tarhimDuration, adzanFileDuration, setCountdownSync]);
 
     // Reset to standby and clear all persistence
     const resetToStandby = useCallback(() => {
@@ -378,6 +378,7 @@ export const useJWSStateMachine = ({
             stateEnteredAt: stateEnteredAtRef.current,
             tarhimDurationOverride: tarhimDuration,
             adzanFileDuration,
+            activeVideoId,
             completedIdulFitriSlotKey: completedIdulFitriSlotKeyRef.current,
             completedIdulAdhaSlotKey: completedIdulAdhaSlotKeyRef.current
         });
@@ -435,7 +436,15 @@ export const useJWSStateMachine = ({
         return () => clearInterval(timer);
     }, [currentState]);
 
-    // Beep Watcher (Reliable Trigger)
+    // Beep Watcher (Reliable Trigger with unmount/state cleanup)
+    const beepTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
+    useEffect(() => {
+        return () => {
+            beepTimersRef.current.forEach((id) => clearTimeout(id));
+            beepTimersRef.current.clear();
+        };
+    }, [currentState]);
+
     useEffect(() => {
         // Only beep for Tarhim and Iqomah countdowns
         const beepStates: AppState[] = ['tarhim', 'menunggu_iqomah'];
@@ -460,7 +469,7 @@ export const useJWSStateMachine = ({
         }
         
         // 2. Transition-Based Trigger
-        targets.forEach(async (target) => {
+        targets.forEach((target) => {
             // Check if countdown just crossed or entered the target range
             const isAtTarget = current <= target && current > target - 1.5;
             const wasAboveTarget = lastBeepCountdownRef.current > target;
@@ -469,11 +478,14 @@ export const useJWSStateMachine = ({
                 triggeredBeepsRef.current.add(target);
                 logger.info(`Beep Trigger: ${currentState} @ ${target}s`);
                 
-                // FIXED: Menambahkan delay 300ms dan await agar HDMI siap menerima stream audio
-                await new Promise(resolve => setTimeout(resolve, 300));
-                await invoke('play_beep').catch((err) => {
-                    logger.error('Failed to play beep', err instanceof Error ? err : new Error(String(err)));
-                });
+                // Delay 300ms agar HDMI siap menerima stream audio, dengan cleanup timer aman
+                const timerId = setTimeout(() => {
+                    beepTimersRef.current.delete(timerId);
+                    invoke('play_beep').catch((err) => {
+                        logger.error('Failed to play beep', err instanceof Error ? err : new Error(String(err)));
+                    });
+                }, 300);
+                beepTimersRef.current.add(timerId);
             }
         });
         

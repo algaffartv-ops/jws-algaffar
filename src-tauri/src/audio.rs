@@ -4,7 +4,7 @@ use std::io::BufReader;
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::thread;
 use std::time::Duration;
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 
 #[allow(dead_code)]
 pub enum AudioCmd {
@@ -219,9 +219,16 @@ fn audio_thread(rx: Receiver<AudioCmd>, app: AppHandle) {
     #[cfg(not(target_os = "linux"))]
     let pipewire_hdmi_sink: Option<String> = None;
 
-    // Always generate the beep WAV file on startup in cross-platform temp dir
-    let beep_wav_path = std::env::temp_dir()
-        .join("jws-beep.wav")
+    // Prefer persistent app_data_dir so OS `/tmp` cleaners never delete the WAV after weeks of uptime
+    let beep_wav_path = app
+        .path()
+        .app_data_dir()
+        .ok()
+        .and_then(|dir| {
+            std::fs::create_dir_all(&dir).ok()?;
+            Some(dir.join("jws-beep.wav"))
+        })
+        .unwrap_or_else(|| std::env::temp_dir().join("jws-beep.wav"))
         .to_string_lossy()
         .to_string();
     let _beep_generated = generate_beep_wav(&beep_wav_path);
@@ -305,6 +312,9 @@ fn audio_thread(rx: Receiver<AudioCmd>, app: AppHandle) {
                     main_sink.set_volume(vol);
                 }
                 AudioCmd::PlayBeep => {
+                    if !std::path::Path::new(&beep_wav_path).exists() {
+                        let _ = generate_beep_wav(&beep_wav_path);
+                    }
                     #[cfg(target_os = "linux")]
                     {
                         let mut cmd = std::process::Command::new("paplay");

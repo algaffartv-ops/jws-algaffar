@@ -493,6 +493,8 @@
 
         input[type="text"],
         input[type="number"],
+        input[type="password"],
+        input[type="time"],
         textarea,
         select {
             background: var(--bg-surface);
@@ -505,6 +507,25 @@
             outline: none;
             transition: all 0.2s ease;
             width: 100%;
+            color-scheme: dark;
+        }
+
+        input[type="time"] {
+            font-variant-numeric: tabular-nums;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            cursor: pointer;
+        }
+
+        input[type="time"]::-webkit-calendar-picker-indicator {
+            filter: invert(0.85) sepia(0.2) saturate(2) hue-rotate(110deg);
+            cursor: pointer;
+            opacity: 0.85;
+            transition: opacity 0.2s ease;
+        }
+
+        input[type="time"]::-webkit-calendar-picker-indicator:hover {
+            opacity: 1;
         }
 
         input:focus,
@@ -1615,28 +1636,28 @@
                 </p>
                 <div class="grid-2" id="switches-container">
                     <button id="switch-0" class="action-btn" onclick="toggleSwitch(0)">
-                        💡 SAKLAR 1 (LAMPU DALAM)
+                        LAMPU DALAM
                     </button>
                     <button id="switch-1" class="action-btn" onclick="toggleSwitch(1)">
-                        💡 SAKLAR 2 (LAMPU LUAR)
+                        LAMPU LUAR
                     </button>
                     <button id="switch-2" class="action-btn" onclick="toggleSwitch(2)">
-                        ❄️ SAKLAR 3 (AC 1)
+                        AC 1
                     </button>
                     <button id="switch-3" class="action-btn" onclick="toggleSwitch(3)">
-                        ❄️ SAKLAR 4 (AC 2)
+                        AC 2
                     </button>
                     <button id="switch-4" class="action-btn" onclick="toggleSwitch(4)">
-                        ❄️ SAKLAR 5 (AC 3)
+                        AC 3
                     </button>
                     <button id="switch-5" class="action-btn" onclick="toggleSwitch(5)">
-                        📢 SAKLAR 6 (AUDIO LUAR)
+                        AUDIO LUAR
                     </button>
                     <button id="switch-6" class="action-btn" onclick="toggleSwitch(6)">
-                        🔊 SAKLAR 7 (AUDIO DALAM)
+                        AUDIO DALAM
                     </button>
                     <button id="switch-7" class="action-btn" onclick="toggleSwitch(7)">
-                        🔌 SAKLAR 8
+                        SAKLAR 8
                     </button>
                 </div>
             </div>
@@ -1654,16 +1675,19 @@
                     Atur kapan masing-masing saklar menyala dan padam otomatis (Waktu Sholat atau Status Aplikasi).
                 </p>
 
-                <!-- Selector Saklar 1 - 8 -->
-                <div style="display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; -webkit-overflow-scrolling: touch;" id="switch-tab-bar">
-                    <button type="button" class="speed-pill active" onclick="selectSwitchConfig(0)" id="sw-tab-0">1. LAMPU DALAM</button>
-                    <button type="button" class="speed-pill" onclick="selectSwitchConfig(1)" id="sw-tab-1">2. LAMPU LUAR</button>
-                    <button type="button" class="speed-pill" onclick="selectSwitchConfig(2)" id="sw-tab-2">3. AC 1</button>
-                    <button type="button" class="speed-pill" onclick="selectSwitchConfig(3)" id="sw-tab-3">4. AC 2</button>
-                    <button type="button" class="speed-pill" onclick="selectSwitchConfig(4)" id="sw-tab-4">5. AC 3</button>
-                    <button type="button" class="speed-pill" onclick="selectSwitchConfig(5)" id="sw-tab-5">6. AUDIO LUAR</button>
-                    <button type="button" class="speed-pill" onclick="selectSwitchConfig(6)" id="sw-tab-6">7. AUDIO DALAM</button>
-                    <button type="button" class="speed-pill" onclick="selectSwitchConfig(7)" id="sw-tab-7">8. SAKLAR 8</button>
+                <!-- Selector Saklar 1 - 8 (Dropdown) -->
+                <div class="form-group" style="margin-bottom: 4px;">
+                    <label class="form-label" for="switch-config-select">Pilih Saklar (1 - 8)</label>
+                    <select id="switch-config-select" onchange="selectSwitchConfig(Number(this.value))" style="font-weight: 700;">
+                        <option value="0" id="sw-tab-0">1. LAMPU DALAM</option>
+                        <option value="1" id="sw-tab-1">2. LAMPU LUAR</option>
+                        <option value="2" id="sw-tab-2">3. AC 1</option>
+                        <option value="3" id="sw-tab-3">4. AC 2</option>
+                        <option value="4" id="sw-tab-4">5. AC 3</option>
+                        <option value="5" id="sw-tab-5">6. AUDIO LUAR</option>
+                        <option value="6" id="sw-tab-6">7. AUDIO DALAM</option>
+                        <option value="7" id="sw-tab-7">8. SAKLAR 8</option>
+                    </select>
                 </div>
 
                 <!-- Form Saklar Aktif -->
@@ -2480,9 +2504,9 @@
         function selectSwitchConfig(index) {
             vibe();
             activeSwitchIndex = index;
-            for (let i = 0; i < 8; i++) {
-                const tab = document.getElementById('sw-tab-' + i);
-                if (tab) tab.classList.toggle('active', i === index);
+            const sel = document.getElementById('switch-config-select');
+            if (sel && Number(sel.value) !== index) {
+                sel.value = String(index);
             }
             populateSwitchForm();
         }
@@ -2616,11 +2640,11 @@
             // Update local memory
             currentSwitchesData[activeSwitchIndex] = updatedSwitch;
 
-            // Update UI tab pill & toggle button text
+            // Update UI dropdown option & toggle button text
             const tabBtn = document.getElementById('sw-tab-' + activeSwitchIndex);
             if (tabBtn) tabBtn.textContent = `${pin}. ${label}`;
             const quickBtn = document.getElementById('switch-' + activeSwitchIndex);
-            if (quickBtn) quickBtn.textContent = `⚡ SAKLAR ${pin} (${label})`;
+            if (quickBtn) quickBtn.textContent = label;
 
             sendCommand('update_switch_config', { switch: updatedSwitch });
             showToast(`💾 Pengaturan Saklar ${pin} (${label}) Berhasil Disimpan!`);
@@ -2901,8 +2925,7 @@
                             if (btn) {
                                 btn.classList.toggle('on', isEn);
                                 if (typeof sw === 'object' && sw.label) {
-                                    const icon = idx === 0 || idx === 1 ? '💡' : (idx >= 2 && idx <= 4 ? '❄️' : (idx === 5 ? '📢' : (idx === 6 ? '🔊' : '🔌')));
-                                    btn.textContent = `${icon} SAKLAR ${idx + 1} (${sw.label})`;
+                                    btn.textContent = sw.label;
                                 }
                             }
                             const tab = document.getElementById('sw-tab-' + idx);

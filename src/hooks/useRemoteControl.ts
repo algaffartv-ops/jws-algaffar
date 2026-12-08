@@ -184,6 +184,24 @@ export const useRemoteControl = ({
                     case 'play_idul_adha':
                         forceState('idul_adha');
                         break;
+                    case 'play_info_qurban':
+                        forceState('info_qurban');
+                        break;
+                    case 'simulate_state': {
+                        const targetState = (payload.state || 'standby') as AppState;
+                        if (targetState === 'standby') {
+                            resetToStandby();
+                        } else {
+                            forceState(targetState, payload.prayer);
+                        }
+                        break;
+                    }
+                    case 'test_beep':
+                        invoke('play_beep').catch((e) => logger.error('Play beep failed', e instanceof Error ? e : new Error(String(e))));
+                        break;
+                    case 'clear_logs':
+                        logger.clearLogs();
+                        break;
                     case 'play_infaq':
                         forceState('masjid_qr');
                         break;
@@ -266,9 +284,12 @@ export const useRemoteControl = ({
                         }
                         break;
                     case 'update_live_presets':
+                    case 'save_live_presets':
                         setSettings((prev) => {
-                            const makkahId = payload.makkahId !== undefined ? (extractYouTubeId(payload.makkahId) || String(payload.makkahId).trim()) : prev.liveMode?.presets?.makkahId;
-                            const madinahId = payload.madinahId !== undefined ? (extractYouTubeId(payload.madinahId) || String(payload.madinahId).trim()) : prev.liveMode?.presets?.madinahId;
+                            const rawMakkah = payload.makkahId ?? payload.makkahVideoId;
+                            const rawMadinah = payload.madinahId ?? payload.madinahVideoId;
+                            const makkahId = rawMakkah !== undefined ? (extractYouTubeId(rawMakkah) || String(rawMakkah).trim()) : prev.liveMode?.presets?.makkahId;
+                            const madinahId = rawMadinah !== undefined ? (extractYouTubeId(rawMadinah) || String(rawMadinah).trim()) : prev.liveMode?.presets?.madinahId;
                             return {
                                 ...prev,
                                 liveMode: {
@@ -422,25 +443,46 @@ export const useRemoteControl = ({
                         }
                         break;
                     case 'update_iqomah':
-                        if (typeof payload.duration === 'number' && payload.duration > 0) {
-                            const targetPrayer = payload.prayer;
+                    case 'update_prayer_iqomah':
+                    case 'update_prayer_stage': {
+                        const targetPrayer = payload.prayer;
+                        if (targetPrayer) {
                             setSettings((prev) => {
-                                if (targetPrayer && prev.prayerSettings[targetPrayer]) {
-                                    return {
-                                        ...prev,
-                                        prayerSettings: {
-                                            ...prev.prayerSettings,
-                                            [targetPrayer]: {
-                                                ...prev.prayerSettings[targetPrayer],
-                                                iqomahDuration: payload.duration!,
-                                            },
+                                const cur = prev.prayerSettings[targetPrayer];
+                                if (!cur) return prev;
+                                const iqomahDur = typeof payload.iqomahDuration === 'number'
+                                    ? payload.iqomahDuration
+                                    : typeof payload.duration === 'number'
+                                        ? payload.duration
+                                        : cur.iqomahDuration;
+                                return {
+                                    ...prev,
+                                    prayerSettings: {
+                                        ...prev.prayerSettings,
+                                        [targetPrayer]: {
+                                            ...cur,
+                                            ...(typeof payload.tartilDuration === 'number' ? { tartilDuration: payload.tartilDuration } : {}),
+                                            ...(typeof payload.adzanDuration === 'number' ? { adzanDuration: payload.adzanDuration } : {}),
+                                            ...(iqomahDur > 0 ? { iqomahDuration: iqomahDur } : {}),
+                                            ...(typeof payload.sholatDuration === 'number' ? { sholatDuration: payload.sholatDuration } : {}),
+                                            ...((payload.imam ?? payload.imamName) !== undefined ? { imamName: String(payload.imam ?? payload.imamName) } : {}),
+                                            ...((payload.muadzin ?? payload.muadzinName) !== undefined ? { muadzinName: String(payload.muadzin ?? payload.muadzinName) } : {}),
+                                            ...(payload.adzanTagline !== undefined ? { adzanTagline: String(payload.adzanTagline) } : {}),
+                                            ...(payload.adzanMessage !== undefined ? { adzanMessage: String(payload.adzanMessage) } : {}),
+                                            ...(payload.sholatMessage !== undefined ? { sholatMessage: String(payload.sholatMessage) } : {}),
                                         },
-                                    };
-                                }
-                                return prev;
+                                    },
+                                };
                             });
+                            if (typeof payload.correction === 'number' && setPrayerCorrections && prayerCorrections) {
+                                setPrayerCorrections({
+                                    ...prayerCorrections,
+                                    [targetPrayer]: payload.correction,
+                                });
+                            }
                         }
                         break;
+                    }
                     case 'update_masjid_qr':
                         setSettings((prev) => ({
                             ...prev,
@@ -471,10 +513,13 @@ export const useRemoteControl = ({
                         }));
                         break;
                     case 'update_prayer_calculation':
+                    case 'update_prayer_config':
                         if (setPrayerSettings && prayerSettings) {
                             const update = payload.calculation || payload;
                             setPrayerSettings({
                                 ...prayerSettings,
+                                ...(update.provinceName ? { provinceName: String(update.provinceName) } : {}),
+                                ...(update.cityName ? { cityName: String(update.cityName) } : {}),
                                 ...(update.method ? { calculationMethod: update.method } : {}),
                                 ...(update.calculationMethod ? { calculationMethod: update.calculationMethod } : {}),
                                 ...(update.madhab ? { madhab: update.madhab } : {}),
@@ -483,6 +528,7 @@ export const useRemoteControl = ({
                                 ...(typeof update.longitude === 'number' ? { longitude: update.longitude } : {}),
                                 ...(typeof update.ihtiyat === 'number' ? { ihtiyati: update.ihtiyat } : {}),
                                 ...(typeof update.ihtiyati === 'number' ? { ihtiyati: update.ihtiyati } : {}),
+                                ...(typeof update.hijriAdjustment === 'number' ? { hijriAdjustment: update.hijriAdjustment } : {}),
                             });
                         }
                         break;
@@ -513,15 +559,19 @@ export const useRemoteControl = ({
                     case 'set_auto_theme':
                         if (setIsAutoTheme) setIsAutoTheme(Boolean(payload.enabled));
                         break;
-                    case 'set_theme':
-                        if (setCurrentTheme && payload.theme) setCurrentTheme(payload.theme);
+                    case 'set_theme': {
+                        const targetTheme = payload.theme || payload.themeId;
+                        if (setCurrentTheme && targetTheme) setCurrentTheme(targetTheme);
                         break;
+                    }
                     case 'set_auto_layout':
                         if (setIsAutoLayout) setIsAutoLayout(Boolean(payload.enabled));
                         break;
-                    case 'set_layout':
-                        if (setCurrentLayout && payload.layout) setCurrentLayout(payload.layout as LayoutPosition);
+                    case 'set_layout': {
+                        const targetLayout = payload.layout || payload.position;
+                        if (setCurrentLayout && targetLayout) setCurrentLayout(targetLayout as LayoutPosition);
                         break;
+                    }
                     case 'set_scale_mode':
                         if (payload.scaleMode && (payload.scaleMode === 'contain' || payload.scaleMode === 'cover' || payload.scaleMode === 'stretch')) {
                             setSettings((prev) => ({ ...prev, scaleMode: payload.scaleMode as 'contain' | 'cover' | 'stretch' }));
@@ -550,37 +600,76 @@ export const useRemoteControl = ({
                         }
                         break;
                     case 'set_fullscreen_standby':
-                        setSettings((prev) => ({
-                            ...prev,
-                            standbySlideshow: {
-                                ...prev.standbySlideshow,
-                                enabled: payload.enabled !== undefined ? Boolean(payload.enabled) : prev.standbySlideshow.enabled,
-                                durationMain: typeof payload.duration === 'number' ? payload.duration : prev.standbySlideshow.durationMain,
-                            }
-                        }));
+                    case 'update_standby_slideshow':
+                        setSettings((prev) => {
+                            const resolvedDur = typeof payload.durationMainMinutes === 'number'
+                                ? payload.durationMainMinutes * 60
+                                : typeof payload.slideDuration === 'number'
+                                    ? payload.slideDuration
+                                    : typeof payload.duration === 'number'
+                                        ? payload.duration
+                                        : prev.standbySlideshow.durationMain;
+                            return {
+                                ...prev,
+                                standbySlideshow: {
+                                    ...prev.standbySlideshow,
+                                    enabled: payload.enabled !== undefined ? Boolean(payload.enabled) : prev.standbySlideshow.enabled,
+                                    durationMain: resolvedDur,
+                                    ...(typeof payload.repeatCount === 'number' ? { repeatCount: payload.repeatCount } : {}),
+                                    ...(payload.showNextPrayerCard !== undefined ? { showNextPrayerCard: Boolean(payload.showNextPrayerCard) } : {}),
+                                    ...(typeof payload.nextPrayerThresholdMinutes === 'number' ? { nextPrayerThresholdMinutes: payload.nextPrayerThresholdMinutes } : {}),
+                                }
+                            };
+                        });
                         break;
                     case 'update_jumat':
+                    case 'update_jumat_stage':
+                    case 'update_jumat_petugas':
                         setSettings((prev) => ({
                             ...prev,
                             jumat: {
                                 ...prev.jumat,
                                 enabled: payload.enabled !== undefined ? Boolean(payload.enabled) : prev.jumat.enabled,
+                                ...(typeof payload.waktuJumatDuration === 'number' ? { waktuJumatDuration: payload.waktuJumatDuration } : {}),
+                                ...(typeof payload.khutbahDuration === 'number' ? { khutbahDuration: payload.khutbahDuration } : {}),
                                 ...(typeof payload.durationMinutes === 'number' ? { khutbahDuration: payload.durationMinutes } : {}),
+                                ...(typeof payload.sholatJumatDuration === 'number' ? { sholatJumatDuration: payload.sholatJumatDuration } : {}),
+                                ...(payload.khutbahMessage !== undefined ? { khutbahMessage: String(payload.khutbahMessage) } : {}),
+                                ...(payload.sholatMessage !== undefined ? { sholatMessage: String(payload.sholatMessage) } : {}),
                                 petugas: {
                                     ...prev.jumat.petugas,
                                     ...(payload.khotib !== undefined ? { khotib: payload.khotib } : {}),
                                     ...(payload.imam !== undefined ? { imam: payload.imam } : {}),
+                                    ...(payload.muadzin !== undefined ? { muadzin: payload.muadzin } : {}),
                                 }
                             }
                         }));
                         break;
                     case 'update_ramadhan':
+                    case 'update_ramadhan_night':
                         setSettings((prev) => ({
                             ...prev,
                             ramadhan: {
                                 ...prev.ramadhan,
-                                isRamadhan: payload.enabled !== undefined ? Boolean(payload.enabled) : prev.ramadhan.isRamadhan,
+                                isRamadhan: payload.enabled !== undefined ? Boolean(payload.enabled) : (payload.isRamadhan !== undefined ? Boolean(payload.isRamadhan) : prev.ramadhan.isRamadhan),
                                 ...(typeof payload.duration === 'number' ? { tarawihDuration: payload.duration } : {}),
+                                ...(typeof payload.currentNight === 'number' ? {
+                                    keuangan: {
+                                        ...prev.ramadhan.keuangan,
+                                        malamKe: Math.min(30, Math.max(1, payload.currentNight)),
+                                    }
+                                } : {}),
+                            }
+                        }));
+                        break;
+                    case 'update_info_qurban':
+                        setSettings((prev) => ({
+                            ...prev,
+                            infoQurban: {
+                                ...prev.infoQurban,
+                                ...(payload.enabled !== undefined ? { enabled: Boolean(payload.enabled) } : {}),
+                                ...(typeof payload.slideDuration === 'number' ? { slideDuration: payload.slideDuration } : {}),
+                                ...(Array.isArray(payload.timeSlots) ? { timeSlots: payload.timeSlots } : {}),
                             }
                         }));
                         break;
@@ -612,7 +701,20 @@ export const useRemoteControl = ({
                             }
                         }));
                         break;
+                    case 'toggle_switch_master':
+                        setSettings((prev) => ({
+                            ...prev,
+                            switches: {
+                                ...prev.switches,
+                                ...(payload.connectionType ? { relayMode: payload.connectionType === 'wifi' ? 'wifi' : 'serial' } : {}),
+                                ...(payload.wifiIp ? { relayIp: String(payload.wifiIp).trim() } : {}),
+                                ...(payload.usbPort ? { usbPort: String(payload.usbPort).trim() } : {}),
+                                ...(typeof payload.baudRate === 'number' ? { baudRate: payload.baudRate } : {}),
+                            }
+                        }));
+                        break;
                     case 'toggle_switch':
+                    case 'toggle_switch_channel':
                         if (payload.id !== undefined || payload.index !== undefined) {
                             setSettings((prev) => {
                                 const currentSwitches = [...(prev.switches?.switches || [])];
@@ -631,13 +733,15 @@ export const useRemoteControl = ({
                         }
                         break;
                     case 'update_switch_config':
-                        if (payload.switch) {
+                    case 'update_switch_channel': {
+                        const target = payload.switch || (payload.id || payload.pin ? payload : null);
+                        if (target) {
                             setSettings((prev) => {
                                 const currentSwitches = [...(prev.switches?.switches || [])];
-                                const target = payload.switch;
-                                const idx = currentSwitches.findIndex(s => s.id === target.id || s.pin === target.pin);
+                                const idx = currentSwitches.findIndex(s => (target.id && s.id === target.id) || (target.pin !== undefined && s.pin === target.pin));
                                 if (idx >= 0) {
-                                    currentSwitches[idx] = { ...currentSwitches[idx], ...target };
+                                    const { action: _ignoredAction, ...cleanFields } = target;
+                                    currentSwitches[idx] = { ...currentSwitches[idx], ...cleanFields };
                                 }
                                 return {
                                     ...prev,
@@ -649,7 +753,9 @@ export const useRemoteControl = ({
                             });
                         }
                         break;
+                    }
                     case 'test_switch':
+                    case 'test_switch_pin':
                         if (payload.pin !== undefined) {
                             const pin = Number(payload.pin);
                             const swMode = settings.switches?.relayMode || 'serial';
@@ -657,13 +763,18 @@ export const useRemoteControl = ({
                             const swPort = settings.switches?.usbPort || '/dev/ttyUSB0';
                             const swBaud = settings.switches?.baudRate || 9600;
 
-                            invoke('control_relay', { pin, status: true, mode: swMode, ip: swIp, port: swPort, baud: swBaud })
-                                .then(() => {
-                                    setTimeout(() => {
-                                        invoke('control_relay', { pin, status: false, mode: swMode, ip: swIp, port: swPort, baud: swBaud }).catch(() => {});
-                                    }, 2000);
-                                })
-                                .catch((e) => logger.error('Test switch relay failed', e instanceof Error ? e : new Error(String(e))));
+                            if (typeof payload.turnOn === 'boolean') {
+                                invoke('control_relay', { pin, status: payload.turnOn, mode: swMode, ip: swIp, port: swPort, baud: swBaud })
+                                    .catch((e) => logger.error('Test switch pin failed', e instanceof Error ? e : new Error(String(e))));
+                            } else {
+                                invoke('control_relay', { pin, status: true, mode: swMode, ip: swIp, port: swPort, baud: swBaud })
+                                    .then(() => {
+                                        setTimeout(() => {
+                                            invoke('control_relay', { pin, status: false, mode: swMode, ip: swIp, port: swPort, baud: swBaud }).catch(() => {});
+                                        }, 2000);
+                                    })
+                                    .catch((e) => logger.error('Test switch relay failed', e instanceof Error ? e : new Error(String(e))));
+                            }
                         }
                         break;
                     case 'stop':

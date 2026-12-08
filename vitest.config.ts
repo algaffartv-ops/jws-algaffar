@@ -2,15 +2,22 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import fs from 'fs';
 import path from 'path';
 
+const rootDir = fs.realpathSync.native(__dirname);
+if (process.cwd() !== rootDir) {
+  process.chdir(rootDir);
+}
+
 export default defineConfig({
+  root: rootDir,
   plugins: [react(), tailwindcss()],
   test: {
     // Environment & Setup
     environment: 'jsdom',
     globals: true,
-    setupFiles: [path.resolve(__dirname, './src/test/setup.ts')],
+    setupFiles: [path.resolve(rootDir, './src/test/setup.ts')],
     
     // Test File Patterns
     include: ['src/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
@@ -84,7 +91,7 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
+      '@': path.resolve(rootDir, './src'),
     },
   },
 });

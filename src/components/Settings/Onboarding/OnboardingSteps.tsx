@@ -9,10 +9,20 @@ import {
     EyeOff,
     Clock,
     AlertTriangle,
+    CloudDownload,
+    RefreshCw,
+    Loader2,
+    Music,
+    Image as ImageIcon,
 } from 'lucide-react';
 import { AppStateSettings } from '../../../types/appState';
 import { LayoutPosition } from '../../../types/layout';
 import { IndonesiaCity } from '../../../utils/indonesiaCities';
+import { PackDownloadProgress } from '../../../utils/mediaPackDownloader';
+import {
+    DesktopUpdateCheckResult,
+    DesktopUpdateDownloadProgress,
+} from '../../../utils/otaUpdater';
 import { CityLocationPicker } from '../Shared/CityLocationPicker';
 
 const FEATURED_THEMES = [
@@ -277,12 +287,179 @@ export const OnboardingStepSecurity: React.FC<{
     </div>
 );
 
+export const OnboardingStepMediaAndOta: React.FC<{
+    isDownloadingMedia: boolean;
+    mediaProgress: PackDownloadProgress | null;
+    mediaStatusMsg: string | null;
+    mediaError: string | null;
+    audioInstalled: boolean;
+    imageInstalled: boolean;
+    onDownloadBoth: () => void;
+    onDownloadAudioOnly: () => void;
+    onDownloadImageOnly: () => void;
+    appVersion: string;
+    isCheckingOta: boolean;
+    isInstallingOta: boolean;
+    otaResult: DesktopUpdateCheckResult | null;
+    otaError: string | null;
+    otaProgress: DesktopUpdateDownloadProgress | null;
+    onCheckOta: () => void;
+    onInstallOta: () => void;
+}> = ({
+    isDownloadingMedia,
+    mediaProgress,
+    mediaStatusMsg,
+    mediaError,
+    audioInstalled,
+    imageInstalled,
+    onDownloadBoth,
+    onDownloadAudioOnly,
+    onDownloadImageOnly,
+    appVersion,
+    isCheckingOta,
+    isInstallingOta,
+    otaResult,
+    otaError,
+    otaProgress,
+    onCheckOta,
+    onInstallOta,
+}) => (
+    <div className="space-y-5">
+        <div className="flex items-center gap-3 text-emerald-400">
+            <CloudDownload className="w-6 h-6" />
+            <h3 className="text-xl font-bold text-white">5. Paket Audio &amp; Gambar Standar + Update OTA</h3>
+        </div>
+        <p className="text-sm text-slate-400">
+            Pasang paket audio (Tartil, Tarhim, Adzan) &amp; gambar latar standar secara instan dengan <strong>1-Klik</strong> agar aplikasi langsung siap tampil, serta cek pembaruan aplikasi (OTA).
+        </p>
+
+        {/* 1-Klik Audio & Image Card */}
+        <div className="p-4 rounded-2xl bg-slate-950/90 border border-emerald-500/25 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+                <div>
+                    <div className="text-sm font-bold text-white">1-Klik Audio &amp; Gambar Standar</div>
+                    <div className="text-xs text-slate-400">
+                        Mengunduh &amp; memasang otomatis audio Adzan/Tarhim/Tartil serta gambar slide &amp; background standar masjid.
+                    </div>
+                </div>
+                {(audioInstalled || imageInstalled) && (
+                    <span className="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-[11px] font-bold shrink-0">
+                        {audioInstalled && imageInstalled ? 'Audio & Gambar Siap' : audioInstalled ? 'Audio Siap' : 'Gambar Siap'}
+                    </span>
+                )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                    type="button"
+                    disabled={isDownloadingMedia}
+                    onClick={onDownloadBoth}
+                    className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black flex items-center gap-2 disabled:opacity-60"
+                >
+                    {isDownloadingMedia ? <Loader2 className="w-4 h-4 animate-spin" /> : <CloudDownload className="w-4 h-4" />}
+                    1-Klik Audio &amp; Gambar Standar
+                </button>
+                <button
+                    type="button"
+                    disabled={isDownloadingMedia}
+                    onClick={onDownloadAudioOnly}
+                    className="px-3 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 text-xs font-semibold flex items-center gap-1.5 disabled:opacity-60"
+                >
+                    <Music className="w-3.5 h-3.5 text-emerald-400" />
+                    Audio Saja
+                </button>
+                <button
+                    type="button"
+                    disabled={isDownloadingMedia}
+                    onClick={onDownloadImageOnly}
+                    className="px-3 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 text-xs font-semibold flex items-center gap-1.5 disabled:opacity-60"
+                >
+                    <ImageIcon className="w-3.5 h-3.5 text-sky-400" />
+                    Gambar Saja
+                </button>
+            </div>
+
+            {mediaProgress && isDownloadingMedia && (
+                <div className="space-y-1.5 pt-1">
+                    <div className="flex justify-between text-[11px] text-slate-300">
+                        <span className="truncate">{mediaProgress.currentLabel}</span>
+                        <span className="font-mono">{mediaProgress.completed}/{mediaProgress.total}</span>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
+                        <div
+                            className="h-full bg-emerald-400 transition-all duration-300"
+                            style={{ width: `${mediaProgress.total > 0 ? Math.round((mediaProgress.completed / mediaProgress.total) * 100) : 0}%` }}
+                        />
+                    </div>
+                </div>
+            )}
+
+            {mediaStatusMsg && !mediaError && (
+                <div className="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-xs text-emerald-300">
+                    {mediaStatusMsg}
+                </div>
+            )}
+            {mediaError && (
+                <div className="p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs text-rose-300">
+                    {mediaError}
+                </div>
+            )}
+        </div>
+
+        {/* Update OTA Card */}
+        <div className="p-4 rounded-2xl bg-slate-950/90 border border-sky-500/25 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+                <div>
+                    <div className="text-sm font-bold text-white">Pembaruan Aplikasi (Update OTA)</div>
+                    <div className="text-xs text-slate-400">
+                        Versi terpasang saat ini: <span className="font-mono text-sky-300 font-bold">v{appVersion}</span>
+                    </div>
+                </div>
+                <button
+                    type="button"
+                    disabled={isCheckingOta || isInstallingOta}
+                    onClick={onCheckOta}
+                    className="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-black flex items-center gap-1.5 disabled:opacity-60 shrink-0"
+                >
+                    {isCheckingOta ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+                    Update OTA
+                </button>
+            </div>
+
+            {otaResult && (
+                <div className={`p-3 rounded-xl border text-xs space-y-2 ${otaResult.hasUpdate ? 'bg-amber-500/15 border-amber-500/30 text-amber-200' : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'}`}>
+                    <div>{otaResult.message}</div>
+                    {otaResult.hasUpdate && otaResult.rawUpdate && (
+                        <button
+                            type="button"
+                            disabled={isInstallingOta}
+                            onClick={onInstallOta}
+                            className="px-3.5 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs disabled:opacity-60"
+                        >
+                            {isInstallingOta
+                                ? `Mengunduh... ${otaProgress?.percent ?? 0}%`
+                                : `Pasang Pembaruan v${otaResult.version}`}
+                        </button>
+                    )}
+                </div>
+            )}
+            {otaError && (
+                <div className="p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs text-rose-300">
+                    {otaError}
+                </div>
+            )}
+        </div>
+    </div>
+);
+
 export const OnboardingStepSummary: React.FC<{
     mosqueName: string;
     adminUsername: string;
     hasCustomPin: boolean;
     selectedClockStyle: AppStateSettings['clockStyle'];
-}> = ({ mosqueName, adminUsername, hasCustomPin, selectedClockStyle }) => (
+    audioInstalled?: boolean;
+    imageInstalled?: boolean;
+}> = ({ mosqueName, adminUsername, hasCustomPin, selectedClockStyle, audioInstalled, imageInstalled }) => (
     <div className="space-y-5 text-center py-4">
         <CheckCircle2 className="w-16 h-16 text-emerald-400 mx-auto" />
         <h3 className="text-2xl font-black text-white">Siap Digunakan!</h3>
@@ -306,6 +483,18 @@ export const OnboardingStepSummary: React.FC<{
             <div className="flex justify-between">
                 <span className="text-slate-500">Gaya Jam:</span>
                 <span className="font-bold text-amber-300 capitalize">{selectedClockStyle}</span>
+            </div>
+            <div className="flex justify-between">
+                <span className="text-slate-500">Paket Audio &amp; Gambar:</span>
+                <span className={`font-bold ${audioInstalled || imageInstalled ? 'text-emerald-400' : 'text-slate-400'}`}>
+                    {audioInstalled && imageInstalled
+                        ? 'Standar Terpasang'
+                        : audioInstalled
+                        ? 'Audio Terpasang'
+                        : imageInstalled
+                        ? 'Gambar Terpasang'
+                        : 'Belum Diunduh (Opsional)'}
+                </span>
             </div>
         </div>
         {!hasCustomPin && (

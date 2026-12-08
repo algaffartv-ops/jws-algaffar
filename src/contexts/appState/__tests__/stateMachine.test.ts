@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { processStateMachine } from '../stateMachine';
 import { DEFAULT_APP_STATE_SETTINGS } from '../../../types/appState';
+import { mergeWithDefaults } from '../../../utils/deepMerge';
 
 describe('JWS State Machine', () => {
     const mockSettings = JSON.parse(JSON.stringify(DEFAULT_APP_STATE_SETTINGS));
@@ -89,5 +90,105 @@ describe('JWS State Machine', () => {
         expect(result.shouldTransition).toBe(true);
         expect(result.newState).toBe('menunggu_iqomah');
         expect(result.newCountdown).toBe(mockSettings.prayerSettings.dhuhr.iqomahDuration * 60);
+    });
+
+    it('should not re-trigger live transition loop when already in live with matching activeVideoId', () => {
+        const liveSettings = JSON.parse(JSON.stringify(DEFAULT_APP_STATE_SETTINGS));
+        liveSettings.liveMode.directLive = {
+            enabled: true,
+            channelType: 'makkah',
+            customId: '',
+            duration: 30,
+            startTime: new Date('2024-05-20T09:55:00').getTime(),
+        };
+
+        // First entry from standby -> transitions to live
+        const enterResult = processStateMachine({
+            now: new Date('2024-05-20T10:00:00'),
+            currentState: 'standby',
+            currentPrayer: null,
+            countdown: 0,
+            settings: liveSettings,
+            prayerItems,
+            prayerContextNextPrayer: null,
+            lastTransitionTime: new Date('2024-05-20T09:50:00').getTime(),
+            stateEnteredAt: new Date('2024-05-20T09:50:00').getTime(),
+        });
+        expect(enterResult.shouldTransition).toBe(true);
+        expect(enterResult.newState).toBe('live');
+        expect(enterResult.videoID).toBe('Cm1v4bteXbI');
+
+        // Subsequent tick while already in live with activeVideoId -> should NOT re-transition
+        const stayResult = processStateMachine({
+            now: new Date('2024-05-20T10:00:10'),
+            currentState: 'live',
+            currentPrayer: null,
+            countdown: 1490,
+            activeVideoId: 'Cm1v4bteXbI',
+            settings: liveSettings,
+            prayerItems,
+            prayerContextNextPrayer: null,
+            lastTransitionTime: new Date('2024-05-20T10:00:00').getTime(),
+            stateEnteredAt: new Date('2024-05-20T10:00:00').getTime(),
+        });
+        expect(stayResult.shouldTransition).toBe(false);
+    });
+
+    it('should account for doaAdzanDuration in post-sholat scheduled live slots', () => {
+        const slotSettings = JSON.parse(JSON.stringify(DEFAULT_APP_STATE_SETTINGS));
+        slotSettings.media.doaAdzanEnabled = true;
+        slotSettings.media.doaAdzanDuration = 60; // 1 minute
+        slotSettings.prayerSettings.asr.adzanDuration = 5;
+        slotSettings.prayerSettings.asr.iqomahDuration = 10;
+        slotSettings.prayerSettings.asr.sholatDuration = 10;
+        slotSettings.liveMode.enabled = true;
+        slotSettings.liveMode.slots = [{
+            id: 'post-asr',
+            enabled: true,
+            channelType: 'makkah',
+            channelId: 'Cm1v4bteXbI',
+            channelName: 'Makkah',
+            triggerState: 'sholat',
+            targetPrayers: ['asr'],
+            startOffset: 0,
+            stopOffset: 15,
+        }];
+
+        // Asr is 15:30; 5m Adzan + 1m Doa + 10m Iqomah + 10m Sholat = 26m -> finishes at 15:56:00.
+        // At 15:55:30 (still inside Pelaksanaan Sholat) -> live slot must NOT start prematurely!
+        const beforeEnd = processStateMachine({
+            now: new Date('2024-05-20T15:55:30'),
+            currentState: 'pelaksanaan_sholat',
+            currentPrayer: 'asr',
+            countdown: 30,
+            settings: slotSettings,
+            prayerItems,
+            prayerContextNextPrayer: null,
+            lastTransitionTime: new Date('2024-05-20T15:46:00').getTime(),
+            stateEnteredAt: new Date('2024-05-20T15:46:00').getTime(),
+        });
+        expect(beforeEnd.newState).not.toBe('live');
+
+        // At 15:56:05 -> live slot starts!
+        const afterEnd = processStateMachine({
+            now: new Date('2024-05-20T15:56:05'),
+            currentState: 'standby',
+            currentPrayer: null,
+            countdown: 0,
+            settings: slotSettings,
+            prayerItems,
+            prayerContextNextPrayer: null,
+            lastTransitionTime: new Date('2024-05-20T15:56:00').getTime(),
+            stateEnteredAt: new Date('2024-05-20T15:56:00').getTime(),
+        });
+        expect(afterEnd.shouldTransition).toBe(true);
+        expect(afterEnd.newState).toBe('live');
+    });
+
+    it('mergeWithDefaults ignores __proto__, constructor, and prototype keys', () => {
+        const malicious = JSON.parse('{"__proto__":{"polluted":"yes"},"constructor":{"prototype":{"polluted":"yes"}},"brand":{"name":"Masjid Aman"}}');
+        const merged = mergeWithDefaults(DEFAULT_APP_STATE_SETTINGS, malicious);
+        expect(merged.brand.name).toBe('Masjid Aman');
+        expect(({} as any).polluted).toBeUndefined();
     });
 });

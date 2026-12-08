@@ -164,10 +164,14 @@ const JwsTv = memo(() => {
 
     useEffect(() => {
         const checkFullscreen = async () => {
-            const win = getCurrentWindow();
-            const isFullscreen = await win.isFullscreen();
-            if (!isFullscreen && (import.meta as unknown as { env: { PROD?: boolean } }).env.PROD) {
-                await win.setFullscreen(true);
+            try {
+                const win = getCurrentWindow();
+                const isFullscreen = await win.isFullscreen();
+                if (!isFullscreen && (import.meta as unknown as { env: { PROD?: boolean } }).env.PROD) {
+                    await win.setFullscreen(true);
+                }
+            } catch {
+                // Fullscreen check skipped outside Tauri window context
             }
         };
         checkFullscreen();

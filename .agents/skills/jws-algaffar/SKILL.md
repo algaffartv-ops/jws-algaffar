@@ -1,6 +1,6 @@
 ---
 name: jws-algaffar
-description: Pengetahuan mendalam tentang aplikasi JWS Al-Gaffar Desktop (Tauri v2 + Rust + React 19) - jadwal sholat masjid digital, state machine 30 state, remote control PWA port 1421, relay/saklar, audio rodio, keuangan, backup, OTA. Gunakan saat mengubah, men-debug, menguji, atau menjelaskan kode di repo jws-algaffar.
+description: Pengetahuan mendalam tentang aplikasi JWS Al-Gaffar Desktop (Tauri v2 + Rust + React 19) - jadwal sholat masjid digital, state machine 28 state, remote control PWA port 1421 (Axum), relay/saklar, audio rodio + beep 1500Hz, keuangan, backup, OTA. Gunakan saat mengubah, men-debug, menguji, atau menjelaskan kode di repo jws-algaffar.
 ---
 
 # JWS Al-Gaffar Desktop — Panduan Pengetahuan
@@ -17,10 +17,10 @@ Semua respons ke user wajib **Bahasa Indonesia** (lihat `.agent/rules.md`).
 ```
 React UI (WebView)  <--invoke/emit-->  Rust (Tauri)
   contexts/ hooks/ components/           lib.rs  (commands, plugin, setup)
-  Tauri Store 'settings.json'            audio.rs (thread rodio via channel)
-                                         server/ (tiny_http :1421 remote PWA)
+  Tauri Store 'settings.json'            audio.rs (thread rodio via channel, beep 1500Hz)
+                                         server/ (axum + tokio :1421 remote PWA async)
                                          security.rs, config/, error.rs
-                                         usb.rs, backup.rs
+                                         usb.rs, backup.rs, wifi.rs
 ```
 - Produksi: window dinavigasi ke `http://localhost:1430` (plugin `tauri-plugin-localhost`) agar embed YouTube tidak error 153. Dev: `http://127.0.0.1:5173`.
 - Window: fullscreen, tanpa dekorasi. `Ctrl+G` (global shortcut Rust & di React) toggle minimize/fullscreen.
@@ -44,7 +44,7 @@ File: `types/appState.ts` (tipe & default), `contexts/appState/stateMachine.ts`,
 3. Core (screensaver, standby, urutan sholat).
 4. Fallback countdown=0 untuk state countdown (tarawih→sholat_tarawih, sholat_idul_*→khutbah_*→*_standby, QR/live→standby).
 
-**30 state**: `standby, tartil, tarhim, adzan, doa_adzan, menunggu_iqomah, pelaksanaan_sholat, waktu_jumat, khutbah, pelaksanaan_jumat, tarawih, ceramah_tarawih, sholat_tarawih, idul_fitri, sholat_idul_fitri, khutbah_idul_fitri, idul_fitri_standby, idul_adha, sholat_idul_adha, khutbah_idul_adha, idul_adha_standby, info_qurban, info_qurban_standby, standby_slideshow, live, masjid_qr, finance_qr, jumat_qr, online_finance, screensaver`.
+**28 state** (100% sinkron dengan `alGaffar_tv` `AppState.kt`): `standby, standby_slideshow, screensaver, tartil, tarhim, adzan, doa_adzan, menunggu_iqomah, pelaksanaan_sholat, waktu_jumat, khutbah, pelaksanaan_jumat, tarawih, ceramah_tarawih, sholat_tarawih, idul_fitri, idul_fitri_standby, sholat_idul_fitri, khutbah_idul_fitri, idul_adha, idul_adha_standby, sholat_idul_adha, khutbah_idul_adha, info_qurban, live, masjid_qr, finance_qr, online_finance`.
 
 Alur harian: `standby → tartil (X mnt sebelum adzan) → tarhim → adzan → doa_adzan → menunggu_iqomah → pelaksanaan_sholat → standby`. Jumat (Dzuhur): `waktu_jumat → khutbah → pelaksanaan_jumat`. Ramadhan setelah Isya: `tarawih → ceramah_tarawih → sholat_tarawih`. Prayer ID: `fajr,dhuhr,asr,maghrib,isha` (+ `imsak,sunrise,dhuha` opsional, dilewati saat mencari sholat wajib berikut).
 Setting per sholat (`PrayerStateSettings`): `isAdzan,isTartil,isTarhim,tartilDuration,tarhimDuration,adzanDuration,iqomahDuration,sholatDuration,imamName,muadzinName,sholatMessage,adzanTagline,adzanMessage`. Semua durasi menit kecuali countdown detik. `isAdzan=false` = adzan manual (pakai `adzanDuration`, tampil nama muadzin). Ada pemulihan "past-prayer-time recovery" bila app dibuka lewat waktu sholat. Screensaver: jadwal malam (default 21:30–03:00, multi `schedules`).
@@ -52,14 +52,13 @@ Aturan emas: logika transisi dibuat murni & dites; jangan taruh efek samping/Dat
 
 ## 5. Backend Rust (`src-tauri/src/`)
 Command terdaftar (`lib.rs`): `greet, get_local_ip, get_remote_token, control_relay, play_audio, stop_audio, set_audio_volume, play_beep, backup::{create_backup,restore_backup}, update_remote_status, optimize_and_save_image, system_reboot, system_shutdown, usb::{get_usb_drives,scan_usb_audio,import_usb_audio,save_asset_chunk}, fetch_online_csv, download_pack_asset`.
-- **audio.rs**: thread khusus + `mpsc::Sender<AudioCmd>` (`Play{path,volume}`, `Stop`, `SetVolume`, `PlayBeep`); `rodio`; deteksi sink HDMI PipeWire di Linux; beep WAV digenerate.
-- **Relay** (`control_relay`): mode `wifi` → GET `http://<ip>/relay/<pin>/<on|off>` (IP wajib privat/loopback/link-local, timeout 3 dtk); mode USB serial → tulis `"<pin>:<0|1>\n"` (pin 1–8) via `serialport`.
-- **optimize_and_save_image**: resize Lanczos3 + simpan JPEG di `spawn_blocking`.
-- **download_pack_asset**: wajib HTTPS, `rel_path` harus berawalan `jws-assets/` tanpa `..`, simpan ke `app_data_dir`.
+- **audio.rs**: thread khusus + `mpsc::Sender<AudioCmd>` (`Play{path,volume}`, `Stop`, `SetVolume`, `PlayBeep`); `rodio`; deteksi sink HDMI PipeWire di Linux; beep WAV `1500Hz` (600ms) disimpan persisten di `app_data_dir` & auto-regenerate bila hilang.
+- **Relay** (`control_relay`): mode `wifi` → GET `http://<ip>/relay/<pin>/<on|off>` (IP wajib privat/loopback/link-local, timeout 3 dtk); mode USB serial → tulis `"<pin>:<0|1>\n"` atau frame LCUS 4-byte via `serialport`.
+- **optimize_and_save_image**: mendukung JPEG/PNG/WebP/GIF, validasi path wajib di dalam `app_data_dir/jws-assets`, resize Lanczos3 + simpan JPEG di `spawn_blocking`.
+- **fetch_online_csv & download_pack_asset**: wajib HTTPS publik (SSRF guard memblokir localhost/IP privat + redirect guard), streaming dengan batas ukuran (5 MB CSV / 100 MB aset), simpan atomik via `.download.part` ke `app_data_dir/jws-assets/`.
 - **system_reboot/shutdown**: systemctl / shutdown / osascript per OS.
-- **usb.rs / backup.rs**: deteksi flashdisk (/mnt, /media, /run/media, /Volumes), impor audio, backup/restore ZIP (`zip`, `walkdir`).
-- **server/** (`tiny_http`, bind `0.0.0.0:1421`, thread sendiri): rute publik `/`, `/remote`, `/manifest.json`, `/sw.js`, ikon; rute ber-auth Bearer: `/api/status, /api/command, /api/backup, /api/sync_time, /api/upload, media list/delete`. `process_command` men-sanitasi string (`MAX_TEXT_LENGTH=4000`, lainnya 200, body maks 10KB) lalu `emit("remote-command", json)` ke frontend. Rate limit 3600/menit/IP. UI remote: `server/remote_html.html` (PWA ±3000 baris). Token 64-hex acak (`security.rs`), dapat dioverride env `JWS_REMOTE_TOKEN`; ada `SecurityLogger` (audit). Konstanta di `config/mod.rs`.
-- `server.rs.backup` = sisa lama, abaikan.
+- **usb.rs / backup.rs**: deteksi flashdisk, sanitasi kategori & nama file anti path-traversal, impor audio, backup/restore ZIP (`zip`, `walkdir`).
+- **server/** (`axum` 0.8 + `tokio`, bind `0.0.0.0:1421`, async konkurensi maks 32 request aktif): rute publik `/`, `/remote`, `/manifest.json`, `/sw.js`, ikon; rute ber-auth Bearer: `/api/status, /api/command, /api/backup, /api/sync_time, /api/upload, /api/media/list, /api/media/delete`. IP klien diambil langsung dari `ConnectInfo<SocketAddr>` (tidak mempercayai `X-Forwarded-For`). `process_command` men-sanitasi string (`MAX_TEXT_LENGTH=4000`, lainnya 200, body maks 10KB) lalu `emit("remote-command", json)` ke frontend. Rate limit per IP (tahan poisoned mutex). UI remote: `server/remote_html.html`. Token 64-hex acak (`security.rs`), persisten di `<app_data_dir>/remote_token`; `SecurityLogger` persisten ke `<app_data_dir>/security_audit.log` dengan rotasi otomatis 5 MB.
 
 ## 6. Fitur Domain
 Jadwal sholat (adhan, per kota Indonesia, koreksi menit, metode hitung); Hijriah; mode Jumat (khotib/imam/muadzin, kas), Ramadhan (tarawih, ceramah, ta'jil import `.xlsx`, sirine), Idul Fitri/Adha (slideshow, panitia qurban), Info Qurban; slideshow & grup, overlay running text, info rotator; QR donasi & laporan keuangan (Google Sheets CSV online finance); live YouTube Makkah/Madinah & CCTV terjadwal; audio kustom/tartil/tarhim/adzan; 8 saklar otomatis (`types/switchSettings.ts`: `pin, triggerType:'prayer'|…, schedules{prayer:{onOffset,offOffset}}` menit relatif waktu sholat, contoh lampu/AC/pengeras suara); tema & layout & jam artistik; backup/restore; log viewer; media pack katalog.

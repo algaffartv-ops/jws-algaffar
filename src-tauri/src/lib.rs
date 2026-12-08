@@ -177,12 +177,28 @@ fn validate_wifi_relay_ip(ip: &str) -> Result<std::net::IpAddr, String> {
 
 #[tauri::command]
 async fn optimize_and_save_image(
+    app: tauri::AppHandle,
     bytes: Vec<u8>,
     path: String,
     max_width: u32,
     max_height: u32,
     quality: u8,
 ) -> Result<(), String> {
+    use std::path::{Component, Path};
+
+    let app_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Gagal membaca app_data_dir: {}", e))?;
+    let allowed_root = app_dir.join("jws-assets");
+    let target_path = Path::new(&path);
+    if target_path.components().any(|c| matches!(c, Component::ParentDir)) {
+        return Err("Path gambar tidak boleh mengandung '..'".to_string());
+    }
+    if !target_path.starts_with(&allowed_root) {
+        return Err("Path penyimpanan gambar harus berada di dalam direktori jws-assets".to_string());
+    }
+
     tokio::task::spawn_blocking(move || {
         use image::GenericImageView;
         use std::fs::File;
@@ -290,16 +306,65 @@ async fn control_relay(
     Ok(())
 }
 
+fn is_private_or_local_ip(ip: &std::net::IpAddr) -> bool {
+    crate::security::is_local_ip(ip) || ip.is_unspecified()
+}
+
+fn validate_public_https_url(raw_url: &str) -> Result<reqwest::Url, String> {
+    let parsed = reqwest::Url::parse(raw_url.trim())
+        .map_err(|e| format!("Format URL tidak valid: {}", e))?;
+    if parsed.scheme() != "https" {
+        return Err("URL wajib menggunakan protokol HTTPS".to_string());
+    }
+    let host = parsed
+        .host_str()
+        .ok_or_else(|| "URL tidak memiliki host yang valid".to_string())?
+        .trim_matches(|c| c == '[' || c == ']')
+        .to_lowercase();
+    if host == "localhost" || host.ends_with(".localhost") || host.ends_with(".local") {
+        return Err("Host lokal tidak diizinkan untuk pengambilan data eksternal".to_string());
+    }
+    if let Ok(ip) = host.parse::<std::net::IpAddr>() {
+        if is_private_or_local_ip(&ip) {
+            return Err("Alamat IP internal/privat tidak diizinkan".to_string());
+        }
+    }
+    Ok(parsed)
+}
+
 #[tauri::command]
 async fn fetch_online_csv(url: String) -> Result<String, String> {
+    const MAX_CSV_BYTES: usize = 5 * 1024 * 1024; // 5 MB cap
+    let validated_url = validate_public_https_url(&url)?;
+
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(15))
+        .redirect(reqwest::redirect::Policy::custom(|attempt| {
+            if attempt.previous().len() >= 5 {
+                return attempt.error("Terlalu banyak redirect");
+            }
+            if attempt.url().scheme() != "https" {
+                return attempt.error("Redirect ke non-HTTPS ditolak");
+            }
+            if let Some(host) = attempt.url().host_str() {
+                let h = host.trim_matches(|c| c == '[' || c == ']').to_lowercase();
+                if h == "localhost" || h.ends_with(".localhost") || h.ends_with(".local") {
+                    return attempt.error("Redirect ke host lokal ditolak");
+                }
+                if let Ok(ip) = h.parse::<std::net::IpAddr>() {
+                    if is_private_or_local_ip(&ip) {
+                        return attempt.error("Redirect ke IP privat ditolak");
+                    }
+                }
+            }
+            attempt.follow()
+        }))
         .user_agent("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36")
         .build()
         .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
 
-    let response = client
-        .get(&url)
+    let mut response = client
+        .get(validated_url)
         .header("Accept", "text/csv, text/plain, application/json, */*")
         .header("Cache-Control", "no-cache")
         .send()
@@ -310,10 +375,25 @@ async fn fetch_online_csv(url: String) -> Result<String, String> {
         return Err(format!("HTTP error {}", response.status()));
     }
 
-    response
-        .text()
+    if let Some(len) = response.content_length() {
+        if len > MAX_CSV_BYTES as u64 {
+            return Err(format!("Ukuran data CSV melebihi batas maksimum ({} MB)", MAX_CSV_BYTES / (1024 * 1024)));
+        }
+    }
+
+    let mut buf = Vec::new();
+    while let Some(chunk) = response
+        .chunk()
         .await
-        .map_err(|e| format!("Failed to read response text: {}", e))
+        .map_err(|e| format!("Failed reading response stream: {}", e))?
+    {
+        if buf.len() + chunk.len() > MAX_CSV_BYTES {
+            return Err(format!("Ukuran data CSV melebihi batas maksimum ({} MB)", MAX_CSV_BYTES / (1024 * 1024)));
+        }
+        buf.extend_from_slice(&chunk);
+    }
+
+    String::from_utf8(buf).map_err(|e| format!("Data CSV bukan UTF-8 valid: {}", e))
 }
 
 /// Download a binary asset (audio/image pack file) via Rust reqwest (bypasses WebView CORS)
@@ -324,9 +404,10 @@ async fn download_pack_asset(
     url: String,
     rel_path: String,
 ) -> Result<u64, String> {
-    if !url.starts_with("https://") {
-        return Err("URL aset wajib menggunakan HTTPS".to_string());
-    }
+    use std::io::Write;
+    const MAX_PACK_ASSET_BYTES: u64 = 100 * 1024 * 1024; // 100 MB cap
+
+    let validated_url = validate_public_https_url(&url)?;
     let clean_rel = rel_path.replace('\\', "/").trim_start_matches('/').to_string();
     if clean_rel.contains("..") || !clean_rel.starts_with("jws-assets/") {
         return Err(format!("Path target tidak valid: {}", rel_path));
@@ -349,8 +430,8 @@ async fn download_pack_asset(
         .build()
         .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
 
-    let resp = client
-        .get(&url)
+    let mut resp = client
+        .get(validated_url)
         .send()
         .await
         .map_err(|e| format!("Gagal mengunduh {}: {}", url, e))?;
@@ -359,19 +440,53 @@ async fn download_pack_asset(
         return Err(format!("HTTP {} saat mengunduh {}", resp.status(), url));
     }
 
-    let bytes = resp
-        .bytes()
-        .await
-        .map_err(|e| format!("Gagal membaca data unduhan: {}", e))?;
+    if let Some(len) = resp.content_length() {
+        if len > MAX_PACK_ASSET_BYTES {
+            return Err(format!("Ukuran file unduhan terlalu besar ({} byte)", len));
+        }
+    }
 
-    if bytes.is_empty() {
+    let part_path = dest_path.with_extension("download.part");
+    let mut part_file = std::fs::File::create(&part_path)
+        .map_err(|e| format!("Gagal menyiapkan file sementara {:?}: {}", part_path, e))?;
+
+    let mut total_bytes: u64 = 0;
+    while let Some(chunk) = resp
+        .chunk()
+        .await
+        .map_err(|e| {
+            let _ = std::fs::remove_file(&part_path);
+            format!("Gagal membaca data unduhan: {}", e)
+        })?
+    {
+        total_bytes += chunk.len() as u64;
+        if total_bytes > MAX_PACK_ASSET_BYTES {
+            drop(part_file);
+            let _ = std::fs::remove_file(&part_path);
+            return Err("Ukuran file unduhan melebihi batas aman 100 MB".to_string());
+        }
+        if let Err(e) = part_file.write_all(&chunk) {
+            drop(part_file);
+            let _ = std::fs::remove_file(&part_path);
+            return Err(format!("Gagal menulis unduhan: {}", e));
+        }
+    }
+
+    if total_bytes == 0 {
+        drop(part_file);
+        let _ = std::fs::remove_file(&part_path);
         return Err("File unduhan kosong (0 byte)".to_string());
     }
 
-    std::fs::write(&dest_path, &bytes)
-        .map_err(|e| format!("Gagal menyimpan ke {:?}: {}", dest_path, e))?;
+    let _ = part_file.flush();
+    drop(part_file);
 
-    Ok(bytes.len() as u64)
+    std::fs::rename(&part_path, &dest_path).map_err(|e| {
+        let _ = std::fs::remove_file(&part_path);
+        format!("Gagal menyimpan ke {:?}: {}", dest_path, e)
+    })?;
+
+    Ok(total_bytes)
 }
 
 #[tauri::command]

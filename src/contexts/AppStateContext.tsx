@@ -15,7 +15,7 @@ import {
     DEFAULT_ONLINE_FINANCE_SETTINGS,
     SlideType,
 } from '../types/appState';
-import { usePrayerTime } from './PrayerTimeContext';
+import { usePrayerTimeData, usePrayerTimeTicker } from './PrayerTimeContext';
 import { loadSettings, saveSettings } from '../utils/storage';
 import { useJWSStateMachine } from '../hooks/useJWSStateMachine';
 import { useAssetPreloader } from '../hooks/useAssetPreloader';
@@ -244,11 +244,80 @@ const RuntimeStateContext = createContext<{
 } | undefined>(undefined);
 const RuntimeCountdownContext = createContext<number | undefined>(undefined);
 
-export const AppStateProvider = ({ children }: { children: ReactNode }) => {
-    const { now, prayerItems, nextPrayer: prayerContextNextPrayer } = usePrayerTime();
+interface AppStateRuntimeProviderProps {
+    children: ReactNode;
+    settings: AppStateSettings;
+    isLoaded: boolean;
+    jumatStateLoaded: boolean;
+    tarhimDuration: number | null;
+    adzanFileDuration: number | null;
+    prayerItems: Array<{ id: string; name: string; time: Date }>;
+    prayerContextNextPrayer: { name: string; time: Date } | null;
+}
+
+/**
+ * Isolates the 1Hz `now` ticker from `SettingsContext` so consumers of `useSettings()`
+ * and `useRuntimeState()` do NOT re-render every second while in idle `standby`.
+ */
+const AppStateRuntimeProvider = ({
+    children,
+    settings,
+    isLoaded,
+    jumatStateLoaded,
+    tarhimDuration,
+    adzanFileDuration,
+    prayerItems,
+    prayerContextNextPrayer,
+}: AppStateRuntimeProviderProps) => {
+    const { now } = usePrayerTimeTicker();
     const [audioPlaying, setAudioPlaying] = useState<boolean>(false);
     const [activeSlideType, setActiveSlideType] = useState<SlideType | null>(null);
     const [activeSlideGroupId, setActiveSlideGroupId] = useState<string | null>(null);
+
+    useAssetPreloader({ nextPrayer: prayerContextNextPrayer, now });
+
+    const {
+        currentState, setCurrentState, currentPrayer, countdown, activeVideoId: smActiveVideoId,
+        forceState, resetToStandby, handleAudioEnd: handleMachineAudioEnd
+    } = useJWSStateMachine({
+        now, prayerItems, prayerContextNextPrayer, settings, isLoaded, tarhimDuration, adzanFileDuration, jumatStateLoaded
+    });
+
+    const prevMachineStateRef = useRef<AppState>(currentState);
+    useEffect(() => {
+        if (prevMachineStateRef.current !== currentState) {
+            prevMachineStateRef.current = currentState;
+            setActiveSlideType(null);
+            setActiveSlideGroupId(null);
+        }
+    }, [currentState]);
+
+    const handleAudioEnd = useCallback((t: 'tartil' | 'tarhim' | 'adzan') => {
+        setAudioPlaying(false);
+        handleMachineAudioEnd(t);
+    }, [handleMachineAudioEnd]);
+
+    const activeVideoId = currentState === 'live' ? smActiveVideoId : null;
+
+    const runtimeStateValue = useMemo(() => ({
+        currentState, currentPrayer, audioPlaying, isLoaded, activeSlideType, activeSlideGroupId,
+        activeVideoId,
+        setCurrentState, setActiveSlideType, setActiveSlideGroupId, setAudioPlaying, forceState, resetToStandby, handleAudioEnd
+    }), [currentState, currentPrayer, audioPlaying, isLoaded, activeSlideType, activeSlideGroupId, activeVideoId, setCurrentState, setActiveSlideType, setActiveSlideGroupId, setAudioPlaying, forceState, resetToStandby, handleAudioEnd]);
+
+    const memoizedChildren = useMemo(() => children, [children]);
+
+    return (
+        <RuntimeStateContext.Provider value={runtimeStateValue}>
+            <RuntimeCountdownContext.Provider value={countdown}>
+                {memoizedChildren}
+            </RuntimeCountdownContext.Provider>
+        </RuntimeStateContext.Provider>
+    );
+};
+
+export const AppStateProvider = ({ children }: { children: ReactNode }) => {
+    const { prayerItems, nextPrayer: prayerContextNextPrayer } = usePrayerTimeData();
     const [settings, setSettingsState] = useState<AppStateSettings>(DEFAULT_APP_STATE_SETTINGS);
     const [isLoaded, setIsLoaded] = useState(false);
     const [jumatStateLoaded, setJumatStateLoaded] = useState(false);
@@ -384,49 +453,23 @@ export const AppStateProvider = ({ children }: { children: ReactNode }) => {
         fetchDurations();
     }, [prayerContextNextPrayer, isLoaded, settings.media?.tarhimMediaType, settings.media?.tarhimVideo]);
 
-    useAssetPreloader({ nextPrayer: prayerContextNextPrayer, now });
-
-    const {
-        currentState, setCurrentState, currentPrayer, countdown, activeVideoId: smActiveVideoId,
-        forceState, resetToStandby, handleAudioEnd: handleMachineAudioEnd
-    } = useJWSStateMachine({
-        now, prayerItems, prayerContextNextPrayer, settings, isLoaded, tarhimDuration, adzanFileDuration, jumatStateLoaded
-    });
-
-    const prevMachineStateRef = useRef<AppState>(currentState);
-    if (prevMachineStateRef.current !== currentState) {
-        prevMachineStateRef.current = currentState;
-        if (activeSlideType !== null) {
-            setActiveSlideType(null);
-        }
-        if (activeSlideGroupId !== null) {
-            setActiveSlideGroupId(null);
-        }
-    }
-
-    const handleAudioEnd = useCallback((t: 'tartil' | 'tarhim' | 'adzan') => {
-        setAudioPlaying(false);
-        handleMachineAudioEnd(t);
-    }, [handleMachineAudioEnd]);
-
-    const activeVideoId = currentState === 'live' ? smActiveVideoId : null; // Ensure we only report ID when in live state
-
     const settingsValue = useMemo(() => ({ settings, setSettings }), [settings, setSettings]);
-    const runtimeStateValue = useMemo(() => ({
-        currentState, currentPrayer, audioPlaying, isLoaded, activeSlideType, activeSlideGroupId,
-        activeVideoId,
-        setCurrentState, setActiveSlideType, setActiveSlideGroupId, setAudioPlaying, forceState, resetToStandby, handleAudioEnd
-    }), [currentState, currentPrayer, audioPlaying, isLoaded, activeSlideType, activeSlideGroupId, activeVideoId, setCurrentState, setActiveSlideType, setActiveSlideGroupId, setAudioPlaying, forceState, resetToStandby, handleAudioEnd]);
 
     if (!isLoaded) return null;
 
     return (
         <SettingsContext.Provider value={settingsValue}>
-            <RuntimeStateContext.Provider value={runtimeStateValue}>
-                <RuntimeCountdownContext.Provider value={countdown}>
-                    {children}
-                </RuntimeCountdownContext.Provider>
-            </RuntimeStateContext.Provider>
+            <AppStateRuntimeProvider
+                settings={settings}
+                isLoaded={isLoaded}
+                jumatStateLoaded={jumatStateLoaded}
+                tarhimDuration={tarhimDuration}
+                adzanFileDuration={adzanFileDuration}
+                prayerItems={prayerItems}
+                prayerContextNextPrayer={prayerContextNextPrayer}
+            >
+                {children}
+            </AppStateRuntimeProvider>
         </SettingsContext.Provider>
     );
 };

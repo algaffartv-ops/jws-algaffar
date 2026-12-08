@@ -61,6 +61,15 @@ const AudioPlayer = memo(({ visible = false }: AudioPlayerProps) => {
     const currentCustomFileRef = useRef<string | null>(null);
     const lastMinuteTriggerRef = useRef<string>('');
     const lastPlayedStateRef = useRef<string | null>(null);
+    const errorTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
+
+    const scheduleErrorSkip = useCallback((fn: () => void) => {
+        const timerId = setTimeout(() => {
+            errorTimersRef.current.delete(timerId);
+            fn();
+        }, 2000);
+        errorTimersRef.current.add(timerId);
+    }, []);
 
     // Sync refs
     useEffect(() => { settingsRef.current = settings; }, [settings]);
@@ -131,13 +140,13 @@ const AudioPlayer = memo(({ visible = false }: AudioPlayerProps) => {
         } catch (err) {
             logger.error('Error playing track', err as Error);
             setError(`Audio Error: ${err}`);
-            setTimeout(() => {
+            scheduleErrorSkip(() => {
                 if (currentAttempt === playAttemptRef.current) {
                     handleTrackEndRef.current();
                 }
-            }, 2000);
+            });
         }
-    }, [setAudioPlaying]);
+    }, [setAudioPlaying, scheduleErrorSkip]);
 
     const handleTrackEnd = useCallback(() => {
         const nextIndex = currentTrackIndexRef.current + 1;
@@ -196,11 +205,11 @@ const AudioPlayer = memo(({ visible = false }: AudioPlayerProps) => {
 
         browserEngine.onError((msg) => {
             setError(`Browser error: ${msg}`);
-            setTimeout(() => {
+            scheduleErrorSkip(() => {
                 if (isPlayingRef.current) {
                     handleTrackEndRef.current();
                 }
-            }, 2000);
+            });
         });
 
         // Backend engine — listen to Tauri events
@@ -233,11 +242,11 @@ const AudioPlayer = memo(({ visible = false }: AudioPlayerProps) => {
                 if (!isMounted) return;
                 if (audioEngineRef.current !== 'backend') return;
                 setError(`Backend error: ${event.payload}`);
-                setTimeout(() => {
+                scheduleErrorSkip(() => {
                     if (isPlayingRef.current) {
                         handleTrackEndRef.current();
                     }
-                }, 2000);
+                });
             });
 
             // Handle beep event on Android (backend is dummy, so it emits this instead)
@@ -252,6 +261,8 @@ const AudioPlayer = memo(({ visible = false }: AudioPlayerProps) => {
 
         return () => {
             isMounted = false;
+            errorTimersRef.current.forEach((id) => clearTimeout(id));
+            errorTimersRef.current.clear();
             unlistenEnded?.();
             unlistenError?.();
             unlistenBeep?.();

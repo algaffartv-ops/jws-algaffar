@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ChevronRight, ChevronLeft, X } from 'lucide-react';
 import { useAppState } from '../../contexts/AppStateContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -6,6 +6,22 @@ import { PrayerSettings } from '../../types/prayerSettings';
 import { LayoutPosition } from '../../types/layout';
 import { AppStateSettings } from '../../types/appState';
 import { IndonesiaCity } from '../../utils/indonesiaCities';
+import {
+    PackDownloadProgress,
+    fetchAudioPacksCatalog,
+    fetchImagePacksCatalog,
+    downloadAudioPack,
+    downloadImagePack,
+    resolveAndApplyImagePackToSettings,
+} from '../../utils/mediaPackDownloader';
+import {
+    FALLBACK_APP_VERSION,
+    DesktopUpdateCheckResult,
+    DesktopUpdateDownloadProgress,
+    getCurrentAppVersion,
+    checkForDesktopUpdate,
+    downloadAndInstallDesktopUpdate,
+} from '../../utils/otaUpdater';
 import { ModalShell } from '../ui';
 import { ONBOARDING_STORAGE_KEY } from './Onboarding/constants';
 import {
@@ -13,6 +29,7 @@ import {
     OnboardingStepLocation,
     OnboardingStepAppearance,
     OnboardingStepSecurity,
+    OnboardingStepMediaAndOta,
     OnboardingStepSummary,
 } from './Onboarding/OnboardingSteps';
 
@@ -29,7 +46,7 @@ interface FirstRunOnboardingWizardProps {
     onSelectLayout: (layout: LayoutPosition) => void;
 }
 
-const TOTAL_STEPS = 5;
+const TOTAL_STEPS = 6;
 
 const FirstRunOnboardingWizard = ({
     isOpen,
@@ -63,7 +80,109 @@ const FirstRunOnboardingWizard = ({
     const [pinError, setPinError] = useState<string | null>(null);
     const [isSaving, setIsSaving] = useState(false);
 
+    // 1-Klik Audio & Image state
+    const [isDownloadingMedia, setIsDownloadingMedia] = useState(false);
+    const [mediaProgress, setMediaProgress] = useState<PackDownloadProgress | null>(null);
+    const [mediaStatusMsg, setMediaStatusMsg] = useState<string | null>(null);
+    const [mediaError, setMediaError] = useState<string | null>(null);
+    const [audioInstalled, setAudioInstalled] = useState(false);
+    const [imageInstalled, setImageInstalled] = useState(false);
+
+    // OTA Update state
+    const [appVersion, setAppVersion] = useState<string>(FALLBACK_APP_VERSION);
+    const [isCheckingOta, setIsCheckingOta] = useState(false);
+    const [isInstallingOta, setIsInstallingOta] = useState(false);
+    const [otaResult, setOtaResult] = useState<DesktopUpdateCheckResult | null>(null);
+    const [otaError, setOtaError] = useState<string | null>(null);
+    const [otaProgress, setOtaProgress] = useState<DesktopUpdateDownloadProgress | null>(null);
+
+    useEffect(() => {
+        if (isOpen) {
+            getCurrentAppVersion().then(setAppVersion).catch(() => {});
+        }
+    }, [isOpen]);
+
     if (!isOpen) return null;
+
+    const runDownloadStandardAudio = async () => {
+        const audioCatalog = await fetchAudioPacksCatalog();
+        const audioPack = audioCatalog.find((p) => p.id === 'standard_pack') || audioCatalog[0];
+        if (!audioPack) throw new Error('Katalog paket audio tidak ditemukan.');
+        const res = await downloadAudioPack(audioPack, setMediaProgress);
+        window.dispatchEvent(new Event('jws-audio-pack-updated'));
+        setAudioInstalled(true);
+        return { title: audioPack.title, res };
+    };
+
+    const runDownloadStandardImage = async () => {
+        const imageCatalog = await fetchImagePacksCatalog();
+        const imagePack = imageCatalog.find((p) => p.id === 'standard_image_pack') || imageCatalog[0];
+        if (!imagePack) throw new Error('Katalog paket gambar tidak ditemukan.');
+        const res = await downloadImagePack(imagePack, setMediaProgress);
+        await resolveAndApplyImagePackToSettings(res.downloadedAssets, setSettings);
+        setImageInstalled(true);
+        return { title: imagePack.title, res };
+    };
+
+    const handleDownloadMedia = async (mode: 'both' | 'audio' | 'image') => {
+        if (isDownloadingMedia) return;
+        setIsDownloadingMedia(true);
+        setMediaError(null);
+        setMediaStatusMsg(null);
+        try {
+            if (mode === 'both') {
+                const a = await runDownloadStandardAudio();
+                const i = await runDownloadStandardImage();
+                setMediaStatusMsg(
+                    `Berhasil! Audio (${a.res.succeeded}/${a.res.total} file) & Gambar Standar (${i.res.succeeded}/${i.res.total} file) sudah terpasang otomatis.`
+                );
+            } else if (mode === 'audio') {
+                const a = await runDownloadStandardAudio();
+                setMediaStatusMsg(
+                    `Paket "${a.title}" (${a.res.succeeded}/${a.res.total} file audio) berhasil terpasang.`
+                );
+            } else {
+                const i = await runDownloadStandardImage();
+                setMediaStatusMsg(
+                    `Paket "${i.title}" (${i.res.succeeded}/${i.res.total} gambar) berhasil terpasang ke slide & background.`
+                );
+            }
+        } catch (err) {
+            setMediaError(
+                `Gagal mengunduh paket (${err instanceof Error ? err.message : String(err)}). Pastikan internet aktif.`
+            );
+        } finally {
+            setIsDownloadingMedia(false);
+        }
+    };
+
+    const handleCheckOta = async () => {
+        if (isCheckingOta || isInstallingOta) return;
+        setIsCheckingOta(true);
+        setOtaError(null);
+        setOtaProgress(null);
+        try {
+            const res = await checkForDesktopUpdate();
+            setOtaResult(res);
+        } catch (err) {
+            setOtaError(err instanceof Error ? err.message : String(err));
+        } finally {
+            setIsCheckingOta(false);
+        }
+    };
+
+    const handleInstallOta = async () => {
+        const pending = otaResult?.rawUpdate;
+        if (!pending || isInstallingOta) return;
+        setIsInstallingOta(true);
+        setOtaError(null);
+        try {
+            await downloadAndInstallDesktopUpdate(pending, setOtaProgress);
+        } catch (err) {
+            setOtaError(`Gagal memasang pembaruan: ${err instanceof Error ? err.message : String(err)}`);
+            setIsInstallingOta(false);
+        }
+    };
 
     const handleNext = () => {
         if (step === 4) {
@@ -225,11 +344,35 @@ const FirstRunOnboardingWizard = ({
                     )}
 
                     {step === 5 && (
+                        <OnboardingStepMediaAndOta
+                            isDownloadingMedia={isDownloadingMedia}
+                            mediaProgress={mediaProgress}
+                            mediaStatusMsg={mediaStatusMsg}
+                            mediaError={mediaError}
+                            audioInstalled={audioInstalled}
+                            imageInstalled={imageInstalled}
+                            onDownloadBoth={() => handleDownloadMedia('both')}
+                            onDownloadAudioOnly={() => handleDownloadMedia('audio')}
+                            onDownloadImageOnly={() => handleDownloadMedia('image')}
+                            appVersion={appVersion}
+                            isCheckingOta={isCheckingOta}
+                            isInstallingOta={isInstallingOta}
+                            otaResult={otaResult}
+                            otaError={otaError}
+                            otaProgress={otaProgress}
+                            onCheckOta={handleCheckOta}
+                            onInstallOta={handleInstallOta}
+                        />
+                    )}
+
+                    {step === 6 && (
                         <OnboardingStepSummary
                             mosqueName={mosqueName}
                             adminUsername={adminUsername}
                             hasCustomPin={adminPin.trim().length >= 4}
                             selectedClockStyle={selectedClockStyle}
+                            audioInstalled={audioInstalled}
+                            imageInstalled={imageInstalled}
                         />
                     )}
                 </div>

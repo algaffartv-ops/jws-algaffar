@@ -169,21 +169,22 @@ export const getCurrentActivePrayer = (
             const totalStartOffset = prayerSettings.tartilDuration + effectiveTarhimDuration;
             
             const windowStart = new Date(item.time.getTime() - totalStartOffset * 60 * 1000);
-            let windowEndOffset = prayerSettings.iqomahDuration + prayerSettings.sholatDuration;
+            const doaSecs = (settings.media?.doaAdzanEnabled ?? true) ? (settings.media?.doaAdzanDuration ?? 45) : 0;
+            let windowEndSeconds = (prayerSettings.adzanDuration + prayerSettings.iqomahDuration + prayerSettings.sholatDuration) * 60 + doaSecs;
 
             // Special handling for Friday Dhuhr
             if (prayerId === 'dhuhr' && isFriday(now) && settings.jumat.enabled) {
-                windowEndOffset = settings.jumat.waktuJumatDuration +
+                windowEndSeconds = (settings.jumat.waktuJumatDuration +
                     settings.jumat.khutbahDuration +
-                    settings.jumat.sholatJumatDuration;
+                    settings.jumat.sholatJumatDuration) * 60;
             } else if (prayerId === 'isha' && settings.ramadhan?.isRamadhan) {
                 // Add Tarawih durations to Isha's active window
-                windowEndOffset += (settings.ramadhan.tarawihDuration || 15) +
+                windowEndSeconds += ((settings.ramadhan.tarawihDuration || 15) +
                     (settings.ramadhan.ceramahDuration ?? 15) +
-                    (settings.ramadhan.sholatTarawihDuration || 45);
+                    (settings.ramadhan.sholatTarawihDuration || 45)) * 60;
             }
 
-            const windowEnd = new Date(item.time.getTime() + windowEndOffset * 60 * 1000);
+            const windowEnd = new Date(item.time.getTime() + windowEndSeconds * 1000);
 
             // If now is within this window, this is the active prayer
             if (now >= windowStart && now <= windowEnd) {

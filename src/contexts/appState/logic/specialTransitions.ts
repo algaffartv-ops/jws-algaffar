@@ -1,6 +1,6 @@
 import { differenceInSeconds, isAfter, isBefore, setHours, setMinutes } from 'date-fns';
 import { AppStateSettings, PrayerId } from '../../../types/appState';
-import { getCurrentActivePrayer, getNextObligatoryPrayer } from '../helpers';
+import { getNextObligatoryPrayer } from '../helpers';
 import { StateMachineContext, StateMachineResult } from '../stateMachine';
 
 /**
@@ -73,56 +73,67 @@ export const getLiveModeState = (ctx: StateMachineContext): { state: 'live', cou
     // 2. Scheduled Multi-Slot Live Mode
     if (!liveMode.enabled || !liveMode.slots || liveMode.slots.length === 0) return null;
 
-    const activePrayer = getCurrentActivePrayer(prayerItems, now, settings);
-    let target: { id: PrayerId; time: Date } | null = null;
+    // Never interrupt an active core prayer execution stage with scheduled Live
+    const activePrayerStages = new Set([
+        'tartil', 'tarhim', 'adzan', 'doa_adzan', 'menunggu_iqomah', 'pelaksanaan_sholat',
+        'waktu_jumat', 'khutbah', 'pelaksanaan_jumat',
+        'tarawih', 'ceramah_tarawih', 'sholat_tarawih',
+    ]);
+    if (activePrayerStages.has(ctx.currentState)) return null;
 
-    if (activePrayer) {
-        target = activePrayer;
-    } else {
-        target = getNextObligatoryPrayer(prayerItems, now);
+    const obligatoryIds: PrayerId[] = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+    const candidates: Array<{ id: PrayerId; time: Date }> = prayerItems
+        .filter((p): p is { id: PrayerId; time: Date } => obligatoryIds.includes(p.id as PrayerId))
+        .map((p) => ({ id: p.id, time: p.time }));
+
+    const nextObligatory = getNextObligatoryPrayer(prayerItems, now);
+    if (nextObligatory && !candidates.some((c) => c.id === nextObligatory.id && c.time.getTime() === nextObligatory.time.getTime())) {
+        candidates.push(nextObligatory);
     }
 
-    if (!target) return null;
+    for (const target of candidates) {
+        const prayerSettings = settings.prayerSettings[target.id];
+        if (!prayerSettings) continue;
+        const diffSeconds = differenceInSeconds(now, target.time);
 
-    const prayerSettings = settings.prayerSettings[target.id];
-    const diffSeconds = differenceInSeconds(now, target.time);
+        for (const slot of liveMode.slots) {
+            if (!slot.enabled) continue;
+            if (slot.targetPrayers && !slot.targetPrayers.includes(target.id)) continue;
 
-    for (const slot of liveMode.slots) {
-        if (!slot.enabled) continue;
-        if (slot.targetPrayers && !slot.targetPrayers.includes(target.id)) continue;
+            let liveStartSecs = 0;
+            let liveStopSecs = 0;
 
-        let liveStartSecs = 0;
-        let liveStopSecs = 0;
-
-        if (slot.triggerState === 'tartil') {
-            const refPoint = -(prayerSettings.tartilDuration * 60);
-            liveStartSecs = refPoint - (slot.startOffset * 60);
-            liveStopSecs = refPoint - (slot.stopOffset * 60);
-        } else {
-            const adzanSecs = prayerSettings.adzanDuration * 60;
-            const iqomahSecs = prayerSettings.iqomahDuration * 60;
-            const sholatSecs = prayerSettings.sholatDuration * 60;
-            const refPoint = adzanSecs + iqomahSecs + sholatSecs;
-            liveStartSecs = refPoint + (slot.startOffset * 60);
-            liveStopSecs = refPoint + (slot.stopOffset * 60);
-        }
-
-        if (diffSeconds >= liveStartSecs && diffSeconds < liveStopSecs) {
-            // Resolve channel video ID dynamically from presets if Makkah / Madinah
-            let resolvedVideoId = '';
-            if (slot.channelType === 'madinah' || slot.channelId === '9A1S0xAPVIs') {
-                resolvedVideoId = extractYouTubeId(liveMode.presets?.madinahId) || '9A1S0xAPVIs';
-            } else if (slot.channelType === 'makkah' || slot.channelId === 'Cm1v4bteXbI') {
-                resolvedVideoId = extractYouTubeId(liveMode.presets?.makkahId) || 'Cm1v4bteXbI';
+            if (slot.triggerState === 'tartil') {
+                const refPoint = -(prayerSettings.tartilDuration * 60);
+                liveStartSecs = refPoint - (slot.startOffset * 60);
+                liveStopSecs = refPoint - (slot.stopOffset * 60);
             } else {
-                resolvedVideoId = extractYouTubeId(slot.channelId) || extractYouTubeId(liveMode.presets?.makkahId) || 'Cm1v4bteXbI';
+                const adzanSecs = prayerSettings.adzanDuration * 60;
+                const doaEnabled = settings.media?.doaAdzanEnabled ?? true;
+                const doaSecs = doaEnabled ? (settings.media?.doaAdzanDuration ?? 45) : 0;
+                const iqomahSecs = prayerSettings.iqomahDuration * 60;
+                const sholatSecs = prayerSettings.sholatDuration * 60;
+                const refPoint = adzanSecs + doaSecs + iqomahSecs + sholatSecs;
+                liveStartSecs = refPoint + (slot.startOffset * 60);
+                liveStopSecs = refPoint + (slot.stopOffset * 60);
             }
 
-            return {
-                state: 'live',
-                countdown: liveStopSecs - diffSeconds,
-                videoID: resolvedVideoId
-            };
+            if (diffSeconds >= liveStartSecs && diffSeconds < liveStopSecs) {
+                let resolvedVideoId = '';
+                if (slot.channelType === 'madinah' || slot.channelId === '9A1S0xAPVIs') {
+                    resolvedVideoId = extractYouTubeId(liveMode.presets?.madinahId) || '9A1S0xAPVIs';
+                } else if (slot.channelType === 'makkah' || slot.channelId === 'Cm1v4bteXbI') {
+                    resolvedVideoId = extractYouTubeId(liveMode.presets?.makkahId) || 'Cm1v4bteXbI';
+                } else {
+                    resolvedVideoId = extractYouTubeId(slot.channelId) || extractYouTubeId(liveMode.presets?.makkahId) || 'Cm1v4bteXbI';
+                }
+
+                return {
+                    state: 'live',
+                    countdown: liveStopSecs - diffSeconds,
+                    videoID: resolvedVideoId
+                };
+            }
         }
     }
     return null;
@@ -144,7 +155,8 @@ export const processSpecialTransitions = (ctx: StateMachineContext): StateMachin
     // 2. Mode Live
     const liveResult = getLiveModeState(ctx);
     if (liveResult) {
-        if (currentState !== 'live' || settings.activeLiveVideoId !== liveResult.videoID) {
+        const currentActiveVideoId = ctx.activeVideoId ?? settings.activeLiveVideoId ?? null;
+        if (currentState !== 'live' || currentActiveVideoId !== liveResult.videoID) {
             return {
                 newState: 'live',
                 newCountdown: liveResult.countdown,

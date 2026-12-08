@@ -240,29 +240,27 @@ const CustomAudioSettingsForm = () => {
     };
 
     return (
-        <div className="space-y-6 pb-20">
-            {/* Header */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 bg-[var(--color-bg-secondary)] p-6 rounded-[2.5rem] border border-[var(--color-border)] shadow-xl">
-                <div className="flex items-center gap-4">
-                    <div className="p-3 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-2xl shadow-lg shadow-indigo-500/20">
-                        <Volume2 className="w-8 h-8 text-white" />
+        <div className="space-y-6 pb-8">
+            {/* Header Card (mengikuti standar Audio Sholat) */}
+            <div className="bg-[var(--color-bg-secondary)] border border-[var(--color-border)] rounded-xl p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                    <div className="p-2.5 bg-[var(--color-accent)]/20 rounded-lg">
+                        <Volume2 className="w-5 h-5 text-[var(--color-accent)]" />
                     </div>
                     <div>
-                        <h2 className="text-2xl font-black text-white tracking-tight uppercase">Audio Terpusat</h2>
-                        <div className="flex items-center gap-2">
-                            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                            <p className="text-white/40 text-[10px] font-bold uppercase tracking-widest">
-                                System Ready • {customFiles.length} Assets
-                            </p>
-                        </div>
+                        <h3 className="font-bold text-[var(--color-text-primary)]">Audio Kustom &amp; Pengumuman</h3>
+                        <p className="text-xs text-[var(--color-text-secondary)]">
+                            {customFiles.length} file MP3 tersedia di perpustakaan audio
+                        </p>
                     </div>
                 </div>
 
-                <div className="flex p-1.5 bg-[var(--color-bg-primary)] rounded-2xl border border-[var(--color-border)] w-full md:w-auto">
+                {/* Pill Tabs (mengikuti gaya tab sholat standar) */}
+                <div className="flex flex-wrap gap-2">
                     {([
-                        { id: 'library', label: 'LIBRARY', icon: FileAudio },
-                        { id: 'live', label: 'LIVE', icon: Zap },
-                        { id: 'schedule', label: 'JADWAL', icon: Calendar },
+                        { id: 'library', label: 'Library Audio', icon: FileAudio },
+                        { id: 'live', label: 'Siaran Langsung', icon: Zap },
+                        { id: 'schedule', label: 'Jadwal Rutin', icon: Calendar },
                     ] as const).map((tab) => {
                         const Icon = tab.icon;
                         const active = activeTab === tab.id;
@@ -272,13 +270,13 @@ const CustomAudioSettingsForm = () => {
                                 type="button"
                                 data-active={active ? 'true' : undefined}
                                 onClick={() => setActiveTab(tab.id)}
-                                className={`flex-1 md:flex-none flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl text-xs font-black transition-all duration-300 ${
+                                className={`flex items-center gap-2 px-5 py-2 rounded-full text-sm font-bold transition-all ${
                                     active
-                                        ? 'bg-[var(--color-accent)] text-[var(--color-accent-content)] shadow-lg'
-                                        : 'text-white/40 hover:text-white/70 hover:bg-white/5'
+                                        ? 'bg-[var(--color-accent)] text-[var(--color-bg-secondary)] shadow-md'
+                                        : 'bg-[var(--color-bg-primary)] text-[var(--color-text-secondary)] border border-[var(--color-border)] hover:border-[var(--color-accent)]/40'
                                 }`}
                             >
-                                <Icon className={`w-3.5 h-3.5 ${active ? 'fill-current' : ''}`} />
+                                <Icon className="w-4 h-4" />
                                 {tab.label}
                             </button>
                         );
@@ -286,7 +284,7 @@ const CustomAudioSettingsForm = () => {
                 </div>
             </div>
 
-            <div className="min-h-[400px]">
+            <div>
                 {activeTab === 'library' && (
                     <CustomAudioLibraryTab
                         totalFilesCount={customFiles.length}
@@ -346,23 +344,11 @@ const CustomAudioSettingsForm = () => {
                 )}
             </div>
 
-            <div className="bg-gradient-to-br from-indigo-500/10 to-purple-600/10 backdrop-blur-3xl border border-white/5 rounded-[2rem] p-10 shadow-2xl relative overflow-hidden group">
-                <div className="absolute top-0 left-0 w-1 h-full bg-gradient-to-b from-indigo-500 to-purple-600" />
-                <div className="flex flex-col md:flex-row items-center gap-8 relative z-10">
-                    <div className="w-20 h-20 rounded-[2rem] bg-white/5 flex items-center justify-center text-4xl shadow-inner group-hover:scale-110 transition-transform duration-500">
-                        💡
-                    </div>
-                    <div className="flex-1 space-y-2 text-center md:text-left">
-                        <h4 className="text-xl font-black text-white uppercase tracking-tighter">Pusat Bantuan Audio</h4>
-                        <p className="text-white/40 text-sm leading-relaxed font-bold">
-                            Gunakan panel di atas untuk mengelola ekosistem audio masjid Anda. Tab{' '}
-                            <span className="text-indigo-400">LIBRARY</span> untuk manajemen file,{' '}
-                            <span className="text-amber-400">JADWAL</span> untuk otomasi rutin, dan{' '}
-                            <span className="text-emerald-400">LIVE</span> untuk pengumuman mendadak. Pastikan format file adalah{' '}
-                            <b>MP3</b> untuk kompatibilitas terbaik.
-                        </p>
-                    </div>
-                </div>
+            <div className="bg-[var(--color-bg-secondary)] border border-[var(--color-border)] rounded-xl p-4 text-xs text-[var(--color-text-secondary)] leading-relaxed">
+                <strong className="text-[var(--color-text-primary)]">Tips:</strong> Gunakan tab{' '}
+                <strong className="text-[var(--color-accent)]">Library Audio</strong> untuk mengelola file MP3,{' '}
+                <strong className="text-[var(--color-accent)]">Siaran Langsung</strong> untuk pengumuman mendadak, dan{' '}
+                <strong className="text-[var(--color-accent)]">Jadwal Rutin</strong> untuk pemutaran otomatis harian/mingguan.
             </div>
 
             <UsbImportModal

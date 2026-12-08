@@ -65,25 +65,25 @@ const QrSplitOverlay: React.FC<QrSplitOverlayProps> = ({
 
     const bottomLeftContent = (
         <div
-            className={`w-[88%] flex flex-col border-2 shadow-2xl ${
+            className={`w-[88%] flex flex-col border-2 shadow-2xl backdrop-blur-md ${
                 isCompactSlide ? 'rounded-2xl px-4 py-3 gap-1.5' : 'rounded-3xl px-6 py-4 gap-2'
             }`}
             style={{
-                backgroundColor: 'color-mix(in srgb, var(--color-bg-card, #0f172a) 92%, transparent)',
-                borderColor: `${accentHex}8C`,
+                background: 'var(--color-panel-bg, color-mix(in srgb, var(--color-bg-secondary, #0f172a) 90%, transparent))',
+                borderColor: 'color-mix(in srgb, var(--color-accent, #fbbf24) 55%, var(--color-border, rgba(255,255,255,0.2)))',
             }}
         >
             <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                     <Landmark
                         className={isCompactSlide ? 'w-4 h-4' : 'w-5 h-5'}
-                        style={{ color: accentHex }}
+                        style={{ color: 'var(--color-accent, #fbbf24)' }}
                     />
                     <span
                         className={`font-extrabold uppercase tracking-[0.12em] ${
                             isCompactSlide ? 'text-xs' : 'text-sm'
                         }`}
-                        style={{ color: accentHex }}
+                        style={{ color: 'var(--color-accent, #fbbf24)' }}
                     >
                         REKENING INFAQ &amp; TRANSFER
                     </span>
@@ -94,8 +94,8 @@ const QrSplitOverlay: React.FC<QrSplitOverlayProps> = ({
                             isCompactSlide ? 'px-2.5 py-0.5 text-xs' : 'px-3.5 py-1 text-sm'
                         }`}
                         style={{
-                            backgroundColor: `${accentHex}33`,
-                            borderColor: `${accentHex}80`,
+                            backgroundColor: 'color-mix(in srgb, var(--color-accent, #fbbf24) 20%, transparent)',
+                            borderColor: 'color-mix(in srgb, var(--color-accent, #fbbf24) 50%, transparent)',
                             color: 'var(--color-text-primary, #ffffff)',
                         }}
                     >
@@ -115,19 +115,26 @@ const QrSplitOverlay: React.FC<QrSplitOverlayProps> = ({
                         {nomorRekening.trim() || '-'}
                     </div>
                     <div
-                        className={`font-semibold truncate text-white/90 ${
+                        className={`font-semibold truncate ${
                             isCompactSlide ? 'text-base' : 'text-xl'
                         }`}
+                        style={{ color: 'var(--color-text-primary, #ffffff)' }}
                     >
                         a.n. {atasNama.trim() || brandName}
                     </div>
                 </>
             ) : (
                 <>
-                    <div className={`font-bold text-white ${isCompactSlide ? 'text-lg' : 'text-2xl'}`}>
+                    <div
+                        className={`font-bold ${isCompactSlide ? 'text-lg' : 'text-2xl'}`}
+                        style={{ color: 'var(--color-text-primary, #ffffff)' }}
+                    >
                         Pembayaran Non-Tunai via QRIS
                     </div>
-                    <div className={`text-white/75 ${isCompactSlide ? 'text-xs' : 'text-base'}`}>
+                    <div
+                        className={isCompactSlide ? 'text-xs' : 'text-base'}
+                        style={{ color: 'var(--color-text-secondary, rgba(255,255,255,0.75))' }}
+                    >
                         Scan QR Code di samping dengan aplikasi Mobile Banking / E-Wallet
                     </div>
                 </>

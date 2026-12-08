@@ -345,6 +345,30 @@ fn sanitize_audio_filename(raw_name: &str) -> String {
     clean
 }
 
+/// Validate and normalize a relative asset category subpath (e.g. `adzan/fajr` or `custom`)
+/// while strictly rejecting traversal (`..`), empty segments, drive letters, or unsafe chars.
+fn sanitize_relative_category(raw: &str) -> Result<PathBuf, String> {
+    let normalized = raw.replace('\\', "/");
+    let trimmed = normalized.trim_matches('/');
+    if trimmed.is_empty() {
+        return Err("Kategori aset tidak boleh kosong".to_string());
+    }
+    let mut out = PathBuf::new();
+    for seg in trimmed.split('/') {
+        if seg.is_empty() || seg == "." || seg == ".." {
+            return Err(format!("Kategori aset tidak valid: {}", raw));
+        }
+        if !seg
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+        {
+            return Err(format!("Karakter tidak diizinkan pada kategori aset: {}", raw));
+        }
+        out.push(seg);
+    }
+    Ok(out)
+}
+
 /// Copy audio files from USB or Internal Storage (including Android `content://` URIs)
 /// directly into `jws-assets/audio/{category}/`
 #[tauri::command]
@@ -354,8 +378,13 @@ pub fn import_usb_audio(
     category: String,
     target_filename: Option<String>,
 ) -> Result<usize, String> {
+    let safe_category = sanitize_relative_category(&category)?;
     let app_data = app.path().app_data_dir().map_err(|e| e.to_string())?;
-    let target_dir = app_data.join("jws-assets").join("audio").join(&category);
+    let assets_root = app_data.join("jws-assets");
+    let target_dir = assets_root.join("audio").join(&safe_category);
+    if !target_dir.starts_with(&assets_root) {
+        return Err("Path tujuan di luar direktori jws-assets".to_string());
+    }
 
     if !target_dir.exists() {
         fs::create_dir_all(&target_dir).map_err(|e| format!("Gagal membuat folder: {}", e))?;
@@ -366,10 +395,11 @@ pub fn import_usb_audio(
 
     for (i, src) in source_paths.iter().enumerate() {
         let dest_name = if let Some(ref custom_name) = target_filename {
+            let safe_custom = sanitize_audio_filename(custom_name);
             if source_paths.len() == 1 {
-                custom_name.clone()
+                safe_custom
             } else {
-                format!("{}_{}", i, custom_name)
+                format!("{}_{}", i, safe_custom)
             }
         } else {
             sanitize_audio_filename(src)
@@ -465,10 +495,12 @@ pub fn save_asset_chunk(
         _ => "audio",
     };
 
-    let target_dir = app_data
-        .join("jws-assets")
-        .join(type_folder)
-        .join(&category);
+    let safe_category = sanitize_relative_category(&category)?;
+    let assets_root = app_data.join("jws-assets");
+    let target_dir = assets_root.join(type_folder).join(&safe_category);
+    if !target_dir.starts_with(&assets_root) {
+        return Err("Path kategori aset berada di luar jws-assets".to_string());
+    }
 
     if !target_dir.exists() {
         fs::create_dir_all(&target_dir)
@@ -477,8 +509,9 @@ pub fn save_asset_chunk(
 
     let safe_name = Path::new(&filename)
         .file_name()
-        .map(|n| n.to_string_lossy().to_string())
-        .unwrap_or_else(|| "asset.bin".to_string());
+        .map(|n| n.to_string_lossy().trim().to_string())
+        .filter(|n| !n.is_empty() && n != "." && n != "..")
+        .ok_or_else(|| "Nama file aset tidak valid".to_string())?;
 
     let dest_path = target_dir.join(&safe_name);
 
@@ -500,4 +533,25 @@ pub fn save_asset_chunk(
         .map_err(|e| format!("Gagal flush file: {}", e))?;
 
     Ok(dest_path.to_string_lossy().to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sanitize_relative_category_blocks_path_traversal() {
+        assert!(sanitize_relative_category("../etc").is_err());
+        assert!(sanitize_relative_category("adzan/../../secret").is_err());
+        assert!(sanitize_relative_category("..\\windows").is_err());
+        assert!(sanitize_relative_category("").is_err());
+        assert!(sanitize_relative_category("adzan/fajr").is_ok());
+        assert!(sanitize_relative_category("custom_audio-1").is_ok());
+    }
+
+    #[test]
+    fn sanitize_audio_filename_strips_directory_components() {
+        assert_eq!(sanitize_audio_filename("../../evil.mp3"), "evil.mp3");
+        assert_eq!(sanitize_audio_filename("..\\..\\payload.wav"), "payload.wav");
+    }
 }

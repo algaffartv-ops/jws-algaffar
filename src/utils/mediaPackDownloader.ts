@@ -1,4 +1,6 @@
-import { invoke } from '@tauri-apps/api/core';
+import { invoke, convertFileSrc } from '@tauri-apps/api/core';
+import { appDataDir, join } from '@tauri-apps/api/path';
+import type { AppStateSettings } from '../types/appState';
 
 /**
  * Official 1-Click CDN Manifest URLs (identical to alGaffar_tv AppEndpoints.kt)
@@ -214,4 +216,111 @@ export async function downloadImagePack(
     };
     onProgress?.(done);
     return done;
+}
+
+export interface DownloadedImageAsset {
+    target: string;
+    relPath: string;
+    title: string;
+    duration: number;
+}
+
+/**
+ * Resolve downloaded pack assets to playable asset:// URLs and map them
+ * into AppStateSettings (slides, media slots, and brand logo).
+ */
+export async function resolveAndApplyImagePackToSettings(
+    downloadedAssets: DownloadedImageAsset[],
+    setSettings: React.Dispatch<React.SetStateAction<AppStateSettings>>
+): Promise<void> {
+    if (downloadedAssets.length === 0) return;
+
+    const baseDir = await appDataDir();
+    const resolvedList = await Promise.all(
+        downloadedAssets.map(async (asset) => {
+            const fullPath = await join(baseDir, asset.relPath);
+            return {
+                ...asset,
+                fileName: asset.relPath.split('/').pop() || asset.relPath,
+                assetUrl: convertFileSrc(fullPath),
+            };
+        })
+    );
+
+    setSettings((prev) => {
+        const nextMedia = { ...prev.media };
+        const nextBrand = { ...prev.brand };
+        const existingSlides = [...(prev.slides?.slides || [])];
+        const tartilImgs = [...(prev.media?.tartilImages || [])];
+        const tarhimImgs = [...(prev.media?.tarhimImages || [])];
+
+        for (const asset of resolvedList) {
+            switch (asset.target) {
+                case 'slide_image':
+                    if (!existingSlides.some((s) => s.content === asset.fileName)) {
+                        existingSlides.push({
+                            id: `cdn_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                            type: 'image',
+                            content: asset.fileName,
+                            duration: asset.duration || 12,
+                            enabled: true,
+                            title: asset.title,
+                        });
+                    }
+                    break;
+                case 'tartil_image':
+                    if (!tartilImgs.includes(asset.assetUrl)) tartilImgs.push(asset.assetUrl);
+                    nextMedia.tartilImages = tartilImgs;
+                    nextMedia.tartilImage = tartilImgs[0];
+                    break;
+                case 'tarhim_image':
+                    if (!tarhimImgs.includes(asset.assetUrl)) tarhimImgs.push(asset.assetUrl);
+                    nextMedia.tarhimImages = tarhimImgs;
+                    nextMedia.tarhimImage = tarhimImgs[0];
+                    break;
+                case 'doa_adzan':
+                    nextMedia.doaAdzanImage = asset.assetUrl;
+                    break;
+                case 'khutbah_jumat':
+                    nextMedia.khutbahJumatImage = asset.assetUrl;
+                    break;
+                case 'khutbah_idul_fitri':
+                    nextMedia.khutbahIdulFitriImage = asset.assetUrl;
+                    break;
+                case 'khutbah_idul_adha':
+                    nextMedia.khutbahIdulAdhaImage = asset.assetUrl;
+                    break;
+                case 'ceramah_tarawih':
+                    nextMedia.ceramahTarawihImage = asset.assetUrl;
+                    break;
+                case 'sholat_5_waktu':
+                    nextMedia.sholat5WaktuImage = asset.assetUrl;
+                    break;
+                case 'sholat_jumat':
+                    nextMedia.sholatJumatImage = asset.assetUrl;
+                    break;
+                case 'sholat_idul_fitri':
+                    nextMedia.sholatIdulFitriImage = asset.assetUrl;
+                    break;
+                case 'sholat_idul_adha':
+                    nextMedia.sholatIdulAdhaImage = asset.assetUrl;
+                    break;
+                case 'sholat_tarawih_witir':
+                    nextMedia.sholatTarawihWitirImage = asset.assetUrl;
+                    break;
+                case 'logo':
+                    nextBrand.logo = asset.assetUrl;
+                    break;
+            }
+        }
+        return {
+            ...prev,
+            brand: nextBrand,
+            media: nextMedia,
+            slides: {
+                ...prev.slides,
+                slides: existingSlides,
+            },
+        };
+    });
 }

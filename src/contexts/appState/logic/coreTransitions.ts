@@ -42,30 +42,12 @@ export const handleStandbyState = (
                 shouldTransition: true
             };
         } else if (prayerSettings.isTartil) {
-             // If Tarhim is disabled but Tartil is still active during the Tarhim threshold 
-             // (user might want Tartil to play all the way to Adzan)
-             // But based on user request, Tartil stops at Tarhim start time regardless. 
-             // IF Tarhim is OFF, and Tartil is ON, what happens? 
-             // Wait, if it's already in Tartil, it should stay in Tartil until 0 if Tarhim is off.
-             // But we are in Standby currently. So if we hit Tarhim threshold in Standby, and Tarhim is OFF, 
-             // we should check if Tartil is ON and jump into it? No, if we're in standby and reach tarhim threshold,
-             // it means either Tartil was off or we skipped it.
              return {
                  newState: 'tartil',
                  newPrayer: targetPrayer.id,
                  newCountdown: secondsToPrayer,
                  shouldTransition: true
              };
-        } else {
-            // Both disabled, jump to Adzan when time is 0
-            if (secondsToPrayer <= 0) {
-                return {
-                    newState: 'adzan',
-                    newPrayer: targetPrayer.id,
-                    newCountdown: prayerSettings.adzanDuration * 60,
-                    shouldTransition: true
-                };
-            }
         }
     }
 
@@ -260,8 +242,10 @@ export const processCoreTransitions = (ctx: StateMachineContext, targetPrayer: {
     }
 
     // 2. Standby Slideshow
+    const nowMs = now.getTime();
+    const enteredRefClockMs = stateEnteredAt && stateEnteredAt > nowMs ? Date.now() : nowMs;
     if (settings.standbySlideshow?.enabled && currentState === 'standby') {
-        const elapsedSinceTransition = (Date.now() - stateEnteredAt) / 1000;
+        const elapsedSinceTransition = stateEnteredAt ? (enteredRefClockMs - stateEnteredAt) / 1000 : 0;
         if (elapsedSinceTransition >= settings.standbySlideshow.durationMain) {
             return { newState: 'standby_slideshow', shouldTransition: true };
         }
@@ -289,7 +273,7 @@ export const processCoreTransitions = (ctx: StateMachineContext, targetPrayer: {
             return handleTarhimState(secondsToPrayer, targetPrayer, settings, now, adzanFileDuration);
 
         case 'adzan': {
-            const timeInAdzan = Date.now() - stateEnteredAt;
+            const timeInAdzan = stateEnteredAt ? (enteredRefClockMs - stateEnteredAt) : Infinity;
             if (timeInAdzan < 5000) return null;
             if (countdown <= 0) {
                 const doaEnabled = settings.media?.doaAdzanEnabled ?? true;

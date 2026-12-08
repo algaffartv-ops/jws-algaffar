@@ -439,13 +439,18 @@ fn get_wifi_status_impl() -> WifiStatus {
                 if let Some((k, v)) = line.split_once(':') {
                     let key = k.trim().to_lowercase();
                     let val = v.trim().to_string();
-                    if key == "name" && iface.is_none() {
+                    let val_low = val.to_lowercase();
+                    if (key == "name" || key == "nama") && iface.is_none() {
                         iface = Some(val);
-                    } else if key == "state" && val.to_lowercase().contains("connected") && !val.to_lowercase().contains("dis") {
+                    } else if (key == "state" || key == "status" || key == "keadaan")
+                        && ((val_low.contains("connected") && !val_low.contains("dis"))
+                            || val_low.contains("tersambung")
+                            || val_low.contains("terhubung"))
+                    {
                         connected = true;
                     } else if key == "ssid" && !val.is_empty() {
                         ssid = Some(val);
-                    } else if key == "signal" {
+                    } else if key == "signal" || key == "sinyal" {
                         signal = val.trim_end_matches('%').trim().parse::<u8>().ok();
                     }
                 }
@@ -526,11 +531,11 @@ fn scan_wifi_networks_impl() -> Result<Vec<WifiNetwork>, String> {
             if let Some((_, val)) = trimmed.split_once(':') {
                 cur_ssid = Some(val.trim().to_string());
             }
-        } else if trimmed.starts_with("Authentication") {
+        } else if trimmed.starts_with("Authentication") || trimmed.starts_with("Autentikasi") {
             if let Some((_, val)) = trimmed.split_once(':') {
                 cur_sec = val.trim().to_string();
             }
-        } else if trimmed.starts_with("Signal") {
+        } else if trimmed.starts_with("Signal") || trimmed.starts_with("Sinyal") {
             if let Some((_, val)) = trimmed.split_once(':') {
                 if let Ok(pct) = val.trim().trim_end_matches('%').trim().parse::<u8>() {
                     if pct > cur_sig {
@@ -553,12 +558,14 @@ fn connect_wifi_impl(ssid: &str, password: Option<&str>) -> Result<WifiStatus, S
                 .replace('&', "&amp;")
                 .replace('<', "&lt;")
                 .replace('>', "&gt;")
-                .replace('"', "&quot;");
+                .replace('"', "&quot;")
+                .replace('\'', "&apos;");
             let escaped_pw = pw
                 .replace('&', "&amp;")
                 .replace('<', "&lt;")
                 .replace('>', "&gt;")
-                .replace('"', "&quot;");
+                .replace('"', "&quot;")
+                .replace('\'', "&apos;");
             let profile_xml = format!(
                 r#"<?xml version="1.0"?>
 <WLANProfile xmlns="http://www.microsoft.com/networking/WLAN/profile/v1">
@@ -574,12 +581,18 @@ fn connect_wifi_impl(ssid: &str, password: Option<&str>) -> Result<WifiStatus, S
                 ssid = escaped_ssid,
                 pw = escaped_pw
             );
-            let temp_path = std::env::temp_dir().join("jws_wifi_profile.xml");
+            let temp_path = std::env::temp_dir().join(format!(
+                "jws_wifi_profile_{}.xml",
+                std::process::id()
+            ));
+            let xml_len = profile_xml.len();
             std::fs::write(&temp_path, profile_xml).map_err(|e| e.to_string())?;
             let path_str = temp_path.to_string_lossy().to_string();
             let _ = Command::new("netsh")
                 .args(["wlan", "add", "profile", &format!("filename={}", path_str)])
                 .output();
+            // Zero-wipe temporary XML buffer before deletion so plaintext WPA key does not linger
+            let _ = std::fs::write(&temp_path, vec![0u8; xml_len]);
             let _ = std::fs::remove_file(&temp_path);
         }
     }
@@ -627,7 +640,7 @@ fn list_saved_wifi_profiles_impl() -> Result<Vec<SavedWifiProfile>, String> {
         if let Some((k, v)) = line.split_once(':') {
             let key = k.trim().to_lowercase();
             let val = v.trim().to_string();
-            if !val.is_empty() && key.contains("profile") {
+            if !val.is_empty() && (key.contains("profile") || key.contains("profil")) {
                 let active = status.ssid.as_deref() == Some(val.as_str());
                 if !profiles.iter().any(|p| p.name == val) {
                     profiles.push(SavedWifiProfile {

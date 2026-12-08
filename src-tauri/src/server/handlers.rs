@@ -1,10 +1,19 @@
-//! HTTP request handlers for the JWS remote server
+//! Async Axum HTTP request handlers for the JWS remote server
 
 use crate::config;
-use crate::error::{status, ServerError, ServerResult};
+use crate::error::{ServerError, ServerResult};
 use crate::security::SecurityLogger;
-use tauri::{AppHandle, Emitter};
-use tiny_http::{Header, Response, StatusCode};
+use axum::body::Body;
+use axum::extract::{FromRequest, Multipart, Request, State};
+use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
+use axum::response::{IntoResponse, Response};
+use futures_util::StreamExt;
+use std::path::Component;
+use std::sync::Arc;
+use tauri::{AppHandle, Emitter, Manager};
+
+use super::middleware::{extract_client_ip, validate_auth};
+use super::ServerState;
 
 /// HTML content for the remote dashboard
 const REMOTE_HTML: &str = include_str!("remote_html.html");
@@ -50,116 +59,125 @@ self.addEventListener('fetch', (e) => {
 });
 "#;
 
-/// Handle index route (/)
-pub fn handle_index(request: tiny_http::Request, logger: &mut SecurityLogger) {
-    let content_type = match Header::from_bytes(
-        b"Content-Type".as_slice(),
-        b"text/html; charset=UTF-8".as_slice(),
-    ) {
-        Ok(h) => h,
-        Err(e) => {
-            logger.log_system("Failed to create content-type header", &format!("{:?}", e));
-            let _ = request.respond(Response::empty(500));
-            return;
-        }
-    };
-
-    let response = Response::from_string(REMOTE_HTML).with_header(content_type);
-    if let Err(e) = request.respond(response) {
-        logger.log_system("Failed to respond to index request", &format!("{}", e));
+/// Authenticate request or log failure with peer IP and return 401 response
+fn require_auth(headers: &HeaderMap, state: &ServerState, client_ip: &str) -> Result<(), Response> {
+    if !validate_auth(headers, &state.auth_token) {
+        state
+            .logger
+            .log_auth_failure(client_ip, "Invalid or missing token");
+        return Err(error_response(StatusCode::UNAUTHORIZED, "Unauthorized"));
     }
+    Ok(())
 }
 
-/// Handle manifest.json
-pub fn handle_manifest(request: tiny_http::Request) {
-    let header = match Header::from_bytes(&b"Content-Type"[..], &b"application/json"[..]) {
-        Ok(h) => h,
-        Err(_) => return, // Silent fail for static headers
-    };
-    let response = Response::from_string(REMOTE_MANIFEST).with_header(header);
-    let _ = request.respond(response);
+/// Handle index route (`/`, `/remote`, `/remote/`)
+pub async fn handle_index() -> Response {
+    (
+        StatusCode::OK,
+        [
+            (header::CONTENT_TYPE, "text/html; charset=UTF-8"),
+            (header::CACHE_CONTROL, "no-cache"),
+        ],
+        REMOTE_HTML,
+    )
+        .into_response()
 }
 
-/// Handle service worker (sw.js)
-pub fn handle_sw(request: tiny_http::Request) {
-    let header = match Header::from_bytes(&b"Content-Type"[..], &b"application/javascript"[..]) {
-        Ok(h) => h,
-        Err(_) => return,
-    };
-    let response = Response::from_string(REMOTE_SW).with_header(header);
-    let _ = request.respond(response);
+/// Handle `/manifest.json`
+pub async fn handle_manifest() -> Response {
+    (
+        StatusCode::OK,
+        [
+            (header::CONTENT_TYPE, "application/json"),
+            (header::CACHE_CONTROL, "public, max-age=3600"),
+        ],
+        REMOTE_MANIFEST,
+    )
+        .into_response()
 }
 
-/// Handle icon (alGaffar.png)
-pub fn handle_icon(request: tiny_http::Request) {
-    let header = match Header::from_bytes(&b"Content-Type"[..], &b"image/png"[..]) {
-        Ok(h) => h,
-        Err(_) => return,
-    };
-    let response = Response::from_data(REMOTE_ICON).with_header(header);
-    let _ = request.respond(response);
+/// Handle service worker (`/sw.js`)
+pub async fn handle_sw() -> Response {
+    (
+        StatusCode::OK,
+        [
+            (header::CONTENT_TYPE, "application/javascript"),
+            (header::CACHE_CONTROL, "no-cache"),
+        ],
+        REMOTE_SW,
+    )
+        .into_response()
 }
 
-/// Handle API command route (/api/command)
-pub fn handle_api_command(
-    request: tiny_http::Request,
-    logger: &mut SecurityLogger,
-    app_handle: &AppHandle,
-) {
-    // Read and process request body
-    let (request, content) = match read_request_body(request, logger) {
-        Ok(r) => r,
-        Err(_) => return,
+/// Handle icon (`/alGaffar.png`, `/app-icon.png`)
+pub async fn handle_icon() -> Response {
+    (
+        StatusCode::OK,
+        [
+            (header::CONTENT_TYPE, "image/png"),
+            (header::CACHE_CONTROL, "public, max-age=86400"),
+        ],
+        REMOTE_ICON,
+    )
+        .into_response()
+}
+
+/// Handle API command route (`POST /api/command`)
+pub async fn handle_api_command(
+    State(state): State<Arc<ServerState>>,
+    request: Request,
+) -> Response {
+    let client_ip = extract_client_ip(request.extensions());
+    if let Err(resp) = require_auth(request.headers(), &state, &client_ip) {
+        return resp;
+    }
+
+    state.logger.log_auth_success(&client_ip);
+
+    let content = match read_request_body(request.into_body(), &state.logger, &client_ip).await {
+        Ok(c) => c,
+        Err(resp) => return resp,
     };
 
-    // Parse and validate JSON
-    let json = match parse_json_command(&content, logger) {
+    let json = match parse_json_command(&content, &state.logger, &client_ip) {
         Ok(j) => j,
-        Err(e) => {
-            let response = error_response(status::BAD_REQUEST, &e.to_string());
-            let _ = request.respond(response);
-            return;
-        }
+        Err(e) => return error_response(StatusCode::BAD_REQUEST, &e.to_string()),
     };
 
-    // Sanitize and emit event
-    if let Err(e) = process_command(json, logger, app_handle) {
-        logger.log_system("Failed to process command", &format!("{}", e));
-        let response = error_response(status::INTERNAL_ERROR, &e.to_string());
-        let _ = request.respond(response);
-        return;
+    if let Err(e) = process_command(json, &state.logger, &state.app_handle, &client_ip) {
+        state
+            .logger
+            .log_system("Failed to process command", &format!("{}", e));
+        return error_response(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string());
     }
 
-    let response = Response::from_string("{\"status\":\"ok\"}")
-        .with_status_code(StatusCode(status::OK))
-        .with_header(json_header());
-
-    if let Err(e) = request.respond(response) {
-        logger.log_system("Failed to respond to request", &format!("{}", e));
-    }
+    json_ok_response("{\"status\":\"ok\"}".to_string())
 }
 
-/// Handle status check route (/api/status)
-pub fn handle_api_status(request: tiny_http::Request) {
+/// Handle status check route (`GET /api/status`)
+pub async fn handle_api_status(
+    State(state): State<Arc<ServerState>>,
+    request: Request,
+) -> Response {
+    let client_ip = extract_client_ip(request.extensions());
+    if let Err(resp) = require_auth(request.headers(), &state, &client_ip) {
+        return resp;
+    }
+
     let mut status_val = if let Ok(status) = super::get_status_storage().read() {
         status.clone()
     } else {
-        serde_json::json!({"error":"Failed to read status"})
+        serde_json::json!({"error": "Failed to read status"})
     };
 
-    // Add system information for monitoring
     if let Some(obj) = status_val.as_object_mut() {
         obj.insert("system".to_string(), get_system_info());
     }
 
-    let response = Response::from_string(status_val.to_string())
-        .with_status_code(StatusCode(status::OK))
-        .with_header(json_header());
-
-    let _ = request.respond(response);
+    json_ok_response(status_val.to_string())
 }
 
-/// Get system information (CPU, RAM, Uptime) from /proc with 2-second caching
+/// Get system information (CPU, RAM, Uptime) from `/proc` with 2-second caching
 fn get_system_info() -> serde_json::Value {
     use std::sync::{Mutex, OnceLock};
     use std::time::{Duration, Instant};
@@ -167,7 +185,8 @@ fn get_system_info() -> serde_json::Value {
     static SYS_INFO_CACHE: OnceLock<Mutex<Option<(Instant, serde_json::Value)>>> = OnceLock::new();
     let cache = SYS_INFO_CACHE.get_or_init(|| Mutex::new(None));
 
-    if let Ok(guard) = cache.lock() {
+    {
+        let guard = cache.lock().unwrap_or_else(|e| e.into_inner());
         if let Some((last_time, ref cached_val)) = *guard {
             if last_time.elapsed() < Duration::from_secs(2) {
                 return cached_val.clone();
@@ -179,16 +198,23 @@ fn get_system_info() -> serde_json::Value {
     let mut ram_usage = 0.0;
     let mut uptime_str = "unknown".to_string();
 
-    // 1. Get RAM Usage from /proc/meminfo
     if let Ok(meminfo) = std::fs::read_to_string("/proc/meminfo") {
         let mut mem_total = 0.0;
         let mut mem_avail = 0.0;
         for line in meminfo.lines() {
             if line.starts_with("MemTotal:") {
-                mem_total = line.split_whitespace().nth(1).and_then(|s| s.parse::<f64>().ok()).unwrap_or(0.0);
+                mem_total = line
+                    .split_whitespace()
+                    .nth(1)
+                    .and_then(|s| s.parse::<f64>().ok())
+                    .unwrap_or(0.0);
             }
             if line.starts_with("MemAvailable:") {
-                mem_avail = line.split_whitespace().nth(1).and_then(|s| s.parse::<f64>().ok()).unwrap_or(0.0);
+                mem_avail = line
+                    .split_whitespace()
+                    .nth(1)
+                    .and_then(|s| s.parse::<f64>().ok())
+                    .unwrap_or(0.0);
             }
         }
         if mem_total > 0.0 {
@@ -196,26 +222,31 @@ fn get_system_info() -> serde_json::Value {
         }
     }
 
-    // 2. Get CPU Load from /proc/loadavg (use 1-minute average)
     if let Ok(loadavg) = std::fs::read_to_string("/proc/loadavg") {
-        cpu_usage = loadavg.split_whitespace().next().and_then(|s| s.parse::<f64>().ok()).unwrap_or(0.0) * 10.0; // Scaled for visualization
-        if cpu_usage > 100.0 { cpu_usage = 99.9; }
+        cpu_usage = loadavg
+            .split_whitespace()
+            .next()
+            .and_then(|s| s.parse::<f64>().ok())
+            .unwrap_or(0.0)
+            * 10.0;
+        if cpu_usage > 100.0 {
+            cpu_usage = 99.9;
+        }
     }
 
-    // 3. Get Uptime from /proc/uptime
     if let Ok(uptime_data) = std::fs::read_to_string("/proc/uptime") {
         if let Some(seconds_str) = uptime_data.split_whitespace().next() {
             if let Ok(seconds) = seconds_str.parse::<f64>() {
                 let d = (seconds / 86400.0) as i64;
                 let h = ((seconds % 86400.0) / 3600.0) as i64;
                 let m = ((seconds % 3600.0) / 60.0) as i64;
-                if d > 0 {
-                    uptime_str = format!("{}d {}h {}m", d, h, m);
+                uptime_str = if d > 0 {
+                    format!("{}d {}h {}m", d, h, m)
                 } else if h > 0 {
-                    uptime_str = format!("{}h {}m", h, m);
+                    format!("{}h {}m", h, m)
                 } else {
-                    uptime_str = format!("{}m", m);
-                }
+                    format!("{}m", m)
+                };
             }
         }
     }
@@ -226,7 +257,8 @@ fn get_system_info() -> serde_json::Value {
         "uptime": uptime_str
     });
 
-    if let Ok(mut guard) = cache.lock() {
+    {
+        let mut guard = cache.lock().unwrap_or_else(|e| e.into_inner());
         *guard = Some((Instant::now(), result.clone()));
     }
 
@@ -234,7 +266,7 @@ fn get_system_info() -> serde_json::Value {
 }
 
 /// Returns true if the Origin header refers to localhost or a private/LAN host.
-fn is_trusted_origin(origin: &str) -> bool {
+pub fn is_trusted_origin(origin: &str) -> bool {
     let rest = origin
         .strip_prefix("http://")
         .or_else(|| origin.strip_prefix("https://"));
@@ -255,91 +287,99 @@ fn is_trusted_origin(origin: &str) -> bool {
     }
 }
 
-/// Handle CORS preflight OPTIONS requests.
-/// The remote PWA is same-origin, so cross-origin access is only echoed for
-/// localhost / private-network origins (never wildcard `*`).
-pub fn handle_cors_preflight(request: tiny_http::Request) {
-    let origin = request
-        .headers()
-        .iter()
-        .find(|h| h.field.equiv("Origin"))
-        .map(|h| h.value.as_str().to_string());
-    let mut response = Response::empty(204);
-    if let Some(origin) = origin.filter(|o| is_trusted_origin(o)) {
-        if let Ok(h) = Header::from_bytes(&b"Access-Control-Allow-Origin"[..], origin.as_bytes()) {
-            response = response.with_header(h);
-        }
-        if let Ok(h) = Header::from_bytes(&b"Vary"[..], &b"Origin"[..]) {
-            response = response.with_header(h);
-        }
-        if let Ok(h) = Header::from_bytes(&b"Access-Control-Allow-Methods"[..], &b"GET, POST, OPTIONS"[..]) {
-            response = response.with_header(h);
-        }
-        if let Ok(h) = Header::from_bytes(&b"Access-Control-Allow-Headers"[..], &b"Authorization, Content-Type"[..]) {
-            response = response.with_header(h);
-        }
+/// Handle `GET /api/backup` — export current settings snapshot JSON
+pub async fn handle_api_backup(
+    State(state): State<Arc<ServerState>>,
+    request: Request,
+) -> Response {
+    let client_ip = extract_client_ip(request.extensions());
+    if let Err(resp) = require_auth(request.headers(), &state, &client_ip) {
+        return resp;
     }
-    let _ = request.respond(response);
-}
 
-/// Handle GET /api/backup — export current settings snapshot JSON
-pub fn handle_api_backup(request: tiny_http::Request) {
     let status_val = if let Ok(status) = super::get_status_storage().read() {
         status.clone()
     } else {
-        serde_json::json!({"error":"Failed to read settings snapshot"})
+        serde_json::json!({"error": "Failed to read settings snapshot"})
     };
-    let pretty = serde_json::to_string_pretty(&status_val).unwrap_or_else(|_| status_val.to_string());
-    let mut response = Response::from_string(pretty)
-        .with_status_code(StatusCode(status::OK))
-        .with_header(json_header());
-    if let Ok(h) = Header::from_bytes(
-        &b"Content-Disposition"[..],
-        &b"attachment; filename=\"jws-algaffar-desktop-backup.json\""[..],
-    ) {
-        response = response.with_header(h);
-    }
-    let _ = request.respond(response);
+    let pretty =
+        serde_json::to_string_pretty(&status_val).unwrap_or_else(|_| status_val.to_string());
+
+    let mut response = json_ok_response(pretty);
+    response.headers_mut().insert(
+        header::CONTENT_DISPOSITION,
+        HeaderValue::from_static("attachment; filename=\"jws-algaffar-desktop-backup.json\""),
+    );
+    response
 }
 
-/// Handle POST /api/sync_time — accept phone epochMs and notify frontend
-pub fn handle_api_sync_time(
-    request: tiny_http::Request,
-    logger: &mut SecurityLogger,
-    app_handle: &AppHandle,
-) {
-    let (request, content) = match read_request_body(request, logger) {
-        Ok(r) => r,
-        Err(_) => return,
+/// Handle `POST /api/sync_time` — accept phone `epochMs` and notify frontend
+pub async fn handle_api_sync_time(
+    State(state): State<Arc<ServerState>>,
+    request: Request,
+) -> Response {
+    let client_ip = extract_client_ip(request.extensions());
+    if let Err(resp) = require_auth(request.headers(), &state, &client_ip) {
+        return resp;
+    }
+
+    let content = match read_request_body(request.into_body(), &state.logger, &client_ip).await {
+        Ok(c) => c,
+        Err(resp) => return resp,
     };
+
     let parsed: serde_json::Value = match serde_json::from_str(&content) {
         Ok(v) => v,
-        Err(_) => {
-            let _ = request.respond(error_response(status::BAD_REQUEST, "Invalid JSON payload"));
-            return;
-        }
+        Err(_) => return error_response(StatusCode::BAD_REQUEST, "Invalid JSON payload"),
     };
     let epoch_ms = parsed.get("epochMs").and_then(|v| v.as_i64()).unwrap_or(0);
     if epoch_ms < 1_704_067_200_000 {
-        let _ = request.respond(error_response(status::BAD_REQUEST, "Invalid epochMs timestamp"));
-        return;
+        return error_response(StatusCode::BAD_REQUEST, "Invalid epochMs timestamp");
     }
 
-    let _ = app_handle.emit("remote-sync-time", serde_json::json!({ "epochMs": epoch_ms }));
-    let response = Response::from_string("{\"status\":\"ok\",\"message\":\"Waktu perangkat berhasil disinkronkan\"}")
-        .with_status_code(StatusCode(status::OK))
-        .with_header(json_header());
-    let _ = request.respond(response);
+    let _ = state
+        .app_handle
+        .emit("remote-sync-time", serde_json::json!({ "epochMs": epoch_ms }));
+    json_ok_response(
+        serde_json::json!({
+            "status": "ok",
+            "message": "Waktu perangkat berhasil disinkronkan"
+        })
+        .to_string(),
+    )
 }
 
-/// Extract simple query parameter from URL
-fn extract_query_param(url: &str, key: &str) -> Option<String> {
-    let query = url.split('?').nth(1)?;
+/// Percent-decode simple query value safely
+fn percent_decode_query(input: &str) -> String {
+    let replaced = input.replace('+', " ");
+    let bytes = replaced.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            if let (Some(h), Some(l)) = (
+                (bytes[i + 1] as char).to_digit(16),
+                (bytes[i + 2] as char).to_digit(16),
+            ) {
+                out.push(((h << 4) | l) as u8);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).replace("..", "")
+}
+
+/// Extract simple query parameter from URI query string
+fn extract_query_param(query: Option<&str>, key: &str) -> Option<String> {
+    let query = query?;
     for pair in query.split('&') {
         let mut parts = pair.splitn(2, '=');
         if parts.next()? == key {
             let raw = parts.next().unwrap_or("");
-            return Some(raw.replace("%20", " ").replace("%2F", "_").replace("..", ""));
+            return Some(percent_decode_query(raw));
         }
     }
     None
@@ -360,37 +400,156 @@ fn sanitize_segment(raw: &str, fallback: &str) -> String {
     }
 }
 
-/// Handle POST /api/upload?category=...&slot=...&filename=...
-pub fn handle_api_upload(
-    mut request: tiny_http::Request,
-    logger: &mut SecurityLogger,
-    app_handle: &AppHandle,
-) {
-    use std::io::Read;
-    use tauri::Manager;
-
+/// Handle `POST /api/upload?category=...&slot=...&filename=...`
+/// Supports both raw binary streaming and `multipart/form-data` with a 25 MB limit.
+pub async fn handle_api_upload(
+    State(state): State<Arc<ServerState>>,
+    request: Request,
+) -> Response {
     const MAX_UPLOAD_BYTES: usize = 25 * 1024 * 1024; // 25 MB
-    let url = request.url().to_string();
-    let category = sanitize_segment(
-        &extract_query_param(&url, "category").unwrap_or_default(),
-        "misc",
-    )
-    .to_lowercase();
-    let slot = sanitize_segment(
-        &extract_query_param(&url, "slot").unwrap_or_default(),
-        "",
-    )
-    .to_lowercase();
+    const ALLOWED_UPLOAD_EXT: &[&str] = &[
+        "jpg", "jpeg", "png", "webp", "gif", "mp3", "m4a", "aac", "wav", "ogg", "flac", "mp4",
+        "webm",
+    ];
+
+    let client_ip = extract_client_ip(request.extensions());
+    if let Err(resp) = require_auth(request.headers(), &state, &client_ip) {
+        return resp;
+    }
+
+    let query = request.uri().query().map(|q| q.to_string());
+    let mut category_raw = extract_query_param(query.as_deref(), "category").unwrap_or_default();
+    let mut slot_raw = extract_query_param(query.as_deref(), "slot").unwrap_or_default();
+    let mut filename_raw = extract_query_param(query.as_deref(), "filename").unwrap_or_default();
+
+    let is_multipart = request
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|ct| ct.to_ascii_lowercase().starts_with("multipart/form-data"));
+
+    let mut bytes = Vec::new();
+
+    if is_multipart {
+        let mut multipart = match Multipart::from_request(request, &state).await {
+            Ok(m) => m,
+            Err(_) => {
+                return error_response(StatusCode::BAD_REQUEST, "Invalid multipart upload stream");
+            }
+        };
+
+        while let Ok(Some(mut field)) = multipart.next_field().await {
+            let field_name = field.name().unwrap_or("").to_string();
+            if field_name == "category" {
+                if let Ok(txt) = field.text().await {
+                    category_raw = txt;
+                }
+            } else if field_name == "slot" {
+                if let Ok(txt) = field.text().await {
+                    slot_raw = txt;
+                }
+            } else if field_name == "filename" {
+                if let Ok(txt) = field.text().await {
+                    filename_raw = txt;
+                }
+            } else {
+                if filename_raw.is_empty() {
+                    if let Some(fname) = field.file_name() {
+                        filename_raw = fname.to_string();
+                    }
+                }
+                while let Some(chunk_res) = field.chunk().await.transpose() {
+                    let chunk = match chunk_res {
+                        Ok(c) => c,
+                        Err(_) => {
+                            return error_response(
+                                StatusCode::BAD_REQUEST,
+                                "Failed to read upload stream",
+                            );
+                        }
+                    };
+                    if bytes.len().saturating_add(chunk.len()) > MAX_UPLOAD_BYTES {
+                        return error_response(
+                            StatusCode::PAYLOAD_TOO_LARGE,
+                            "Ukuran file tidak valid (maks 25 MB)",
+                        );
+                    }
+                    bytes.extend_from_slice(&chunk);
+                }
+            }
+        }
+    } else {
+        if let Some(cl) = request
+            .headers()
+            .get(header::CONTENT_LENGTH)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|s| s.parse::<usize>().ok())
+        {
+            if cl == 0 || cl > MAX_UPLOAD_BYTES {
+                return error_response(
+                    StatusCode::PAYLOAD_TOO_LARGE,
+                    "Ukuran file tidak valid (maks 25 MB)",
+                );
+            }
+        }
+
+        let mut stream = request.into_body().into_data_stream();
+        while let Some(chunk_res) = stream.next().await {
+            let chunk = match chunk_res {
+                Ok(c) => c,
+                Err(_) => {
+                    return error_response(
+                        StatusCode::BAD_REQUEST,
+                        "Failed to read upload stream",
+                    );
+                }
+            };
+            if bytes.len().saturating_add(chunk.len()) > MAX_UPLOAD_BYTES {
+                return error_response(
+                    StatusCode::PAYLOAD_TOO_LARGE,
+                    "Ukuran file tidak valid (maks 25 MB)",
+                );
+            }
+            bytes.extend_from_slice(&chunk);
+        }
+    }
+
+    if bytes.is_empty() {
+        return error_response(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "Ukuran file tidak valid (maks 25 MB)",
+        );
+    }
+
+    let category = sanitize_segment(&category_raw, "misc").to_lowercase();
+    let slot = sanitize_segment(&slot_raw, "").to_lowercase();
     let filename = sanitize_segment(
-        &extract_query_param(&url, "filename").unwrap_or_else(|| "upload.bin".to_string()),
+        if filename_raw.is_empty() {
+            "upload.bin"
+        } else {
+            &filename_raw
+        },
         "upload.bin",
     );
 
-    let app_dir = match app_handle.path().app_data_dir() {
+    let ext = filename
+        .rsplit_once('.')
+        .map(|(_, e)| e.to_lowercase())
+        .unwrap_or_default();
+    if !ALLOWED_UPLOAD_EXT.contains(&ext.as_str()) {
+        return error_response(
+            StatusCode::BAD_REQUEST,
+            "Tipe file tidak diizinkan (hanya gambar/audio/video)",
+        );
+    }
+
+    let app_dir = match state.app_handle.path().app_data_dir() {
         Ok(d) => d,
         Err(e) => {
-            let _ = request.respond(error_response(status::INTERNAL_ERROR, &format!("AppData error: {}", e)));
-            return;
+            return error_response(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("AppData error: {}", e),
+            );
         }
     };
 
@@ -398,42 +557,30 @@ pub fn handle_api_upload(
     if !slot.is_empty() {
         target_dir = target_dir.join(&slot);
     }
-    if let Err(e) = std::fs::create_dir_all(&target_dir) {
-        let _ = request.respond(error_response(status::INTERNAL_ERROR, &format!("Mkdir error: {}", e)));
-        return;
-    }
-
-    const ALLOWED_UPLOAD_EXT: &[&str] = &[
-        "jpg", "jpeg", "png", "webp", "gif", "mp3", "m4a", "aac", "wav", "ogg", "flac", "mp4", "webm",
-    ];
-    let ext = filename
-        .rsplit_once('.')
-        .map(|(_, e)| e.to_lowercase())
-        .unwrap_or_default();
-    if !ALLOWED_UPLOAD_EXT.contains(&ext.as_str()) {
-        let _ = request.respond(error_response(
-            status::BAD_REQUEST,
-            "Tipe file tidak diizinkan (hanya gambar/audio/video)",
-        ));
-        return;
-    }
-
-    let mut bytes = Vec::new();
-    let mut limited = request.as_reader().take((MAX_UPLOAD_BYTES + 1) as u64);
-    if limited.read_to_end(&mut bytes).is_err() {
-        let _ = request.respond(error_response(status::BAD_REQUEST, "Failed to read upload stream"));
-        return;
-    }
-    if bytes.is_empty() || bytes.len() > MAX_UPLOAD_BYTES {
-        let _ = request.respond(error_response(status::PAYLOAD_TOO_LARGE, "Ukuran file tidak valid (maks 25 MB)"));
-        return;
-    }
 
     let dest_path = target_dir.join(&filename);
-    if let Err(e) = std::fs::write(&dest_path, &bytes) {
-        logger.log_system("Upload write failed", &format!("{}", e));
-        let _ = request.respond(error_response(status::INTERNAL_ERROR, &format!("Write error: {}", e)));
-        return;
+    let size_written = bytes.len();
+    let write_res = tokio::task::spawn_blocking(move || -> Result<(), std::io::Error> {
+        std::fs::create_dir_all(&target_dir)?;
+        std::fs::write(&dest_path, &bytes)
+    })
+    .await;
+
+    match write_res {
+        Ok(Ok(())) => {}
+        Ok(Err(e)) => {
+            state.logger.log_system("Upload write failed", &format!("{}", e));
+            return error_response(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Write error: {}", e),
+            );
+        }
+        Err(e) => {
+            return error_response(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Task error: {}", e),
+            );
+        }
     }
 
     let rel_path = if slot.is_empty() {
@@ -441,178 +588,230 @@ pub fn handle_api_upload(
     } else {
         format!("jws-assets/{}/{}/{}", category, slot, filename)
     };
-    let _ = app_handle.emit("remote-media-updated", serde_json::json!({ "path": rel_path }));
+    let _ = state
+        .app_handle
+        .emit("remote-media-updated", serde_json::json!({ "path": rel_path }));
+    state
+        .logger
+        .log_access(&client_ip, "upload", true, &rel_path);
 
     let resp = serde_json::json!({
         "status": "ok",
         "path": rel_path,
-        "size": bytes.len()
+        "size": size_written
     });
-    let response = Response::from_string(resp.to_string())
-        .with_status_code(StatusCode(status::OK))
-        .with_header(json_header());
-    let _ = request.respond(response);
+    json_ok_response(resp.to_string())
 }
 
-/// Handle GET /api/media/list — list all media files inside jws-assets/
-pub fn handle_api_media_list(request: tiny_http::Request, app_handle: &AppHandle) {
-    use tauri::Manager;
+/// Handle `GET /api/media/list` — list all media files inside `jws-assets/`
+pub async fn handle_api_media_list(
+    State(state): State<Arc<ServerState>>,
+    request: Request,
+) -> Response {
+    let client_ip = extract_client_ip(request.extensions());
+    if let Err(resp) = require_auth(request.headers(), &state, &client_ip) {
+        return resp;
+    }
 
-    let mut files = Vec::new();
-    let mut total_bytes: u64 = 0;
+    let app_dir_opt = state.app_handle.path().app_data_dir().ok();
+    let payload = tokio::task::spawn_blocking(move || {
+        let mut files = Vec::new();
+        let mut total_bytes: u64 = 0;
 
-    if let Ok(app_dir) = app_handle.path().app_data_dir() {
-        let assets_root = app_dir.join("jws-assets");
-        if assets_root.exists() {
-            for entry in walkdir::WalkDir::new(&assets_root)
-                .into_iter()
-                .filter_map(|e| e.ok())
-            {
-                let path = entry.path();
-                if path.is_file() {
-                    if let Ok(rel) = path.strip_prefix(&app_dir) {
-                        let rel_str = rel.to_string_lossy().replace('\\', "/");
-                        let size = entry.metadata().map(|m| m.len()).unwrap_or(0);
-                        total_bytes += size;
-                        let name = path
-                            .file_name()
-                            .map(|n| n.to_string_lossy().to_string())
-                            .unwrap_or_default();
-                        files.push(serde_json::json!({
-                            "path": rel_str,
-                            "name": name,
-                            "size": size
-                        }));
+        if let Some(app_dir) = app_dir_opt {
+            let assets_root = app_dir.join("jws-assets");
+            if assets_root.exists() {
+                for entry in walkdir::WalkDir::new(&assets_root)
+                    .into_iter()
+                    .filter_map(|e| e.ok())
+                {
+                    let path = entry.path();
+                    if path.is_file() {
+                        if let Ok(rel) = path.strip_prefix(&app_dir) {
+                            let rel_str = rel.to_string_lossy().replace('\\', "/");
+                            let size = entry.metadata().map(|m| m.len()).unwrap_or(0);
+                            total_bytes += size;
+                            let name = path
+                                .file_name()
+                                .map(|n| n.to_string_lossy().to_string())
+                                .unwrap_or_default();
+                            files.push(serde_json::json!({
+                                "path": rel_str,
+                                "name": name,
+                                "size": size
+                            }));
+                        }
                     }
                 }
             }
         }
-    }
 
-    let payload = serde_json::json!({
-        "status": "ok",
-        "totalBytes": total_bytes,
-        "count": files.len(),
-        "files": files
-    });
-    let response = Response::from_string(payload.to_string())
-        .with_status_code(StatusCode(status::OK))
-        .with_header(json_header());
-    let _ = request.respond(response);
+        serde_json::json!({
+            "status": "ok",
+            "totalBytes": total_bytes,
+            "count": files.len(),
+            "files": files
+        })
+    })
+    .await
+    .unwrap_or_else(|_| serde_json::json!({"status": "error", "files": []}));
+
+    json_ok_response(payload.to_string())
 }
 
-/// Handle POST /api/media/delete — delete a file inside jws-assets/ safely
-pub fn handle_api_media_delete(
-    request: tiny_http::Request,
-    logger: &mut SecurityLogger,
-    app_handle: &AppHandle,
-) {
-    use tauri::Manager;
+/// Handle `POST /api/media/delete` — delete a file inside `jws-assets/` safely
+pub async fn handle_api_media_delete(
+    State(state): State<Arc<ServerState>>,
+    request: Request,
+) -> Response {
+    let client_ip = extract_client_ip(request.extensions());
+    if let Err(resp) = require_auth(request.headers(), &state, &client_ip) {
+        return resp;
+    }
 
-    let (request, content) = match read_request_body(request, logger) {
-        Ok(r) => r,
-        Err(_) => return,
+    let content = match read_request_body(request.into_body(), &state.logger, &client_ip).await {
+        Ok(c) => c,
+        Err(resp) => return resp,
     };
+
     let parsed: serde_json::Value = match serde_json::from_str(&content) {
         Ok(v) => v,
-        Err(_) => {
-            let _ = request.respond(error_response(status::BAD_REQUEST, "Invalid JSON payload"));
-            return;
-        }
+        Err(_) => return error_response(StatusCode::BAD_REQUEST, "Invalid JSON payload"),
     };
+
     let rel_path = parsed
         .get("path")
         .and_then(|v| v.as_str())
         .unwrap_or("")
         .replace('\\', "/");
 
-    if !rel_path.starts_with("jws-assets/") || rel_path.contains("..") {
-        let _ = request.respond(error_response(status::BAD_REQUEST, "Path media tidak valid"));
-        return;
+    let has_parent_dir = std::path::Path::new(&rel_path)
+        .components()
+        .any(|c| matches!(c, Component::ParentDir | Component::RootDir | Component::Prefix(_)));
+
+    if !rel_path.starts_with("jws-assets/") || rel_path.contains("..") || has_parent_dir {
+        state
+            .logger
+            .log_validation_error(&client_ip, "path", "Invalid media delete path");
+        return error_response(StatusCode::BAD_REQUEST, "Path media tidak valid");
     }
 
-    let app_dir = match app_handle.path().app_data_dir() {
+    let app_dir = match state.app_handle.path().app_data_dir() {
         Ok(d) => d,
-        Err(_) => {
-            let _ = request.respond(error_response(status::INTERNAL_ERROR, "AppData unavailable"));
-            return;
-        }
+        Err(_) => return error_response(StatusCode::INTERNAL_SERVER_ERROR, "AppData unavailable"),
     };
 
     let target = app_dir.join(&rel_path);
     if target.is_file() {
         if let Err(e) = std::fs::remove_file(&target) {
-            let _ = request.respond(error_response(status::INTERNAL_ERROR, &format!("Delete failed: {}", e)));
-            return;
+            return error_response(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Delete failed: {}", e),
+            );
         }
-        let _ = app_handle.emit("remote-media-updated", serde_json::json!({ "deleted": rel_path }));
+        let _ = state
+            .app_handle
+            .emit("remote-media-updated", serde_json::json!({ "deleted": rel_path }));
+        state
+            .logger
+            .log_access(&client_ip, "media_delete", true, &rel_path);
     }
 
-    let response = Response::from_string("{\"status\":\"ok\"}")
-        .with_status_code(StatusCode(status::OK))
-        .with_header(json_header());
-    let _ = request.respond(response);
+    json_ok_response("{\"status\":\"ok\"}".to_string())
 }
 
-/// Handle not found route
-pub fn handle_not_found(request: tiny_http::Request) {
-    let response = Response::from_string("Not Found").with_status_code(StatusCode(404));
-    let _ = request.respond(response);
+/// Handle fallback 404 route
+pub async fn handle_not_found() -> Response {
+    (StatusCode::NOT_FOUND, "Not Found").into_response()
 }
 
-/// Read request body with size validation
-fn read_request_body(
-    mut request: tiny_http::Request,
-    logger: &mut SecurityLogger,
-) -> Result<(tiny_http::Request, String), ()> {
-    let mut content = String::new();
+/// Read request body with streaming size validation (logs real `client_ip`)
+async fn read_request_body(
+    body: Body,
+    logger: &SecurityLogger,
+    client_ip: &str,
+) -> Result<String, Response> {
+    let mut bytes = Vec::new();
+    let mut stream = body.into_data_stream();
 
-    if request.as_reader().read_to_string(&mut content).is_err() {
-        logger.log_validation_error("unknown", "request_body", "Failed to read request body");
-        let response = error_response(status::BAD_REQUEST, "Failed to read request body");
-        let _ = request.respond(response);
-        return Err(());
+    while let Some(chunk_res) = stream.next().await {
+        let chunk = match chunk_res {
+            Ok(c) => c,
+            Err(_) => {
+                logger.log_validation_error(client_ip, "request_body", "Failed to read request body");
+                return Err(error_response(
+                    StatusCode::BAD_REQUEST,
+                    "Failed to read request body",
+                ));
+            }
+        };
+
+        if bytes.len().saturating_add(chunk.len()) > config::MAX_CONTENT_LENGTH {
+            let attempted = bytes.len().saturating_add(chunk.len());
+            logger.log_validation_error(
+                client_ip,
+                "content_length",
+                &format!("Request too large: {} bytes", attempted),
+            );
+            return Err(error_response(
+                StatusCode::PAYLOAD_TOO_LARGE,
+                "Request too large",
+            ));
+        }
+
+        bytes.extend_from_slice(&chunk);
     }
 
-    if content.len() > config::MAX_CONTENT_LENGTH {
-        logger.log_validation_error(
-            "unknown",
-            "content_length",
-            &format!("Request too large: {} bytes", content.len()),
-        );
-
-        let response = Response::from_string("{\"error\":\"Request too large\"}")
-            .with_status_code(StatusCode(status::PAYLOAD_TOO_LARGE))
-            .with_header(json_header());
-        let _ = request.respond(response);
-        return Err(());
-    }
-
-    Ok((request, content))
+    String::from_utf8(bytes).map_err(|_| {
+        logger.log_validation_error(client_ip, "request_body", "Invalid UTF-8 in request body");
+        error_response(StatusCode::BAD_REQUEST, "Failed to read request body")
+    })
 }
 
-/// Parse JSON command
+/// Parse JSON command (logs real `client_ip`)
 fn parse_json_command(
     content: &str,
-    logger: &mut SecurityLogger,
+    logger: &SecurityLogger,
+    client_ip: &str,
 ) -> ServerResult<serde_json::Value> {
     serde_json::from_str(content).map_err(|e| {
-        logger.log_validation_error("unknown", "json", &format!("Failed to parse JSON: {}", e));
+        logger.log_validation_error(
+            client_ip,
+            "json",
+            &format!("Failed to parse JSON: {}", e),
+        );
         ServerError::InvalidJson(e.to_string())
     })
 }
 
-/// Process and sanitize command
+/// Process and sanitize command (logs real `client_ip`)
 fn process_command(
     mut json: serde_json::Value,
-    logger: &mut SecurityLogger,
-    app_handle: &tauri::AppHandle,
+    logger: &SecurityLogger,
+    app_handle: &AppHandle,
+    client_ip: &str,
 ) -> ServerResult<()> {
-    // Sanitize string fields
     if let Some(obj) = json.as_object_mut() {
         for (key, value) in obj.iter_mut() {
             if let Some(str_val) = value.as_str() {
-                let max_len = if key == "text" || key == "content" || key == "link" || key == "url" || key == "reportUrl" || key == "makkahId" || key == "madinahId" || key == "videoId" {
+                let max_len = if matches!(
+                    key.as_str(),
+                    "text"
+                        | "content"
+                        | "link"
+                        | "url"
+                        | "reportUrl"
+                        | "makkahId"
+                        | "madinahId"
+                        | "makkahVideoId"
+                        | "madinahVideoId"
+                        | "customVideoId"
+                        | "videoId"
+                        | "adzanMessage"
+                        | "sholatMessage"
+                        | "khutbahMessage"
+                        | "ceramahMessage"
+                ) {
                     config::MAX_TEXT_LENGTH
                 } else {
                     config::MAX_STRING_LENGTH
@@ -623,17 +822,15 @@ fn process_command(
         }
     }
 
-    // Emit event to frontend
     app_handle.emit("remote-command", &json).map_err(|e| {
         logger.log_system("Failed to emit remote-command event", &format!("{}", e));
         ServerError::Internal(e.to_string())
     })?;
 
-    // Log success (skip mouse_move to prevent log flood)
     if let Some(action) = json.get("action").and_then(|v| v.as_str()) {
         if action != "mouse_move" {
             logger.log_access(
-                "unknown",
+                client_ip,
                 &format!("command:{}", action),
                 true,
                 "Command executed successfully",
@@ -644,32 +841,27 @@ fn process_command(
     Ok(())
 }
 
-/// Create JSON response header
-fn json_header() -> Header {
-    Header::from_bytes(b"Content-Type".as_slice(), b"application/json".as_slice()).unwrap_or_else(
-        |_| {
-            Header::from_bytes(b"Content-Type".as_slice(), b"text/plain".as_slice())
-                .unwrap_or_else(|_| {
-                    // This is truly a fallback of last resort, should never happen with static text/plain
-                    Header {
-                        field: "Content-Type".parse().unwrap(), // Internal tiny_http type, parse is safe for static
-                        value: "text/plain".parse().unwrap(),
-                    }
-                })
-        },
+/// Create 200 OK JSON response
+fn json_ok_response(body: String) -> Response {
+    (
+        StatusCode::OK,
+        [(header::CONTENT_TYPE, "application/json")],
+        body,
     )
+        .into_response()
 }
 
-/// Create error response
-pub fn error_response(status: u16, message: &str) -> Response<std::io::Cursor<Vec<u8>>> {
-    Response::from_string(format!("{{\"error\":\"{}\"}}", message))
-        .with_status_code(StatusCode(status))
-        .with_header(json_header())
+/// Create properly JSON-escaped error response
+pub fn error_response(status: StatusCode, message: &str) -> Response {
+    let body = serde_json::json!({ "error": message }).to_string();
+    (status, [(header::CONTENT_TYPE, "application/json")], body).into_response()
 }
 
 #[cfg(test)]
 mod tests {
-    use super::is_trusted_origin;
+    use super::{error_response, is_trusted_origin};
+    use axum::body::to_bytes;
+    use axum::http::StatusCode;
 
     #[test]
     fn trusted_origin_only_local_or_private() {
@@ -680,5 +872,15 @@ mod tests {
         assert!(!is_trusted_origin("https://evil.example.com"));
         assert!(!is_trusted_origin("http://8.8.8.8:1421"));
         assert!(!is_trusted_origin("null"));
+    }
+
+    #[tokio::test]
+    async fn error_response_escapes_quotes_and_backslashes_validly() {
+        let msg = r#"Invalid field "name" at C:\path\file"#;
+        let resp = error_response(StatusCode::BAD_REQUEST, msg);
+        assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+        let bytes = to_bytes(resp.into_body(), 4096).await.unwrap();
+        let parsed: serde_json::Value = serde_json::from_slice(&bytes).expect("must be valid JSON");
+        assert_eq!(parsed["error"].as_str(), Some(msg));
     }
 }

@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
-import { useAppState } from '../contexts/AppStateContext';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { useSettings } from '../contexts/AppStateContext';
 import { DEFAULT_ONLINE_FINANCE_SETTINGS } from '../types/appState';
 import { FinancialData, fetchOnlineFinancialData } from '../utils/onlineFinance';
 
@@ -30,12 +30,13 @@ function saveCachedOnlineData(data: FinancialData): void {
 }
 
 export const useOnlineFinance = () => {
-    const { settings } = useAppState();
+    const { settings } = useSettings();
     const { onlineFinance, jumat } = settings;
     const [data, setData] = useState<FinancialData | null>(() => loadCachedOnlineData());
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [isLocal, setIsLocal] = useState(false);
+    const needsQuickRetryRef = useRef(false);
 
     const fetchLocalData = useCallback((): FinancialData => {
         const keu = jumat.keuangan;
@@ -64,6 +65,7 @@ export const useOnlineFinance = () => {
             setData(cached || fetchLocalData());
             setIsLocal(!cached);
             setError(null);
+            needsQuickRetryRef.current = false;
             return;
         }
 
@@ -77,6 +79,7 @@ export const useOnlineFinance = () => {
             setData(onlineData);
             setIsLocal(false);
             setError(null);
+            needsQuickRetryRef.current = false;
         } catch (err: any) {
             console.error('Online Finance Error, checking cache/local fallback:', err);
             const cached = loadCachedOnlineData();
@@ -88,29 +91,45 @@ export const useOnlineFinance = () => {
                 setIsLocal(true);
             }
             setError(err?.message || 'Gagal memuat data keuangan online');
+            needsQuickRetryRef.current = true;
         } finally {
             setLoading(false);
         }
     }, [onlineFinance?.enabled, onlineFinance?.url, fetchLocalData]);
 
     useEffect(() => {
-        fetchData();
-
+        let cancelled = false;
+        let timerId: ReturnType<typeof setTimeout> | null = null;
         const refreshMinutes = onlineFinance?.refreshInterval > 0 ? onlineFinance.refreshInterval : 15;
-        // If currently in fallback/offline mode or errored, retry every 15 seconds until online sync succeeds
-        const intervalMs = (isLocal || error) ? 15 * 1000 : refreshMinutes * 60 * 1000;
-        const interval = setInterval(fetchData, intervalMs);
+
+        const scheduleNext = () => {
+            if (cancelled) return;
+            const delayMs = needsQuickRetryRef.current ? 15 * 1000 : refreshMinutes * 60 * 1000;
+            timerId = setTimeout(async () => {
+                if (cancelled) return;
+                await fetchData();
+                scheduleNext();
+            }, delayMs);
+        };
+
+        fetchData().finally(() => {
+            scheduleNext();
+        });
 
         const handleOnline = () => {
-            fetchData();
+            if (timerId) clearTimeout(timerId);
+            fetchData().finally(() => {
+                scheduleNext();
+            });
         };
         window.addEventListener('online', handleOnline);
 
         return () => {
-            clearInterval(interval);
+            cancelled = true;
+            if (timerId) clearTimeout(timerId);
             window.removeEventListener('online', handleOnline);
         };
-    }, [fetchData, onlineFinance?.refreshInterval, isLocal, error]);
+    }, [fetchData, onlineFinance?.refreshInterval]);
 
     return { data, loading, error, isLocal, refetch: fetchData };
 };

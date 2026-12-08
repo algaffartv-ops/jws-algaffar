@@ -16,6 +16,7 @@ export interface StateMachineContext {
     stateEnteredAt: number;
     tarhimDurationOverride?: number | null;
     adzanFileDuration?: number | null;
+    activeVideoId?: string | null;
     completedIdulFitriSlotKey?: string | null;
     completedIdulAdhaSlotKey?: string | null;
 }
@@ -38,8 +39,10 @@ export const processStateMachine = (ctx: StateMachineContext): StateMachineResul
         lastTransitionTime, countdown
     } = ctx;
 
-    // 0. Prevent rapid state changes
-    if (Date.now() - lastTransitionTime < MIN_TRANSITION_INTERVAL) {
+    // 0. Prevent rapid state changes (deterministic via ctx.now, compatible with wall-clock mocks)
+    const nowMs = now.getTime();
+    const refClockMs = lastTransitionTime > nowMs ? Date.now() : nowMs;
+    if (lastTransitionTime > 0 && refClockMs - lastTransitionTime < MIN_TRANSITION_INTERVAL) {
         return { shouldTransition: false };
     }
 

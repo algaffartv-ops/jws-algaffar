@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react';
 import { CloudDownload, RefreshCw, CheckCircle2, AlertTriangle, Loader2 } from 'lucide-react';
-import { convertFileSrc } from '@tauri-apps/api/core';
-import { appDataDir, join } from '@tauri-apps/api/path';
 import {
     AudioPackItem,
     ImagePackItem,
@@ -10,6 +8,7 @@ import {
     fetchImagePacksCatalog,
     downloadAudioPack,
     downloadImagePack,
+    resolveAndApplyImagePackToSettings,
 } from '../../utils/mediaPackDownloader';
 import { useAppState } from '../../contexts/AppStateContext';
 
@@ -90,96 +89,7 @@ const MediaPackCatalogPanel = ({ kind }: MediaPackCatalogPanelProps) => {
         setDownloadingId(null);
 
         // Auto-map ALL downloaded images into media/slides/brand slots with playable asset:// URLs
-        if (res.downloadedAssets.length > 0) {
-            const baseDir = await appDataDir();
-            const resolvedList = await Promise.all(
-                res.downloadedAssets.map(async (asset) => {
-                    const fullPath = await join(baseDir, asset.relPath);
-                    return {
-                        ...asset,
-                        fileName: asset.relPath.split('/').pop() || asset.relPath,
-                        assetUrl: convertFileSrc(fullPath),
-                    };
-                })
-            );
-
-            setSettings((prev) => {
-                const nextMedia = { ...prev.media };
-                const nextBrand = { ...prev.brand };
-                const existingSlides = [...(prev.slides?.slides || [])];
-                const tartilImgs = [...(prev.media?.tartilImages || [])];
-                const tarhimImgs = [...(prev.media?.tarhimImages || [])];
-
-                for (const asset of resolvedList) {
-                    switch (asset.target) {
-                        case 'slide_image':
-                            if (!existingSlides.some((s) => s.content === asset.fileName)) {
-                                existingSlides.push({
-                                    id: `cdn_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-                                    type: 'image',
-                                    content: asset.fileName,
-                                    duration: asset.duration || 12,
-                                    enabled: true,
-                                    title: asset.title,
-                                });
-                            }
-                            break;
-                        case 'tartil_image':
-                            if (!tartilImgs.includes(asset.assetUrl)) tartilImgs.push(asset.assetUrl);
-                            nextMedia.tartilImages = tartilImgs;
-                            nextMedia.tartilImage = tartilImgs[0];
-                            break;
-                        case 'tarhim_image':
-                            if (!tarhimImgs.includes(asset.assetUrl)) tarhimImgs.push(asset.assetUrl);
-                            nextMedia.tarhimImages = tarhimImgs;
-                            nextMedia.tarhimImage = tarhimImgs[0];
-                            break;
-                        case 'doa_adzan':
-                            nextMedia.doaAdzanImage = asset.assetUrl;
-                            break;
-                        case 'khutbah_jumat':
-                            nextMedia.khutbahJumatImage = asset.assetUrl;
-                            break;
-                        case 'khutbah_idul_fitri':
-                            nextMedia.khutbahIdulFitriImage = asset.assetUrl;
-                            break;
-                        case 'khutbah_idul_adha':
-                            nextMedia.khutbahIdulAdhaImage = asset.assetUrl;
-                            break;
-                        case 'ceramah_tarawih':
-                            nextMedia.ceramahTarawihImage = asset.assetUrl;
-                            break;
-                        case 'sholat_5_waktu':
-                            nextMedia.sholat5WaktuImage = asset.assetUrl;
-                            break;
-                        case 'sholat_jumat':
-                            nextMedia.sholatJumatImage = asset.assetUrl;
-                            break;
-                        case 'sholat_idul_fitri':
-                            nextMedia.sholatIdulFitriImage = asset.assetUrl;
-                            break;
-                        case 'sholat_idul_adha':
-                            nextMedia.sholatIdulAdhaImage = asset.assetUrl;
-                            break;
-                        case 'sholat_tarawih_witir':
-                            nextMedia.sholatTarawihWitirImage = asset.assetUrl;
-                            break;
-                        case 'logo':
-                            nextBrand.logo = asset.assetUrl;
-                            break;
-                    }
-                }
-                return {
-                    ...prev,
-                    brand: nextBrand,
-                    media: nextMedia,
-                    slides: {
-                        ...prev.slides,
-                        slides: existingSlides,
-                    },
-                };
-            });
-        }
+        await resolveAndApplyImagePackToSettings(res.downloadedAssets, setSettings);
 
         const mb = (res.totalBytes / (1024 * 1024)).toFixed(2);
         setLastResultMsg(
