@@ -15,6 +15,7 @@ mod config;
 mod error;
 mod security;
 mod server;
+mod storage;
 mod usb;
 mod wifi;
 
@@ -844,7 +845,9 @@ pub fn run() {
             wifi::set_wifi_enabled,
             wifi::list_saved_wifi_profiles,
             wifi::forget_wifi_profile,
-            wifi::open_os_wifi_settings
+            wifi::open_os_wifi_settings,
+            storage::inspect_media_storage,
+            storage::clean_orphan_media
         ])
         .run(tauri::generate_context!())
         .map_err(|e| {

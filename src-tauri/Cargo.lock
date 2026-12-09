@@ -2561,7 +2561,7 @@ dependencies = [
 
 [[package]]
 name = "jws-algaffar"
-version = "1.0.5"
+version = "0.0.1"
 dependencies = [
  "axum",
  "base64 0.22.1",

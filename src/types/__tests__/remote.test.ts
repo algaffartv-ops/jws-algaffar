@@ -17,7 +17,7 @@ describe('Remote Command Types', () => {
         });
 
         it('should include all settings actions', () => {
-            const actions: RemoteCommandAction[] = ['next_theme', 'next_layout', 'open_settings'];
+            const actions: RemoteCommandAction[] = ['next_theme', 'next_layout', 'open_settings', 'cleanup_orphan_media'];
             expect(actions).toBeDefined();
         });
     });

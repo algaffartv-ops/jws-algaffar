@@ -1,10 +1,11 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { listen } from '@tauri-apps/api/event';
 import { invoke } from '@tauri-apps/api/core';
 import { RemoteCommandEvent } from '../types/remote';
 import { AppState, AppStateSettings, PrayerId } from '../types/appState';
 import { logger } from '../utils/logger';
 import { extractYouTubeId } from '../utils/youtube';
+import { cleanOrphanMedia, inspectMediaStorage } from '../utils/mediaStorageCleaner';
 
 import { PrayerSettings, PrayerCorrections } from '../types/prayerSettings';
 import { LayoutPosition } from '../types/layout';
@@ -60,6 +61,17 @@ export const useRemoteControl = ({
     onOpenSettings,
     onCloseModals,
 }: UseRemoteControlProps) => {
+    const settingsRef = useRef(settings);
+    settingsRef.current = settings;
+
+    // 0. Sync media storage health telemetry to Rust backend cache for /api/status
+    useEffect(() => {
+        const timer = window.setTimeout(() => {
+            inspectMediaStorage(settingsRef.current).catch(() => {});
+        }, 600);
+        return () => window.clearTimeout(timer);
+    }, [settings.brand?.logo, settings.slides?.slides, settings.media, settings.masjidQr]);
+
     // 1. Sync runtime & settings status to backend HTTP server (/api/status)
     useEffect(() => {
         const statusPayload = {
@@ -776,6 +788,22 @@ export const useRemoteControl = ({
                                     .catch((e) => logger.error('Test switch relay failed', e instanceof Error ? e : new Error(String(e))));
                             }
                         }
+                        break;
+                    case 'cleanup_orphan_media':
+                        cleanOrphanMedia(settingsRef.current)
+                            .then((res) => {
+                                logger.info(
+                                    res.deletedCount === 0
+                                        ? 'Remote orphan media cleanup: storage already clean'
+                                        : `Remote orphan media cleanup: removed ${res.deletedCount} files (${res.freedFormatted})`
+                                );
+                            })
+                            .catch((e) =>
+                                logger.error(
+                                    'Remote orphan media cleanup failed',
+                                    e instanceof Error ? e : new Error(String(e))
+                                )
+                            );
                         break;
                     case 'stop':
                         resetToStandby();

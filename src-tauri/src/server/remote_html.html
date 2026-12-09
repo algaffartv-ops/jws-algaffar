@@ -1895,6 +1895,21 @@
                         </div>
                     </div>
                 </div>
+                <div class="monitor-item" style="margin-top: 10px;">
+                    <div class="monitor-label">
+                        <span>MEMORI PERANGKAT (SISA: <b id="storage-free-val">...</b>)</span>
+                        <span id="storage-pct-val" style="color: var(--text-primary); font-family: 'JetBrains Mono', monospace;">0%</span>
+                    </div>
+                    <div class="monitor-bar-bg">
+                        <div id="storage-bar" class="monitor-bar-fill"></div>
+                    </div>
+                    <div id="storage-meta-val" style="font-size: 11px; color: var(--text-secondary); margin-top: 5px;">
+                        Aset JWS: memuat...
+                    </div>
+                    <button id="btnCleanOrphan" class="action-btn" style="width: 100%; margin-top: 8px;" onclick="confirmCleanOrphanMedia()">
+                        🧹 BERSIHKAN FILE TIDAK TERPAKAI
+                    </button>
+                </div>
                 <div id="uptime-val" class="uptime-pill">Uptime: memuat...</div>
             </div>
 
@@ -3054,6 +3069,43 @@
 
             if (uptimeVal) {
                 uptimeVal.innerText = 'Waktu Aktif Sistem: ' + (sys.uptime || 'Unknown');
+            }
+
+            if (sys.storage) {
+                const st = sys.storage;
+                const stBar = document.getElementById('storage-bar');
+                if (stBar) {
+                    stBar.style.width = (st.usedPercent || 0) + '%';
+                    stBar.style.background = st.isLowStorage
+                        ? 'var(--danger)'
+                        : (st.usedPercent > 85 ? 'var(--gold)' : 'var(--emerald)');
+                }
+                const freeEl = document.getElementById('storage-free-val');
+                if (freeEl) freeEl.innerText = st.usableFormatted || '-';
+                const pctEl = document.getElementById('storage-pct-val');
+                if (pctEl) pctEl.innerText = (st.usedPercent || 0) + '%';
+                const metaEl = document.getElementById('storage-meta-val');
+                if (metaEl) {
+                    metaEl.innerText =
+                        `Aset JWS: ${st.assetsFormatted || '0 B'} (${st.totalFiles || 0} file)` +
+                        (st.orphanCount > 0
+                            ? ` • Tidak terpakai: ${st.orphanCount} file (${st.orphanFormatted})`
+                            : ' • Bersih');
+                }
+                const cleanBtn = document.getElementById('btnCleanOrphan');
+                if (cleanBtn) {
+                    cleanBtn.innerText = st.orphanCount > 0
+                        ? `🧹 BERSIHKAN ${st.orphanCount} FILE TIDAK TERPAKAI (${st.orphanFormatted})`
+                        : '🧹 BERSIHKAN FILE TIDAK TERPAKAI';
+                    cleanBtn.classList.toggle('danger', st.orphanCount > 0);
+                }
+            }
+        }
+
+        function confirmCleanOrphanMedia() {
+            if (confirm('Hapus permanen file gambar/video yang sudah tidak terpakai di perangkat JWS? (File audio & media aktif aman dan tidak dihapus)')) {
+                sendCommand('cleanup_orphan_media', {});
+                showToast('Membersihkan file media tidak terpakai...');
             }
         }
 

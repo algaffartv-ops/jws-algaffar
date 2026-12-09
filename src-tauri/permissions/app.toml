@@ -133,6 +133,16 @@ identifier = "allow-open-os-wifi-settings"
 description = "Enables the open_os_wifi_settings command."
 commands.allow = ["open_os_wifi_settings"]
 
+[[permission]]
+identifier = "allow-inspect-media-storage"
+description = "Enables the inspect_media_storage command to inspect jws-assets disk usage and orphan files."
+commands.allow = ["inspect_media_storage"]
+
+[[permission]]
+identifier = "allow-clean-orphan-media"
+description = "Enables the clean_orphan_media command to delete unreferenced image and video files inside jws-assets."
+commands.allow = ["clean_orphan_media"]
+
 [[set]]
 identifier = "default"
 description = "Default permissions for the app."
@@ -163,5 +173,7 @@ permissions = [
     "allow-set-wifi-enabled",
     "allow-list-saved-wifi-profiles",
     "allow-forget-wifi-profile",
-    "allow-open-os-wifi-settings"
+    "allow-open-os-wifi-settings",
+    "allow-inspect-media-storage",
+    "allow-clean-orphan-media"
 ]

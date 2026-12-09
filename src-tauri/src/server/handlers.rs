@@ -171,7 +171,16 @@ pub async fn handle_api_status(
     };
 
     if let Some(obj) = status_val.as_object_mut() {
-        obj.insert("system".to_string(), get_system_info());
+        let mut sys_info = get_system_info();
+        if let Some(sys_obj) = sys_info.as_object_mut() {
+            if let Some(storage_snap) = crate::storage::get_cached_storage_health() {
+                sys_obj.insert(
+                    "storage".to_string(),
+                    crate::storage::snapshot_to_remote_json(&storage_snap),
+                );
+            }
+        }
+        obj.insert("system".to_string(), sys_info);
     }
 
     json_ok_response(status_val.to_string())

@@ -54,6 +54,8 @@
     "allow-list-saved-wifi-profiles",
     "allow-forget-wifi-profile",
     "allow-open-os-wifi-settings",
+    "allow-inspect-media-storage",
+    "allow-clean-orphan-media",
     "fs:allow-create",
     "fs:allow-write-file",
     "fs:allow-read-file",

@@ -83,6 +83,7 @@ export type RemoteCommandAction =
     | 'update_ramadhan_night'
     | 'update_info_qurban'
     | 'clear_logs'
+    | 'cleanup_orphan_media'
     | (string & {});
 
 import { PrayerId } from './appState';
