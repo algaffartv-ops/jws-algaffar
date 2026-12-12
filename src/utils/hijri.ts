@@ -340,8 +340,8 @@ export const getUpcomingIslamicEvents = (
     adjustment: number = 0,
     customEvents: IslamicEventItem[] = DEFAULT_ISLAMIC_EVENTS,
     lookaheadDays: number = 60
-): Array<{ name: string; date: Date; daysUntil: number; customSubtitle?: string }> => {
-    const events: Array<{ name: string; date: Date; daysUntil: number; customSubtitle?: string }> = [];
+): Array<{ name: string; date: Date; daysUntil: number; customSubtitle?: string; fontScale?: number }> => {
+    const events: Array<{ name: string; date: Date; daysUntil: number; customSubtitle?: string; fontScale?: number }> = [];
     const maxDays = Math.max(1, lookaheadDays);
     const activeEvents = customEvents || DEFAULT_ISLAMIC_EVENTS;
 
@@ -368,6 +368,7 @@ export const getUpcomingIslamicEvents = (
                         name: ev.name,
                         date: checkDate,
                         daysUntil: i,
+                        fontScale: ev.fontScale,
                     });
                 }
             }
@@ -382,6 +383,7 @@ export const getUpcomingIslamicEvents = (
             date: new Date(date),
             daysUntil: -1,
             customSubtitle: ev.customSubtitle || 'Agenda Masjid',
+            fontScale: ev.fontScale,
         });
     }
 

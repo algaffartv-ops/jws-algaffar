@@ -6,8 +6,10 @@ import { HIJRI_MONTHS } from '../../../utils/hijri';
 export interface InfoIslamicEventsTabProps {
     events: IslamicEventItem[];
     enableSunnahFasting: boolean;
+    sunnahFastingFontScale: number;
     lookaheadDays: number;
     onToggleSunnahFasting: () => void;
+    onChangeSunnahFastingFontScale: (scale: number) => void;
     onChangeLookaheadDays: (days: number) => void;
     onAddEvent: () => void;
     onUpdateEvent: (id: string, updates: Partial<IslamicEventItem>) => void;
@@ -18,8 +20,10 @@ export interface InfoIslamicEventsTabProps {
 export const InfoIslamicEventsTab: React.FC<InfoIslamicEventsTabProps> = ({
     events,
     enableSunnahFasting,
+    sunnahFastingFontScale,
     lookaheadDays,
     onToggleSunnahFasting,
+    onChangeSunnahFastingFontScale,
     onChangeLookaheadDays,
     onAddEvent,
     onUpdateEvent,
@@ -60,31 +64,66 @@ export const InfoIslamicEventsTab: React.FC<InfoIslamicEventsTabProps> = ({
 
         {/* Pengaturan Otomatis Puasa Sunnah & Rentang Hari */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-[var(--color-bg-secondary)] p-4 rounded-xl border border-[var(--color-border)]">
-            <div className="flex items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                    <div className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-400">
-                        <Moon className="w-5 h-5" />
+            <div className="space-y-3">
+                <div className="flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-3">
+                        <div className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-400">
+                            <Moon className="w-5 h-5" />
+                        </div>
+                        <div>
+                            <div className="text-sm font-bold text-[var(--color-text-primary)]">
+                                Info Puasa Sunnah Otomatis
+                            </div>
+                            <div className="text-xs text-[var(--color-text-secondary)]">
+                                Tampilkan pengingat Puasa Senin-Kamis, Ayyamul Bidh, &amp; Syawal
+                            </div>
+                        </div>
                     </div>
-                    <div>
-                        <div className="text-sm font-bold text-[var(--color-text-primary)]">
-                            Info Puasa Sunnah Otomatis
-                        </div>
-                        <div className="text-xs text-[var(--color-text-secondary)]">
-                            Tampilkan pengingat Puasa Senin-Kamis, Ayyamul Bidh, &amp; Syawal
-                        </div>
+                    <button
+                        type="button"
+                        onClick={onToggleSunnahFasting}
+                        className={`px-3 py-2 rounded-lg text-xs font-bold transition-all ${
+                            enableSunnahFasting
+                                ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                                : 'bg-gray-500/20 text-gray-400 border border-gray-500/30'
+                        }`}
+                    >
+                        {enableSunnahFasting ? 'AKTIF' : 'NONAKTIF'}
+                    </button>
+                </div>
+                <div className="flex items-center justify-between gap-3 pt-2 border-t border-[var(--color-border)]/60">
+                    <span className="text-xs text-[var(--color-text-secondary)] font-semibold">
+                        Ukuran Font Puasa Sunnah
+                    </span>
+                    <div className="flex items-center gap-2">
+                        <button
+                            type="button"
+                            onClick={() => onChangeSunnahFastingFontScale(Math.max(60, sunnahFastingFontScale - 5))}
+                            className="px-2.5 py-1 rounded-lg bg-[var(--color-bg-primary)] border border-[var(--color-border)] text-xs font-bold text-[var(--color-text-primary)] hover:border-[var(--color-accent)]"
+                        >
+                            -
+                        </button>
+                        <span className="w-12 text-center text-xs font-mono font-bold text-[var(--color-text-primary)]">
+                            {sunnahFastingFontScale}%
+                        </span>
+                        <button
+                            type="button"
+                            onClick={() => onChangeSunnahFastingFontScale(Math.min(160, sunnahFastingFontScale + 5))}
+                            className="px-2.5 py-1 rounded-lg bg-[var(--color-bg-primary)] border border-[var(--color-border)] text-xs font-bold text-[var(--color-text-primary)] hover:border-[var(--color-accent)]"
+                        >
+                            +
+                        </button>
+                        {sunnahFastingFontScale !== 100 && (
+                            <button
+                                type="button"
+                                onClick={() => onChangeSunnahFastingFontScale(100)}
+                                className="px-2 py-1 rounded-lg text-[11px] font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] border border-[var(--color-border)]"
+                            >
+                                Default
+                            </button>
+                        )}
                     </div>
                 </div>
-                <button
-                    type="button"
-                    onClick={onToggleSunnahFasting}
-                    className={`px-3 py-2 rounded-lg text-xs font-bold transition-all ${
-                        enableSunnahFasting
-                            ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                            : 'bg-gray-500/20 text-gray-400 border border-gray-500/30'
-                    }`}
-                >
-                    {enableSunnahFasting ? 'AKTIF' : 'NONAKTIF'}
-                </button>
             </div>
 
             <div className="flex items-center justify-between gap-4 border-t md:border-t-0 md:border-l border-[var(--color-border)] pt-3 md:pt-0 md:pl-4">
@@ -267,6 +306,48 @@ export const InfoIslamicEventsTab: React.FC<InfoIslamicEventsTabProps> = ({
                                 >
                                     <Trash2 className="w-4 h-4" />
                                 </button>
+                            </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-3 mt-3 pt-3 border-t border-[var(--color-border)]/60">
+                            <span className="text-xs text-[var(--color-text-secondary)] font-semibold">
+                                Ukuran Font Agenda / PHBI (Default: 100%)
+                            </span>
+                            <div className="flex items-center gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        onUpdateEvent(ev.id, {
+                                            fontScale: Math.max(60, (ev.fontScale ?? 100) - 5),
+                                        })
+                                    }
+                                    className="px-2.5 py-1 rounded-lg bg-[var(--color-bg-primary)] border border-[var(--color-border)] text-xs font-bold text-[var(--color-text-primary)] hover:border-[var(--color-accent)]"
+                                >
+                                    -
+                                </button>
+                                <span className="w-14 text-center text-xs font-mono font-bold text-[var(--color-text-primary)]">
+                                    {ev.fontScale ?? 100}%
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        onUpdateEvent(ev.id, {
+                                            fontScale: Math.min(160, (ev.fontScale ?? 100) + 5),
+                                        })
+                                    }
+                                    className="px-2.5 py-1 rounded-lg bg-[var(--color-bg-primary)] border border-[var(--color-border)] text-xs font-bold text-[var(--color-text-primary)] hover:border-[var(--color-accent)]"
+                                >
+                                    +
+                                </button>
+                                {(ev.fontScale ?? 100) !== 100 && (
+                                    <button
+                                        type="button"
+                                        onClick={() => onUpdateEvent(ev.id, { fontScale: 100 })}
+                                        className="px-2 py-1 rounded-lg text-[11px] font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] border border-[var(--color-border)]"
+                                    >
+                                        Default
+                                    </button>
+                                )}
                             </div>
                         </div>
                     </div>

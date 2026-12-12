@@ -21,6 +21,7 @@ const InfoSettingsForm = () => {
         items: settings.info?.items || [],
         islamicEvents: settings.info?.islamicEvents || DEFAULT_ISLAMIC_EVENTS,
         enableSunnahFasting: settings.info?.enableSunnahFasting ?? true,
+        sunnahFastingFontScale: settings.info?.sunnahFastingFontScale ?? 100,
         lookaheadDays: settings.info?.lookaheadDays ?? 60,
     };
 
@@ -38,6 +39,7 @@ const InfoSettingsForm = () => {
             content: 'Isi pengumuman di sini',
             subtitle: '',
             enabled: true,
+            fontScale: 100,
         };
         updateInfoSettings({ items: [...infoSettings.items, newItem] });
     };
@@ -64,6 +66,7 @@ const InfoSettingsForm = () => {
             gregorianDate: new Date().toISOString().split('T')[0],
             customSubtitle: 'Agenda Masjid',
             enabled: true,
+            fontScale: 100,
         };
         updateInfoSettings({ islamicEvents: [newEvent, ...islamicEvents] });
     };
@@ -84,6 +87,7 @@ const InfoSettingsForm = () => {
         updateInfoSettings({
             islamicEvents: DEFAULT_ISLAMIC_EVENTS,
             enableSunnahFasting: true,
+            sunnahFastingFontScale: 100,
             lookaheadDays: 60,
         });
     };
@@ -105,9 +109,13 @@ const InfoSettingsForm = () => {
                 <InfoIslamicEventsTab
                     events={islamicEvents}
                     enableSunnahFasting={Boolean(infoSettings.enableSunnahFasting)}
+                    sunnahFastingFontScale={infoSettings.sunnahFastingFontScale ?? 100}
                     lookaheadDays={infoSettings.lookaheadDays ?? 60}
                     onToggleSunnahFasting={() =>
                         updateInfoSettings({ enableSunnahFasting: !infoSettings.enableSunnahFasting })
+                    }
+                    onChangeSunnahFastingFontScale={(scale) =>
+                        updateInfoSettings({ sunnahFastingFontScale: scale })
                     }
                     onChangeLookaheadDays={(days) => updateInfoSettings({ lookaheadDays: days })}
                     onAddEvent={addIslamicEvent}

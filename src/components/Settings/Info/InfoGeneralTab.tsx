@@ -109,6 +109,48 @@ export const InfoGeneralTab: React.FC<InfoGeneralTabProps> = ({
                                 </button>
                             </div>
                         </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[var(--color-border)]/60">
+                            <span className="text-xs text-[var(--color-text-secondary)] font-semibold">
+                                Ukuran Font Isi Berita (Default: 100%)
+                            </span>
+                            <div className="flex items-center gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        onUpdate(item.id, {
+                                            fontScale: Math.max(60, (item.fontScale ?? 100) - 5),
+                                        })
+                                    }
+                                    className="px-2.5 py-1 rounded-lg bg-[var(--color-bg-primary)] border border-[var(--color-border)] text-xs font-bold text-[var(--color-text-primary)] hover:border-[var(--color-accent)]"
+                                >
+                                    -
+                                </button>
+                                <span className="w-14 text-center text-xs font-mono font-bold text-[var(--color-text-primary)]">
+                                    {item.fontScale ?? 100}%
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        onUpdate(item.id, {
+                                            fontScale: Math.min(160, (item.fontScale ?? 100) + 5),
+                                        })
+                                    }
+                                    className="px-2.5 py-1 rounded-lg bg-[var(--color-bg-primary)] border border-[var(--color-border)] text-xs font-bold text-[var(--color-text-primary)] hover:border-[var(--color-accent)]"
+                                >
+                                    +
+                                </button>
+                                {(item.fontScale ?? 100) !== 100 && (
+                                    <button
+                                        type="button"
+                                        onClick={() => onUpdate(item.id, { fontScale: 100 })}
+                                        className="px-2 py-1 rounded-lg text-[11px] font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] border border-[var(--color-border)]"
+                                    >
+                                        Default
+                                    </button>
+                                )}
+                            </div>
+                        </div>
                     </div>
                 ))
             )}

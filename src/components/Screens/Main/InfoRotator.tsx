@@ -18,6 +18,7 @@ interface InfoItem {
     subtitleColor?: string;
     icon: React.ElementType;
     color: string;
+    fontScale?: number;
 }
 
 const InfoRotator = ({ now: propNow, type }: InfoRotatorProps) => {
@@ -40,7 +41,8 @@ const InfoRotator = ({ now: propNow, type }: InfoRotatorProps) => {
                     subtitle: item.subtitle,
                     subtitleColor: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30',
                     icon: BookOpen,
-                    color: 'text-cyan-400'
+                    color: 'text-cyan-400',
+                    fontScale: item.fontScale
                 });
             });
         } else if (type === 'islamic') {
@@ -63,7 +65,8 @@ const InfoRotator = ({ now: propNow, type }: InfoRotatorProps) => {
                             ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30' 
                             : 'bg-amber-500/20 text-amber-300 border-amber-500/30',
                         icon: Moon,
-                        color: 'text-emerald-400'
+                        color: 'text-emerald-400',
+                        fontScale: settings.info?.sunnahFastingFontScale
                     });
                 }
             }
@@ -96,7 +99,8 @@ const InfoRotator = ({ now: propNow, type }: InfoRotatorProps) => {
                     subtitle: subtitle,
                     subtitleColor: color,
                     icon: Star,
-                    color: 'text-amber-400'
+                    color: 'text-amber-400',
+                    fontScale: event.fontScale
                 });
             });
 
@@ -129,6 +133,15 @@ const InfoRotator = ({ now: propNow, type }: InfoRotatorProps) => {
     const currentItem = items[currentIndex % items.length] || items[0];
     const Icon = currentItem.icon;
 
+    const getBaseFontPx = (text: string): number => {
+        const len = text.length;
+        if (len > 40) return 20;
+        if (len > 35) return 24;
+        if (len > 20) return 30;
+        if (len > 15) return 36;
+        return 48;
+    };
+
     const getFontSizeClass = (text: string) => {
         const len = text.length;
         if (len > 40) return 'text-lg md:text-xl';
@@ -137,6 +150,11 @@ const InfoRotator = ({ now: propNow, type }: InfoRotatorProps) => {
         if (len > 15) return 'text-3xl md:text-4xl';
         return 'text-4xl md:text-5xl';
     };
+
+    const resolvedScale = Math.max(60, Math.min(160, currentItem.fontScale ?? 100));
+    const customFontStyle = resolvedScale !== 100
+        ? { fontSize: `${Math.round(getBaseFontPx(currentItem.content) * (resolvedScale / 100))}px` }
+        : undefined;
 
     return (
         <div className="absolute inset-0 w-full h-full flex flex-col items-center justify-center overflow-hidden p-4">
@@ -170,7 +188,10 @@ const InfoRotator = ({ now: propNow, type }: InfoRotatorProps) => {
                     </div>
 
                     <div className="w-full flex-1 flex items-center justify-center min-h-[3rem] px-2 text-center">
-                        <h2 className={`font-black text-white leading-tight tracking-wide drop-shadow-2xl w-full ${getFontSizeClass(currentItem.content)}`}>
+                        <h2
+                            className={`font-black text-white leading-tight tracking-wide drop-shadow-2xl w-full ${resolvedScale === 100 ? getFontSizeClass(currentItem.content) : ''}`}
+                            style={customFontStyle}
+                        >
                             {currentItem.content}
                         </h2>
                     </div>

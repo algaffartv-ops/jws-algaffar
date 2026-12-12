@@ -753,6 +753,7 @@ export interface InfoItem {
     content: string;
     subtitle: string;
     enabled: boolean;
+    fontScale?: number;       // Persentase ukuran font konten (60-160, default 100 = otomatis/kondisi saat ini)
 }
 
 export interface IslamicEventItem {
@@ -764,6 +765,7 @@ export interface IslamicEventItem {
     gregorianDate?: string;   // YYYY-MM-DD
     customSubtitle?: string;  // Free text subtitle when type === 'custom'
     enabled: boolean;
+    fontScale?: number;       // Persentase ukuran font konten (60-160, default 100 = otomatis/kondisi saat ini)
 }
 
 export const DEFAULT_ISLAMIC_EVENTS: IslamicEventItem[] = [
@@ -783,6 +785,7 @@ export interface InfoSettings {
     items: InfoItem[];
     islamicEvents?: IslamicEventItem[];
     enableSunnahFasting?: boolean;
+    sunnahFastingFontScale?: number; // Persentase ukuran font info puasa sunnah (60-160, default 100)
     lookaheadDays?: number;
 }
 
@@ -794,10 +797,12 @@ export const DEFAULT_INFO_SETTINGS: InfoSettings = {
             content: 'Memahami Makna Shalat',
             subtitle: 'Bakda Maghrib @ Masjid Utama',
             enabled: true,
+            fontScale: 100,
         }
     ],
     islamicEvents: DEFAULT_ISLAMIC_EVENTS,
     enableSunnahFasting: true,
+    sunnahFastingFontScale: 100,
     lookaheadDays: 60,
 };
 
