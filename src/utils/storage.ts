@@ -1,3 +1,4 @@
+import { invoke } from '@tauri-apps/api/core';
 import { load, Store } from '@tauri-apps/plugin-store';
 import { logger } from './logger';
 
@@ -18,7 +19,17 @@ const getStore = async (): Promise<Store> => {
         try {
             store = await load('settings.json');
         } catch (error) {
-            logger.error('Failed to load store', error instanceof Error ? error : new Error(String(error)));
+            logger.error('Failed to load store, attempting .bak recovery', error instanceof Error ? error : new Error(String(error)));
+            try {
+                const recovered = await invoke<boolean>('recover_settings_from_backup');
+                if (recovered) {
+                    store = await load('settings.json');
+                    logger.info('Recovered settings.json from .bak backup');
+                    return store;
+                }
+            } catch (recoveryError) {
+                logger.error('Backup recovery failed', recoveryError instanceof Error ? recoveryError : new Error(String(recoveryError)));
+            }
             throw error;
         }
     }
@@ -44,6 +55,7 @@ export const saveSettings = async <T>(key: string, value: T): Promise<void> => {
         const s = await getStore();
         await s.set(key, value);
         await s.save(); // Persist to disk
+        void invoke('backup_settings_atomic').catch(() => {});
     } catch (error) {
         logger.error(`Failed to save ${key}`, error instanceof Error ? error : new Error(String(error)), { key });
     }

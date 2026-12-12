@@ -512,6 +512,141 @@ pub async fn clean_orphan_media(
     Ok(result)
 }
 
+/// Atomically write bytes to `dest` via a sibling `.tmp` file, `sync_all()` on the file and parent directory, then rename.
+pub fn atomic_write_with_sync(dest: &Path, data: &[u8]) -> Result<(), String> {
+    use std::io::Write;
+
+    let parent = dest
+        .parent()
+        .ok_or_else(|| format!("Path tujuan tidak memiliki direktori induk: {:?}", dest))?;
+    std::fs::create_dir_all(parent)
+        .map_err(|e| format!("Gagal membuat direktori {:?}: {}", parent, e))?;
+
+    let file_name = dest
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("file");
+    let tmp_path = parent.join(format!(".{}.tmp", file_name));
+
+    {
+        let mut tmp_file = std::fs::File::create(&tmp_path)
+            .map_err(|e| format!("Gagal membuat file sementara {:?}: {}", tmp_path, e))?;
+        tmp_file
+            .write_all(data)
+            .map_err(|e| format!("Gagal menulis file sementara {:?}: {}", tmp_path, e))?;
+        tmp_file
+            .sync_all()
+            .map_err(|e| format!("Gagal sync_all file sementara {:?}: {}", tmp_path, e))?;
+    }
+
+    std::fs::rename(&tmp_path, dest).map_err(|e| {
+        let _ = std::fs::remove_file(&tmp_path);
+        format!("Gagal mengganti {:?}: {}", dest, e)
+    })?;
+
+    #[cfg(unix)]
+    if let Ok(dir_handle) = std::fs::File::open(parent) {
+        let _ = dir_handle.sync_all();
+    }
+
+    Ok(())
+}
+
+fn is_valid_nonempty_json_object(bytes: &[u8]) -> bool {
+    if bytes.is_empty() {
+        return false;
+    }
+    match serde_json::from_slice::<serde_json::Value>(bytes) {
+        Ok(serde_json::Value::Object(map)) => !map.is_empty(),
+        _ => false,
+    }
+}
+
+/// Ensure `settings.json` in `app_data_dir` is valid on startup; recover from `settings.json.bak` if corrupted/empty.
+/// Returns `Ok(true)` if recovery from `.bak` was performed.
+pub fn ensure_settings_integrity_in_dir(app_data_dir: &Path) -> Result<bool, String> {
+    let settings_path = app_data_dir.join("settings.json");
+    let backup_path = app_data_dir.join("settings.json.bak");
+
+    let primary_bytes = std::fs::read(&settings_path).ok();
+    let primary_valid = primary_bytes
+        .as_deref()
+        .map(is_valid_nonempty_json_object)
+        .unwrap_or(false);
+
+    if primary_valid {
+        let backup_valid = std::fs::read(&backup_path)
+            .ok()
+            .as_deref()
+            .map(is_valid_nonempty_json_object)
+            .unwrap_or(false);
+        if !backup_valid {
+            if let Some(bytes) = primary_bytes {
+                let _ = atomic_write_with_sync(&backup_path, &bytes);
+            }
+        }
+        return Ok(false);
+    }
+
+    if let Ok(bak_bytes) = std::fs::read(&backup_path) {
+        if is_valid_nonempty_json_object(&bak_bytes) {
+            if let Some(corrupt_bytes) = primary_bytes {
+                let corrupt_path = app_data_dir.join("settings.json.corrupt");
+                let _ = std::fs::write(&corrupt_path, &corrupt_bytes);
+            }
+            atomic_write_with_sync(&settings_path, &bak_bytes)?;
+            eprintln!(
+                "[STORAGE] settings.json rusak/kosong saat startup — dipulihkan otomatis dari settings.json.bak"
+            );
+            return Ok(true);
+        }
+    }
+
+    Ok(false)
+}
+
+/// Sync `settings.json` to disk and atomically mirror it to `settings.json.bak` only if valid non-empty JSON.
+pub fn backup_settings_atomic_in_dir(app_data_dir: &Path) -> Result<(), String> {
+    let settings_path = app_data_dir.join("settings.json");
+    let backup_path = app_data_dir.join("settings.json.bak");
+
+    let bytes = std::fs::read(&settings_path)
+        .map_err(|e| format!("Gagal membaca settings.json: {}", e))?;
+    if !is_valid_nonempty_json_object(&bytes) {
+        return Err("settings.json tidak valid atau kosong, backup .bak dilewati".to_string());
+    }
+
+    if let Ok(file) = std::fs::File::open(&settings_path) {
+        let _ = file.sync_all();
+    }
+
+    atomic_write_with_sync(&backup_path, &bytes)
+}
+
+/// Tauri command: sync `settings.json` to physical disk and update `settings.json.bak` atomically.
+#[tauri::command]
+pub async fn backup_settings_atomic(app: tauri::AppHandle) -> Result<(), String> {
+    let app_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Gagal membaca app_data_dir: {}", e))?;
+    tokio::task::spawn_blocking(move || backup_settings_atomic_in_dir(&app_dir))
+        .await
+        .map_err(|e| format!("Task join error: {}", e))?
+}
+
+/// Tauri command: recover `settings.json` from `settings.json.bak` if primary is corrupted or empty.
+#[tauri::command]
+pub async fn recover_settings_from_backup(app: tauri::AppHandle) -> Result<bool, String> {
+    let app_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Gagal membaca app_data_dir: {}", e))?;
+    tokio::task::spawn_blocking(move || ensure_settings_integrity_in_dir(&app_dir))
+        .await
+        .map_err(|e| format!("Task join error: {}", e))?
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -633,5 +768,38 @@ mod tests {
         assert_eq!(format_byte_size(2048), "2 KB");
         assert_eq!(format_byte_size(5 * 1024 * 1024), "5.0 MB");
         assert_eq!(format_byte_size(2 * 1024 * 1024 * 1024), "2.00 GB");
+    }
+
+    #[test]
+    fn settings_integrity_recovers_corrupted_or_empty_primary_from_bak() {
+        let app_dir = make_temp_assets_dir("settings_recovery");
+        let settings_path = app_dir.join("settings.json");
+        let backup_path = app_dir.join("settings.json.bak");
+
+        let valid_json = br#"{"app-state-settings":{"brand":{"name":"Masjid Al-Gaffar"}}}"#;
+        fs::write(&settings_path, valid_json).unwrap();
+
+        // First backup creates valid .bak
+        backup_settings_atomic_in_dir(&app_dir).unwrap();
+        assert!(backup_path.exists());
+
+        // Simulate power loss corrupting primary settings.json
+        fs::write(&settings_path, br#"{"app-state-settings":{"brand":{"#).unwrap();
+
+        // Refusing to overwrite valid .bak with corrupt primary
+        assert!(backup_settings_atomic_in_dir(&app_dir).is_err());
+
+        // Startup recovery restores primary from .bak
+        let recovered = ensure_settings_integrity_in_dir(&app_dir).unwrap();
+        assert!(recovered);
+        assert_eq!(fs::read(&settings_path).unwrap(), valid_json);
+
+        // Simulate 0-byte truncation on primary
+        fs::write(&settings_path, b"").unwrap();
+        let recovered_empty = ensure_settings_integrity_in_dir(&app_dir).unwrap();
+        assert!(recovered_empty);
+        assert_eq!(fs::read(&settings_path).unwrap(), valid_json);
+
+        let _ = fs::remove_dir_all(&app_dir);
     }
 }

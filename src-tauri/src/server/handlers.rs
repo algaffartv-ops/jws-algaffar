@@ -570,8 +570,8 @@ pub async fn handle_api_upload(
     let dest_path = target_dir.join(&filename);
     let size_written = bytes.len();
     let write_res = tokio::task::spawn_blocking(move || -> Result<(), std::io::Error> {
-        std::fs::create_dir_all(&target_dir)?;
-        std::fs::write(&dest_path, &bytes)
+        crate::storage::atomic_write_with_sync(&dest_path, &bytes)
+            .map_err(std::io::Error::other)
     })
     .await;
 

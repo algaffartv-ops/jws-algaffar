@@ -1,11 +1,102 @@
-import React from 'react';
-import { Wifi, Cpu, Usb } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Wifi, Cpu, Usb, RefreshCw } from 'lucide-react';
+import { invoke } from '@tauri-apps/api/core';
 import {
     BOARD_PROFILES,
     BoardProfile,
     SwitchSettings,
     normalizeBoardProfile,
 } from '../../../types/switchSettings';
+
+interface SerialPortInfo {
+    portName: string;
+    portType: string;
+    label: string;
+    vid?: number | null;
+    pid?: number | null;
+}
+
+interface SerialPortSelectorProps {
+    label: string;
+    value: string;
+    ports: SerialPortInfo[];
+    loading: boolean;
+    onRefresh: () => void;
+    onChange: (port: string) => void;
+}
+
+const SerialPortSelector: React.FC<SerialPortSelectorProps> = ({
+    label,
+    value,
+    ports,
+    loading,
+    onRefresh,
+    onChange,
+}) => {
+    const trimmed = (value || '').trim();
+    const isAuto = trimmed === '' || trimmed.toLowerCase() === 'auto';
+    const isDetected = ports.some((p) => p.portName === trimmed);
+    const [manualMode, setManualMode] = useState(!isAuto && !isDetected && ports.length > 0);
+
+    const selectValue = manualMode ? '__manual__' : isAuto ? 'auto' : isDetected ? trimmed : '__manual__';
+
+    return (
+        <div className="space-y-2.5">
+            <div className="flex items-center justify-between">
+                <label className="text-sm text-white/60 font-medium">{label}</label>
+                <button
+                    type="button"
+                    onClick={onRefresh}
+                    disabled={loading}
+                    className="flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white/80 transition-colors disabled:opacity-50"
+                    title="Deteksi ulang port USB / Serial"
+                >
+                    <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
+                    {loading ? 'Memindai...' : 'Deteksi Port'}
+                </button>
+            </div>
+
+            <select
+                value={selectValue}
+                onChange={(e) => {
+                    const next = e.target.value;
+                    if (next === '__manual__') {
+                        setManualMode(true);
+                        if (isAuto) onChange('/dev/ttyUSB0');
+                    } else {
+                        setManualMode(false);
+                        onChange(next);
+                    }
+                }}
+                className="w-full border border-white/10 rounded-xl p-3 focus:border-blue-500 outline-none bg-black/40 text-white font-mono text-sm"
+            >
+                <option value="auto">Otomatis (Port USB Pertama)</option>
+                {ports.map((p) => (
+                    <option key={p.portName} value={p.portName}>
+                        {p.label}
+                    </option>
+                ))}
+                <option value="__manual__">Input Manual...</option>
+            </select>
+
+            {selectValue === '__manual__' && (
+                <input
+                    type="text"
+                    value={value}
+                    onChange={(e) => onChange(e.target.value)}
+                    className="w-full bg-black/40 border border-white/10 rounded-xl p-3 text-white focus:border-blue-500 outline-none font-mono text-sm"
+                    placeholder="/dev/ttyUSB0 atau COM3"
+                />
+            )}
+
+            <p className="text-[11px] text-white/45">
+                {ports.length > 0
+                    ? `${ports.length} port terdeteksi (${ports.map((p) => p.portName).join(', ')})`
+                    : 'Tidak ada port serial aktif terdeteksi. Pastikan kabel USB terpasang.'}
+            </p>
+        </div>
+    );
+};
 
 export interface SwitchHardwarePanelProps {
     switchSettings: SwitchSettings;
@@ -21,6 +112,26 @@ export const SwitchHardwarePanel: React.FC<SwitchHardwarePanelProps> = ({
     const activeProfile = normalizeBoardProfile(switchSettings.boardProfile);
     const activeProfileMeta = BOARD_PROFILES.find((p) => p.id === activeProfile) ?? BOARD_PROFILES[0];
     const isUsbHidProfile = activeProfile === 'usb_relay';
+
+    const [serialPorts, setSerialPorts] = useState<SerialPortInfo[]>([]);
+    const [scanningPorts, setScanningPorts] = useState(false);
+
+    const refreshSerialPorts = useCallback(async () => {
+        if (isAndroid) return;
+        setScanningPorts(true);
+        try {
+            const list = await invoke<SerialPortInfo[]>('list_serial_ports');
+            setSerialPorts(Array.isArray(list) ? list : []);
+        } catch {
+            setSerialPorts([]);
+        } finally {
+            setScanningPorts(false);
+        }
+    }, [isAndroid]);
+
+    useEffect(() => {
+        refreshSerialPorts();
+    }, [refreshSerialPorts]);
 
     const handleSelectProfile = (profile: BoardProfile) => {
         onChange({
@@ -106,16 +217,14 @@ export const SwitchHardwarePanel: React.FC<SwitchHardwarePanelProps> = ({
                         </div>
 
                         <div className="grid grid-cols-2 gap-6">
-                            <div className="space-y-3">
-                                <label className="text-sm text-white/60 font-medium">Port USB / Serial</label>
-                                <input
-                                    type="text"
-                                    value={switchSettings.usbPort}
-                                    onChange={(e) => onChange({ ...switchSettings, relayMode: 'serial', usbPort: e.target.value })}
-                                    className="w-full bg-black/40 border border-white/10 rounded-xl p-3 text-white focus:border-blue-500 outline-none font-mono"
-                                    placeholder="/dev/ttyUSB0 atau COM3"
-                                />
-                            </div>
+                            <SerialPortSelector
+                                label="Port USB / Serial"
+                                value={switchSettings.usbPort}
+                                ports={serialPorts}
+                                loading={scanningPorts}
+                                onRefresh={refreshSerialPorts}
+                                onChange={(port) => onChange({ ...switchSettings, relayMode: 'serial', usbPort: port })}
+                            />
                             <div className="space-y-3">
                                 <label className="text-sm text-white/60 font-medium">Baud Rate</label>
                                 <select
@@ -212,16 +321,14 @@ export const SwitchHardwarePanel: React.FC<SwitchHardwarePanelProps> = ({
                             </div>
                         ) : (
                             <>
-                                <div className="space-y-3">
-                                    <label className="text-sm text-white/60 font-medium">Port Serial (Desktop)</label>
-                                    <input
-                                        type="text"
-                                        value={switchSettings.usbPort}
-                                        onChange={(e) => onChange({ ...switchSettings, usbPort: e.target.value })}
-                                        className="w-full bg-black/40 border border-white/10 rounded-xl p-3 text-white focus:border-blue-500 outline-none font-mono"
-                                        placeholder="/dev/ttyUSB0 atau COM3"
-                                    />
-                                </div>
+                                <SerialPortSelector
+                                    label="Port Serial (Desktop)"
+                                    value={switchSettings.usbPort}
+                                    ports={serialPorts}
+                                    loading={scanningPorts}
+                                    onRefresh={refreshSerialPorts}
+                                    onChange={(port) => onChange({ ...switchSettings, usbPort: port })}
+                                />
                                 <div className="space-y-3">
                                     <label className="text-sm text-white/60 font-medium">Baud Rate</label>
                                     <select

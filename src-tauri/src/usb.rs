@@ -531,6 +531,7 @@ pub fn save_asset_chunk(
         .map_err(|e| format!("Gagal menulis chunk ke file: {}", e))?;
     file.flush()
         .map_err(|e| format!("Gagal flush file: {}", e))?;
+    let _ = file.sync_all();
 
     Ok(dest_path.to_string_lossy().to_string())
 }

@@ -230,18 +230,54 @@ async fn optimize_and_save_image(
         };
 
         // Ensure parent directory exists
-        if let Some(parent) = std::path::Path::new(&path).parent() {
+        let dest_path = std::path::Path::new(&path);
+        if let Some(parent) = dest_path.parent() {
             std::fs::create_dir_all(parent).map_err(|e| format!("Gagal membuat direktori: {}", e))?;
         }
 
-        // Save as JPEG with specified quality
-        let file = File::create(&path).map_err(|e| format!("Gagal membuat file: {}", e))?;
-        let mut writer = BufWriter::new(file);
+        let tmp_name = format!(
+            ".{}.tmp",
+            dest_path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("image.jpg")
+        );
+        let tmp_path = dest_path
+            .parent()
+            .map(|p| p.join(&tmp_name))
+            .unwrap_or_else(|| std::path::PathBuf::from(&tmp_name));
 
-        let mut encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut writer, quality);
-        encoder
-            .encode_image(&resized)
-            .map_err(|e| format!("Gagal encode JPEG: {}", e))?;
+        // Save as JPEG to temp file, sync_all, then atomically rename
+        {
+            let file = File::create(&tmp_path).map_err(|e| format!("Gagal membuat file: {}", e))?;
+            let mut writer = BufWriter::new(file);
+
+            let mut encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut writer, quality);
+            encoder
+                .encode_image(&resized)
+                .map_err(|e| {
+                    let _ = std::fs::remove_file(&tmp_path);
+                    format!("Gagal encode JPEG: {}", e)
+                })?;
+
+            let inner_file = writer.into_inner().map_err(|e| {
+                let _ = std::fs::remove_file(&tmp_path);
+                format!("Gagal flush buffer gambar: {}", e)
+            })?;
+            let _ = inner_file.sync_all();
+        }
+
+        std::fs::rename(&tmp_path, dest_path).map_err(|e| {
+            let _ = std::fs::remove_file(&tmp_path);
+            format!("Gagal menyimpan gambar: {}", e)
+        })?;
+
+        #[cfg(unix)]
+        if let Some(parent) = dest_path.parent() {
+            if let Ok(dir_handle) = File::open(parent) {
+                let _ = dir_handle.sync_all();
+            }
+        }
 
         Ok(())
     })
@@ -284,10 +320,11 @@ async fn control_relay(
 
     use std::io::Write;
 
-    let mut serial_port = serialport::new(&port, baud)
+    let resolved_port = resolve_serial_port(&port)?;
+    let mut serial_port = serialport::new(&resolved_port, baud)
         .timeout(std::time::Duration::from_millis(100))
         .open()
-        .map_err(|e| format!("Failed to open port {}: {}", port, e))?;
+        .map_err(|e| format!("Failed to open port {}: {}", resolved_port, e))?;
 
     if profile == "usb_relay" {
         // LCUS 4-byte binary frame: [0xA0, pin, state, checksum]
@@ -305,6 +342,106 @@ async fn control_relay(
     }
 
     Ok(())
+}
+
+#[derive(serde::Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct SerialPortInfo {
+    port_name: String,
+    port_type: String,
+    label: String,
+    vid: Option<u16>,
+    pid: Option<u16>,
+}
+
+fn collect_serial_ports() -> Result<Vec<SerialPortInfo>, String> {
+    let ports = serialport::available_ports()
+        .map_err(|e| format!("Gagal memindai port serial: {}", e))?;
+
+    let mut list: Vec<SerialPortInfo> = ports
+        .into_iter()
+        .map(|p| match p.port_type {
+            serialport::SerialPortType::UsbPort(info) => {
+                let desc = info
+                    .product
+                    .as_deref()
+                    .or(info.manufacturer.as_deref())
+                    .filter(|s| !s.trim().is_empty())
+                    .unwrap_or("USB Serial");
+                let label = format!(
+                    "{} — {} ({:04X}:{:04X})",
+                    p.port_name, desc, info.vid, info.pid
+                );
+                SerialPortInfo {
+                    port_name: p.port_name,
+                    port_type: "usb".to_string(),
+                    label,
+                    vid: Some(info.vid),
+                    pid: Some(info.pid),
+                }
+            }
+            serialport::SerialPortType::BluetoothPort => SerialPortInfo {
+                label: format!("{} — Bluetooth", p.port_name),
+                port_name: p.port_name,
+                port_type: "bluetooth".to_string(),
+                vid: None,
+                pid: None,
+            },
+            serialport::SerialPortType::PciPort => SerialPortInfo {
+                label: format!("{} — PCI/Onboard", p.port_name),
+                port_name: p.port_name,
+                port_type: "pci".to_string(),
+                vid: None,
+                pid: None,
+            },
+            serialport::SerialPortType::Unknown => SerialPortInfo {
+                label: p.port_name.clone(),
+                port_name: p.port_name,
+                port_type: "unknown".to_string(),
+                vid: None,
+                pid: None,
+            },
+        })
+        .collect();
+
+    list.sort_by(|a, b| {
+        let a_usb = a.port_type == "usb";
+        let b_usb = b.port_type == "usb";
+        b_usb.cmp(&a_usb).then_with(|| a.port_name.cmp(&b.port_name))
+    });
+    Ok(list)
+}
+
+fn resolve_serial_port(requested: &str) -> Result<String, String> {
+    let trimmed = requested.trim();
+    if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("auto") {
+        let ports = collect_serial_ports()?;
+        return ports
+            .into_iter()
+            .next()
+            .map(|p| p.port_name)
+            .ok_or_else(|| "Tidak ada port USB Serial yang terdeteksi".to_string());
+    }
+
+    // On Linux, if a configured /dev/ttyUSB* or /dev/ttyACM* path no longer exists
+    // (e.g. shifted to ttyUSB1 after replug), fall back to the first detected USB serial port.
+    #[cfg(target_os = "linux")]
+    if (trimmed.starts_with("/dev/ttyUSB") || trimmed.starts_with("/dev/ttyACM"))
+        && !std::path::Path::new(trimmed).exists()
+    {
+        if let Ok(ports) = collect_serial_ports() {
+            if let Some(usb_port) = ports.into_iter().find(|p| p.port_type == "usb") {
+                return Ok(usb_port.port_name);
+            }
+        }
+    }
+
+    Ok(trimmed.to_string())
+}
+
+#[tauri::command]
+fn list_serial_ports() -> Result<Vec<SerialPortInfo>, String> {
+    collect_serial_ports()
 }
 
 fn is_private_or_local_ip(ip: &std::net::IpAddr) -> bool {
@@ -480,6 +617,7 @@ async fn download_pack_asset(
     }
 
     let _ = part_file.flush();
+    let _ = part_file.sync_all();
     drop(part_file);
 
     std::fs::rename(&part_path, &dest_path).map_err(|e| {
@@ -771,9 +909,10 @@ pub fn run() {
 
     builder
         .setup(move |app| {
-            // Load/create persistent remote token & clean stale WebView HTTP cache on version upgrade
+            // Load/create persistent remote token, verify settings.json integrity, & clean stale WebView HTTP cache on version upgrade
             if let Ok(dir) = app.path().app_data_dir() {
                 sync_version_and_clean_stale_caches(&dir);
+                let _ = storage::ensure_settings_integrity_in_dir(&dir);
                 server::init_remote_token(&dir);
             }
 
@@ -821,6 +960,7 @@ pub fn run() {
             get_local_ip,
             get_remote_token,
             control_relay,
+            list_serial_ports,
             play_audio,
             stop_audio,
             set_audio_volume,
@@ -847,7 +987,9 @@ pub fn run() {
             wifi::forget_wifi_profile,
             wifi::open_os_wifi_settings,
             storage::inspect_media_storage,
-            storage::clean_orphan_media
+            storage::clean_orphan_media,
+            storage::backup_settings_atomic,
+            storage::recover_settings_from_backup
         ])
         .run(tauri::generate_context!())
         .map_err(|e| {
